@@ -215,7 +215,7 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
 - **Variedad visual:** los tres jefes tienen cuerpo propio; los calabozos salen en tres estilos (cripta, mina abandonada, templo hundido); en El Reverso crecen hongos gigantes en lugar de árboles y los adornos del suelo toman su color.
 
 **Pendiente de esta versión**
-- Publicarlo en una dirección web para poder abrirlo desde el celular (por ejemplo con GitHub Pages).
+- Publicado con GitHub Pages en https://eliothcruz.github.io/Ocho-Vetas/ (el repositorio se hizo público para eso).
 - Probarlo en un teléfono de verdad: solo se probó simulando el tamaño y los toques.
 
 ## Ideas apartadas para después

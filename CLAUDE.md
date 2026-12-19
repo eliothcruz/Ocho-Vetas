@@ -17,7 +17,7 @@ RPG de exploración y botín para un jugador, 2D pixel art visto desde arriba. P
 - Solo se doman las bestias de guarida (`e.den`), no los animales salvajes. Cada enemigo tiene dibujos con sufijo: `_e` élite, `_d` de guarida, `_m` mítico.
 - `js/touch.js` pone los controles táctiles. `G.touch.on` = el equipo tiene pantalla táctil; `G.touch.using` = se está jugando con los dedos ahora (se apaga al mover el mouse). Todo lo que dependa del modo debe mirar `using`, porque hay laptops táctiles.
 - La interfaz se encoge con las variables CSS `--us` (elementos fijos) y `--ps` (paneles), que calcula `resize()` en `js/main.js`.
-- El proyecto está en git, con remoto en GitHub (`origin`, rama `main`). Guardar con un commit después de cada entrega que funcione.
+- El proyecto está en git, con remoto en GitHub (`origin`, rama `main`). Guardar con un commit después de cada entrega que funcione. El repositorio es público y GitHub Pages publica la rama `main` en https://eliothcruz.github.io/Ocho-Vetas/ (tarda un par de minutos tras cada push). El correo de los commits es la dirección privada de GitHub, configurada solo en este repositorio: no cambiarla.
 - Hay dos mundos (`G.WORLDS`); `G.setWorld(i)` regenera el mapa, cambia `G.ZONES` y vuelve a construir los dibujos con la paleta de ese mundo. La fuerza de los enemigos sale de `G.enemyMult(nivel)`, no de `G.LV` directo.
 - Todo el arte se dibuja por código en `js/sprites.js`. Las plantillas se sombrean solas (luz arriba a la izquierda).
 - Los humanos tienen tres vistas (frente, espalda, perfil). El arma se dibuja aparte, en la mano: postura de descanso a un lado del cuerpo y golpes girando alrededor del torso (`G.restPose`, `G.drawHeld` en `js/main.js`).

@@ -4,7 +4,11 @@ RPG de exploración y botín para un jugador, en 2D con pixel art visto desde ar
 
 ## Cómo jugar
 
-Descarga la carpeta y abre `index.html` con doble clic. No necesita instalar nada.
+**En el navegador o en el celular:** https://eliothcruz.github.io/Ocho-Vetas/
+
+**Sin internet:** descarga la carpeta y abre `index.html` con doble clic. No necesita instalar nada.
+
+La partida se guarda en cada navegador por separado. Para pasarla de un equipo a otro, usa Exportar partida e Importar partida en el manual (tecla H).
 
 | Tecla | Acción |
 |---|---|
