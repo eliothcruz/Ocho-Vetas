@@ -1,0 +1,281 @@
+# Ocho Vetas — ideas del proyecto
+
+> "Ocho Vetas" es un nombre provisional (por los 8 materiales). Se puede cambiar cuando quieras.
+
+## La idea en una frase
+
+Un RPG de exploración y botín para un solo jugador, hecho para mí: salir a un mundo, encontrar cosas al azar, y que algunas sean tan difíciles de conseguir que haya que intentarlo miles de veces.
+
+## Referencias (solo como inspiración, el juego es propio)
+
+- Juegos tipo MMO de mundo abierto: zonas por nivel de riesgo, salir a farmear, mejorar equipo.
+- Juegos de botín con rarezas: común, raro, épico, legendario.
+- Juegos de materiales escalonados: la misma espada en hierro, oro, obsidiana.
+- Juegos de disparos vistos desde arriba: cámara cenital, apuntar con el mouse.
+- MMO clásicos: monturas (algunas rarísimas) y desafíos o encargos que cumplir.
+- Juegos de aldea que sube de nivel: un ayuntamiento que al mejorar desbloquea edificios.
+- Juegos de bloques y supervivencia: casa propia, cofres para guardar cosas, granja, recetas, otras dimensiones.
+- Juegos donde se doman animales con comida y habilidad, para montarlos o que peleen contigo.
+
+## Pilares
+
+1. **Explorar un mundo** generado, con zonas cada vez más peligrosas.
+2. **Encontrar objetos al azar**, muchísimos y que se sientan distintos.
+3. **Cosas muy difíciles de conseguir**, de las que salen una vez entre miles.
+4. **Gente mala**: enemigos y NPCs que se mueven y actúan por su cuenta.
+5. **Para un jugador**. Sin multijugador, sin servidores.
+6. **Arte 2D en pixel art básico**, vista desde arriba.
+
+## Sistema de objetos
+
+La idea central: **no** millones de objetos genéricos, sino unos **100 objetos base** que se sientan distintos, y que cada uno exista en varios materiales, niveles y rarezas.
+
+| Capa | Cuántos | Qué cambia |
+|---|---|---|
+| Objeto base | Meta: ~100 (prototipo: 28) | Cómo se usa: una daga no se juega igual que un martillo o un trabuco |
+| Material | 8 | **El poder especial** del objeto |
+| Nivel | 8 | Los números (daño, armadura, vida) |
+| Rareza | 5 | Qué tan fuerte es el poder del material y cuántos atributos extra trae |
+| Atributos extra | 10 tipos, hasta 4 por objeto | Bonos al azar: daño, crítico, suerte, robo de vida, etc. |
+
+### Los 8 materiales y su poder
+
+El material es lo que hace que el objeto se sienta distinto. En armas da un poder al golpear; en armadura y accesorios da un efecto pasivo.
+
+| Material | En armas | En armadura / accesorios |
+|---|---|---|
+| Hierro | Solo pega, pero pega +15% más duro | +25% de armadura en esa pieza |
+| Bronce | Empuja fuerte y aturde | Más vida |
+| Plata | Roba vida con cada golpe | Regeneración de vida |
+| Jade | Envenena | Envenena a quien te golpea |
+| Oro | Onda expansiva en cada golpe | Más suerte |
+| Fulgurita | Rayo que salta entre enemigos | Más velocidad de movimiento |
+| Escarcha | Ralentiza y puede congelar | Ralentiza a quien te golpea |
+| Obsidiana | Prende fuego y ataca 25% más rápido | Quema a quien te golpea |
+
+Los materiales buenos casi no salen en las zonas fáciles: una pieza de obsidiana en la primera zona es 1 de cada 1,000 objetos.
+
+### Las 5 rarezas
+
+Común, Poco común, Raro, Épico, Legendario. A mayor rareza: mejores números, el poder del material pega más fuerte y el objeto trae más atributos extra (0, 1, 2, 3 y 4).
+
+### Cuántos objetos distintos hay hoy
+
+- 28 bases × 8 materiales = **224 objetos con nombre propio** (Espada de Oro, Trabuco de Obsidiana…). Esto es lo que se colecciona en el Códice.
+- × 8 niveles × 5 rarezas = 8,960 variantes.
+- Contando las combinaciones de atributos extra: unas **690 mil**. Contando además los valores que saca cada atributo: decenas de millones.
+
+### Las 28 bases del prototipo
+
+- **Cuerpo a cuerpo (8):** Espada, Mandoble, Daga, Hacha, Martillo, Lanza, Guadaña, Maza.
+- **A distancia (8):** Arco, Ballesta, Bastón, Varita, Cuchillas, Disco, Trabuco, Honda.
+- **Cabeza (3):** Capucha, Casco, Yelmo.
+- **Pecho (3):** Túnica, Cota, Coraza.
+- **Pies (3):** Sandalias, Botas, Grebas.
+- **Accesorios (3):** Anillo, Amuleto, Talismán.
+
+### Reliquias
+
+Objetos únicos que no se equipan: al encontrarlos dan un bono permanente. Son lo más difícil del juego, con probabilidades de 1 entre 800 hasta 1 entre 3,000 por enemigo, cada una en su zona.
+
+## Mundo
+
+- Primer mundo: un mapa grande con un **campamento seguro** en el centro y 4 zonas en anillos hacia afuera.
+  1. Pradera del Alba (niveles 1-2)
+  2. Bosque Susurrante (niveles 3-4)
+  3. Ciénaga Marchita (niveles 5-6)
+  4. Yermo de Obsidiana (niveles 7-8), con un jefe.
+- Mapa que se va descubriendo al caminar.
+- Cofres repartidos, campamentos de bandidos, enemigos de élite.
+
+## Enemigos y NPCs
+
+- Enemigos con comportamiento propio: vagan por su zona, te detectan, llaman a su grupo, te persiguen y regresan a casa si te alejas.
+- Tipos distintos de pelea: cuerpo a cuerpo, embestida (lobos), arqueros que guardan distancia, brujos, brutos con golpe en área, espectros que atraviesan paredes.
+- Los bandidos huyen cuando están por morir.
+- Todos avisan antes de pegar, para poder esquivar.
+- En el campamento: mercader, herrera y aldeanos que caminan por ahí.
+
+## Qué trae el prototipo 0.1
+
+- Moverse, apuntar, atacar, esquivar, pociones.
+- Las 28 bases, los 8 materiales con su poder, 8 niveles, 5 rarezas, atributos extra.
+- El primer mundo completo con sus 4 zonas, cofres, campamentos de bandidos, élites y un jefe.
+- 11 tipos de enemigo.
+- Inventario, equipo, comparación de objetos.
+- Campamento: vender, comprar pociones, subir de nivel un objeto.
+- Códice de colección (224 objetos + 6 reliquias).
+- Minimapa con zonas por descubrir.
+- Guardado automático.
+
+## Qué cambió en el prototipo 0.2 (pasada de diseño)
+
+Salió de la primera prueba: el juego funcionaba, pero se veía plano y con demasiado texto.
+
+- Personajes más grandes y sombreados, con cabezas distintas (máscara, calavera, sombrero, yelmo, cuernos) y caminata de 4 cuadros.
+- El arma en la mano se dibuja aparte, gira hacia donde apuntas y deja una estela al golpear.
+- Terreno con bordes entre suelos, adornos (pasto, hongos, huesos, juncos, grietas con brasa) y sombras.
+- Luz: fogatas, antorchas, lava y botín raro iluminan; hay día y noche (un día dura 7 minutos).
+- Partículas de ambiente por zona: polen, luciérnagas, esporas, brasas y humo.
+- Campamento nuevo: empalizada con 4 puertas, plaza empedrada, fogata, puesto del mercader, fragua, pozo, tiendas, estandartes y guardias.
+- Interfaz con más imagen y menos texto: corazones, insignia de nivel, moneda, casillas de arma y poción, tarjetas de botín con imagen y una línea de qué hace, inventario con el personaje al centro.
+- Se quitó la barra de teclas de abajo (siguen en la ayuda, tecla H).
+
+## Qué cambió en el prototipo 0.3
+
+Salió de la segunda prueba: el arma se veía encima de la cabeza y el personaje no convencía.
+
+- Los personajes tienen tres vistas: de frente, de espaldas y de perfil. Miran hacia donde apuntan o caminan.
+- El arma va en la mano, a un lado del cuerpo. Al atacar, la mano gira alrededor del torso, así que el arma nunca cruza la cabeza.
+- Los enemigos traen su arma en la mano, la levantan mientras avisan y la descargan al pegar. Los guardias llevan lanza y la herrera martillo.
+- Los críticos se ven: número grande amarillo con estrella, destello y un pequeño temblor. Los golpes de onda de oro y de rayo tienen su color.
+- Manual dentro del juego (tecla H), armado con los datos reales: armas, materiales, rarezas, niveles, zonas, enemigos, botín, campamento y personaje.
+
+## Qué trae la Fase 1 — Tu base (hecha el 18 de diciembre de 2026)
+
+- **Tu casa y el baúl:** una casa en el campamento con un baúl al lado. Guarda 60 objetos al inicio y hasta 220. Se puede guardar todo de un jalón, ordenar y vender desde ahí.
+- **Fusión con la herrera:** 3 objetos del mismo tipo, material y nivel se vuelven 1 del siguiente nivel. Se conserva el mejor de los tres, con su rareza y sus atributos. Cuenta la mochila y el baúl, no lo equipado.
+- **Filtro de botín** (desde el nivel 2 del campamento): eliges qué rarezas se venden solas al recogerlas. Nunca vende algo mejor que lo que traes puesto.
+- **Ayuntamiento y niveles del campamento:** Campamento → Aldea → Poblado → Villa → Ciudadela (250, 900, 3,000 y 9,000 de oro). Cada nivel agranda el baúl y da algo: filtro, mejores precios, mochila más grande, herrera más barata, probabilidad de subir rareza al fusionar. El ayuntamiento cambia de carpa a casa de madera y a casona de piedra; aparecen jardineras, estandartes y faroles.
+- La herrera tiene su propio panel (fusionar y subir de nivel con oro).
+
+## Qué traen las Fases 2 a 5 (hechas el 18 de diciembre de 2026, de corrido)
+
+El usuario pidió terminar todas las fases en un solo intento y retocarlas después. Cada una quedó en una primera versión jugable, probada con simulaciones pero no jugada a mano.
+
+**Fase 2 — Mapa grande, desafíos y recompensas**
+- El mapa pasó de 240 a 480 casillas por lado (cuatro veces el área). El minimapa muestra los alrededores; con M se ve el mundo entero.
+- Fogatas de viajero (llama azul) junto a los caminos, doce por mundo, para viajar rápido entre ellas y el campamento.
+- Ruinas con guardián élite y cofre mejor; altares que curan y dan una bendición temporal.
+- Tablero de desafíos junto al ayuntamiento: tres a la vez (fácil, medio, difícil), con premio y seguimiento bajo el minimapa.
+- Premios por primera vez (cada tipo de enemigo, primer élite, cada jefe, cada zona) y racha de mala suerte que se compensa.
+- 22 objetos nuevos (50 en total): 13 armas y tres espacios de equipo nuevos (mano izquierda para escudos, guantes y capa). Los escudos pueden bloquear un golpe.
+- 8 enemigos nuevos en el primer mundo: jabalí, ciervo, araña, cazador furtivo, oso, sapo gigante, gólem de obsidiana y ánima ígnea.
+
+**Fase 3 — Bestias**
+- Siete bestias domables. Se debilitan, se les da su comida y, si aceptan, van al establo.
+- Una bestia sirve de montura (tecla F, más velocidad) o de compañero que pelea contigo.
+- Bestias míticas: una de cada 250 salvajes; solo aceptan manjar.
+
+**Fase 4 — Recolección, recetas, casa y huerto**
+- Madera, piedra, bayas, hongos y cristal se recolectan con E; la carne la sueltan los animales.
+- Siete recetas en tu casa: poción, manjar, dos tónicos y tres para forjar objetos.
+- La casa y el huerto se mejoran con recursos. Los niveles 4 y 5 del campamento ahora también piden recursos.
+
+**Fase 5 — Otra dimensión y sonido**
+- Al vencer al Señor del Yermo se abre un portal a El Reverso: otro mundo del mismo tamaño, con sus 4 zonas, 8 enemigos, su jefa (la Reina del Reverso) y 4 reliquias.
+- Calidad ★ Ascendido: objetos de El Reverso con números 50% más altos.
+- Sonido y música hechos por código (tecla N para apagar).
+
+**Lo que NO quedó hecho de lo planeado**
+- Los ~100 objetos base: hay 50.
+- Calabozos: no hay; las ruinas hacen ese papel por ahora.
+- Granja: solo el huerto.
+- Compañeros humanos: solo bestias.
+- Balance: los números de todo lo nuevo son una primera propuesta.
+
+## Qué cambió en la versión 1.1 (18 de diciembre de 2026)
+
+Salió de la tercera prueba. El usuario jugó la versión 1.0 y pidió ajustes, y además lo que había quedado fuera.
+
+**Ajustes pedidos**
+- **Menos oro y recursos:** se ganaba demasiado. El oro de enemigos, cofres, ventas y desafíos bajó cerca de la mitad; cada árbol o roca da 1 en vez de 1 o 2, tarda más en volver a crecer y los animales sueltan menos carne.
+- **Doma:** ya no se doman los animales salvajes. Solo las bestias especiales que viven en **guaridas**, custodiadas por una manada normal de su especie. Tienen nombre y colores propios (Lobo plateado, Ciervo blanco, Sapo dorado…). La forma mítica sale en una de cada 40.
+- **Élites:** ya no son solo más grandes. Los humanos llevan penacho rojo, hombreras doradas y un arma mejor; las criaturas son más oscuras, con ojos rojos y púas. Cada uno tiene nombre (Capitán bandido, Lobo alfa, Archibrujo…) y habilidades según cómo pelea: golpe doble, doble embestida, abanico con anillo de proyectiles, esquirlas, grito que acelera a los suyos y furia con poca vida.
+- **Jefe señalado:** el punto rojo del minimapa indica siempre hacia dónde está el jefe (ahí aparece el portal).
+
+**Lo que faltaba**
+- **Calabozos:** 20 entradas por mundo. Adentro hay de 6 a 8 salas en cadena, pasillos con pinchos, salas laterales con tesoro y un guardián al fondo. Cambian cada vez que se supera uno.
+- **Más objetos:** de 50 a 72. Diez armas (tridente, hoz, mangual, vara, pico, arco corto, hacha arrojadiza, estrellas, cetro, boleadoras) y doce piezas de armadura y accesorios.
+- **Granja:** el huerto ahora da parcelas donde eliges qué sembrar (bayas, hongos o raíz dorada, que da manjar) y hay un corral que da carne.
+- **Compañeros humanos:** en la taberna del campamento se contratan una guerrera, un arquero y una curandera, y se suben de nivel con oro.
+
+**Sigue pendiente**
+- Jugar a mano y balancear todo lo nuevo. (Los 100 objetos base se alcanzaron en la versión 1.2.)
+
+## Qué cambió en la versión 1.2 (18 de diciembre de 2026)
+
+El usuario pidió llegar a los 100 objetos base y más enemigos, más complicados, sobre todo al llegar a un calabozo o a domar.
+
+- **100 objetos base** (antes 72): 12 armas y 16 piezas de armadura y accesorios. Tres mecánicas de arma nuevas: golpe doble (espadas gemelas), remate (hacha de verdugo: doble daño a quien tiene poca vida) y emboscada (alfanje: doble daño a quien está entero).
+- **8 enemigos con mecánicas propias** (36 en total):
+  - Escudero: su escudo detiene casi todo de frente; hay que pegarle mientras ataca o está aturdido.
+  - Mechero: corre hacia ti y estalla.
+  - Nigromante: invoca esbirros; si cae, caen con él.
+  - Chamán: cura a los suyos.
+  - Acechasombras: reaparece a tu espalda.
+  - Escupidor: sus disparos dejan charcos de veneno.
+  - Limo madre: al morir se divide en dos.
+- **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
+
+## Ideas apartadas para después
+
+Materia prima para el plan de trabajo. Las marcadas con (2ª prueba) salieron después de jugar el prototipo 0.2.
+
+- Llegar a ~100 objetos base (más armas, escudos, capas, guantes, herramientas).
+- Calidades tipo "maestro artesano" además de la rareza.
+- Recolección de recursos (minar, talar) y crafteo con recetas. (2ª prueba: recetas)
+- Habilidades activas ligadas al arma (una tecla extra por arma).
+- Más mundos o dimensiones, calabozos, más jefes. (2ª prueba: dimensiones)
+- Patrullas de enemigos que recorren los caminos.
+- Zonas donde al morir se pierde el equipo.
+- Sonido y música.
+- Más arte: animaciones de ataque, retratos, clima (lluvia, niebla).
+- Desafíos o encargos en el campamento. (2ª prueba)
+- Monturas: animales que se encuentran y se montan, con alguno mítico rarísimo. (2ª prueba)
+- Domar animales con comida y habilidad, para montarlos o que peleen contigo. (2ª prueba)
+- Compañeros que te siguen y pelean. (2ª prueba)
+- Casa propia con cofres para guardar armas, porque la mochila de 40 se siente chica. (2ª prueba)
+- Granja o terreno propio. (2ª prueba)
+- Ayuntamiento: subir de nivel el campamento y desbloquear edificios. (2ª prueba)
+- Fusión: 3 objetos iguales se convierten en 1 del siguiente nivel. (2ª prueba)
+- Repartir mejor las recompensas. (2ª prueba)
+
+## Plan de trabajo
+
+**Las cinco fases están hechas y la versión 1.1 agregó lo que había quedado fuera (calabozos, granja, compañeros). Ahora toca jugar y platicar qué sigue.** Cada fase es un alcance que se puede jugar y probar antes de pasar a la siguiente. El pulido de armas y diseños se hace un poco en cada fase.
+
+### Fase 1 — Tu base (hecha)
+
+El campamento pasa de ser un lugar donde vendes a ser tuyo y crecer contigo.
+
+- **Baúl** en tu casa del campamento: guarda mucho más que la mochila (por ejemplo 200 objetos).
+- **Fusión con la herrera:** 3 objetos del mismo tipo, material y nivel se vuelven 1 del siguiente nivel. Los repetidos dejan de ser basura.
+- **Filtro de botín:** eliges qué rarezas se venden solas al recogerlas, para que la mochila no se llene de comunes.
+- **Nivel del campamento (ayuntamiento):** se sube con oro y desbloquea lo demás: baúl más grande, mejor mercader, más adelante establo y tablero.
+- Pulido de las armas en la mano y de los iconos.
+
+### Fase 2 — Desafíos y recompensas (hecha, con el mapa grande que se pidió después)
+
+- **Tablero de desafíos** en el campamento: tres encargos a la vez (derrotar tantos enemigos, abrir cofres, vencer a un élite sin recibir daño) con premio.
+- **Recompensas mejor repartidas:** premio por primera vez (primer élite, primer jefe, zona nueva), botín asegurado en los élites y una racha de mala suerte que se compensa.
+- **Más contenido:** de 28 a unos 50 objetos base (escudos, guantes, capas, armas nuevas) y 4 o 5 enemigos nuevos.
+
+### Fase 3 — Bestias (hecha)
+
+Monturas, doma y compañeros como un solo sistema.
+
+- **Animales salvajes** por zona. Se doman debilitándolos y dándoles su comida; cada intento tiene una probabilidad.
+- Una bestia domada sirve de **montura** (te mueves más rápido fuera de pelea) o de **compañero** (te sigue y pelea).
+- **Establo** en el campamento para guardarlas y elegir cuál llevas.
+- **Bestias míticas:** aparecen una vez entre miles. Es el pilar de "miles de intentos" llevado a los animales.
+
+### Fase 4 — Recolección, recetas y tu casa (hecha; la granja quedó en huerto)
+
+- **Talar y minar** los árboles y rocas que ya existen en el mapa.
+- **Recetas:** comida para domar, pociones mejores, piezas de equipo.
+- **Tu casa y tu granja:** se construyen y mejoran con lo recolectado.
+- Las mejoras del campamento empiezan a pedir materiales además de oro.
+
+### Fase 5 — Otros mundos (hecha en parte: faltan calabozos y llegar a 100 objetos)
+
+- **Portal** tras el jefe hacia una segunda dimensión con zonas, enemigos y jefe propios.
+- Calabozos, sonido y música.
+- Completar los ~100 objetos base.
+
+### Por qué en este orden
+
+- El baúl y la fusión resuelven la queja más concreta (mochila chica y repetidos sin uso) con poco trabajo.
+- El nivel del campamento es la base donde después se enganchan el establo, el tablero y la casa.
+- Monturas y compañeros reutilizan la inteligencia de los enemigos que ya existe, pero necesitan animales nuevos y balance; por eso van después.
+- La recolección y los mundos nuevos son lo más grande; conviene llegar con lo demás ya probado.

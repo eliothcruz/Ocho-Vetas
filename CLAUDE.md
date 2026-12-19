@@ -1,0 +1,31 @@
+# Ocho Vetas (nombre provisional)
+
+RPG de exploración y botín para un jugador, 2D pixel art visto desde arriba. Proyecto personal del usuario; se le habla en español.
+
+- La visión, el sistema de objetos y las ideas apartadas están en `IDEAS.md`. Leerlo antes de proponer cambios de diseño.
+- Se trabaja por fases y alcances. El plan de trabajo se define con el usuario después de que pruebe cada entrega.
+- El juego es original: otros juegos sirven solo de referencia de género, no se copian nombres, personajes ni arte.
+
+## Técnica
+
+- HTML + JavaScript sin dependencias ni paso de compilación. Se juega abriendo `index.html` con doble clic, así que debe funcionar desde `file://`: scripts clásicos (no módulos ES), sin `fetch` de archivos locales, sin imágenes externas.
+- Todo cuelga del objeto global `G`. Orden de carga: `util`, `data`, `sprites`, `items`, `world`, `entities`, `systems`, `audio`, `ui`, `main`.
+- Los números y el contenido (objetos, materiales, enemigos, zonas, reliquias) viven en `js/data.js`.
+- `js/systems.js` tiene lo que no es pelea: desafíos, bestias (domar, montar, compañero), recolección, recetas, casa y huerto, viaje rápido y portal. `js/audio.js` hace el sonido con osciladores.
+- Los calabozos son un tercer "mundo" temporal (`G.wi === 2`, descrito en `G.dunWd`, generado por `G.genDungeon`); no se guardan. Para saber en qué mundo cuenta lo que pasa (fuerza de enemigos, botín, reliquias) usar `G.tier()`, no `G.wi`.
+- Los enemigos complicados (escudo, estallar, invocar, curar, teletransporte, charcos, dividirse) se definen con campos en `G.ENEMIES` y su forma de pelear está en el objeto `AI` de `js/entities.js`. Los invocados llevan `summoned` y se borran al morir.
+- Solo se doman las bestias de guarida (`e.den`), no los animales salvajes. Cada enemigo tiene dibujos con sufijo: `_e` élite, `_d` de guarida, `_m` mítico.
+- Hay dos mundos (`G.WORLDS`); `G.setWorld(i)` regenera el mapa, cambia `G.ZONES` y vuelve a construir los dibujos con la paleta de ese mundo. La fuerza de los enemigos sale de `G.enemyMult(nivel)`, no de `G.LV` directo.
+- Todo el arte se dibuja por código en `js/sprites.js`. Las plantillas se sombrean solas (luz arriba a la izquierda).
+- Los humanos tienen tres vistas (frente, espalda, perfil). El arma se dibuja aparte, en la mano: postura de descanso a un lado del cuerpo y golpes girando alrededor del torso (`G.restPose`, `G.drawHeld` en `js/main.js`).
+- El manual del juego (tecla H) se arma en `js/ui.js` leyendo `js/data.js`; si se agrega un campo nuevo a los datos, mostrarlo ahí.
+- La luz, el día y la noche y las partículas de ambiente están en `js/main.js` (mapa de luz que se multiplica sobre la escena).
+- Preferencia del usuario para la interfaz: más imagen y menos texto (corazones, iconos, tarjetas de botín).
+- El campamento tiene niveles (`G.CAMP` en `js/data.js`); lo que cambia con el nivel se lee con `G.campStat(clave, valorPorDefecto)`. El baúl es `G.stash`, las opciones `G.opts`.
+- En el campamento los edificios son altos y tapan lo que queda detrás: las cosas y la gente van a un lado (`freeBeside` en `js/world.js`), no entre el edificio y la plaza.
+- El guardado va en `localStorage` con la clave `ochovetas_save_v1`. Todos los campos agregados después de la primera versión son opcionales al cargar. Si cambia el tamaño del mapa (`G.W`), al cargar se descarta la posición y lo descubierto, y se conserva lo demás. Si cambia el formato de los objetos, mantener compatibilidad o subir la versión de la clave.
+
+## Probar
+
+- Sintaxis: `node --check js/<archivo>.js`.
+- En navegador: servir la carpeta en `127.0.0.1` (por ejemplo `python -m http.server 8931 --bind 127.0.0.1`; revisar antes que el puerto esté libre). El navegador guarda copia de los `.js`: tras editar, forzar la recarga (por ejemplo `fetch(archivo, {cache: 'reload'})` y luego recargar) y abrirla. `G.step(dt)` avanza la simulación a mano y `G.render()` dibuja, útil para pruebas automáticas.

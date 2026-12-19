@@ -1,0 +1,936 @@
+'use strict';
+// ============================================================
+// INTERFAZ: barras, inventario, códice, ayuda, avisos y minimapa.
+// ============================================================
+(function () {
+  const $ = function (id) { return document.getElementById(id); };
+  G.$ = $;
+  const ui = G.ui = { open: null, lastZone: -1, bigMap: false, zoneT: 0 };
+  const PANELS = ['inv', 'codex', 'help', 'stash', 'forge', 'town', 'board', 'stable', 'home', 'travel', 'tavern'];
+
+  function setTxt(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
+
+  // --- avisos cortos ---
+  G.toast = function (html, ms, cls) {
+    const box = $('toasts'), d = document.createElement('div');
+    d.className = 'toast ' + (cls || '');
+    d.innerHTML = html;
+    box.appendChild(d);
+    while (box.children.length > 3) box.removeChild(box.firstChild);
+    setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 400); }, ms || 3500);
+  };
+
+  // --- tarjeta al recoger un objeto: imagen, nombre y qué hace ---
+  // sold = se vendió sola por el filtro; tag = etiqueta extra (por ejemplo FUSIÓN)
+  G.lootCard = function (it, isNew, equipped, sold, tag) {
+    const P = G.P, r = G.RARS[it.rar], box = $('cards'), d = document.createElement('div');
+    const cur = P.equip[G.BASES[it.base].slot], better = !equipped && !sold && cur && G.itemScore(it) > G.itemScore(cur) * 1.01;
+    d.className = 'card r' + it.rar;
+    d.innerHTML = '<div class="ci" style="background-image:url(' + G.iconURL(it.base, it.mat) + ')"><span class="lv">' + it.lvl + '</span></div>' +
+      '<div class="ct"><b style="color:' + r.c + '">' + G.itemName(it) + '</b><span>' + G.itemShort(it) + '</span>' +
+      (tag ? '<i class="tag fz">' + tag + '</i>' : '') + (isNew ? '<i class="tag">NUEVO</i>' : '') + (equipped ? '<i class="tag eq">EQUIPADO</i>' : '') + (sold ? '<i class="tag sold">VENDIDO</i>' : '') + (better ? '<i class="tag up">▲ MEJOR</i>' : '') + '</div>';
+    box.appendChild(d);
+    while (box.children.length > 4) box.removeChild(box.firstChild);
+    setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 400); }, 3800 + it.rar * 1300);
+  };
+
+  // --- letrero grande al centro (subir de nivel, reliquias, jefe) ---
+  const bannerQ = [];
+  let bannerBusy = false;
+  function nextBanner() {
+    const b = bannerQ.shift(), el = $('banner');
+    if (!b) { bannerBusy = false; return; }
+    bannerBusy = true;
+    el.className = b.cls || '';
+    el.innerHTML = '<b>' + b.title + '</b><span>' + (b.sub || '') + '</span>';
+    void el.offsetWidth; el.classList.add('show');
+    setTimeout(nextBanner, 2600);
+  }
+  G.banner = function (title, sub, cls) {
+    bannerQ.push({ title: title, sub: sub, cls: cls });
+    if (!bannerBusy) nextBanner();
+  };
+
+  // --- paneles ---
+  ui.show = function (name) {
+    ui.open = name;
+    for (const n of PANELS) $(n).classList.toggle('hidden', n !== name);
+    $('tip').classList.add('hidden');
+    if (name === 'inv') ui.renderInv();
+    if (name === 'codex') ui.renderCodex();
+    if (name === 'help') ui.renderHelp();
+    if (name === 'stash') ui.renderStash();
+    if (name === 'forge') ui.renderForge();
+    if (name === 'town') ui.renderTown();
+    if (name === 'board') ui.renderBoard();
+    if (name === 'stable') ui.renderStable();
+    if (name === 'home') ui.renderHome();
+    if (name === 'travel') ui.renderTravel();
+    if (name === 'tavern') ui.renderTavern();
+    if (G.sfx) G.sfx('ui');
+  };
+  ui.close = function () {
+    ui.open = null;
+    for (const n of PANELS) $(n).classList.add('hidden');
+    $('tip').classList.add('hidden');
+  };
+  ui.toggle = function (n) { if (ui.open === n) ui.close(); else ui.show(n); };
+
+  ui.showDeath = function (lost) {
+    $('deathmsg').textContent = lost > 0 ? 'Perdiste ' + G.fmt(lost) + ' de oro. Tu equipo sigue contigo.' : 'Tu equipo sigue contigo.';
+    $('death').classList.remove('hidden');
+  };
+  ui.hideDeath = function () { $('death').classList.add('hidden'); };
+
+  // --- corazones, nivel, oro, arma y pociones ---
+  let heartN = 0, hearts = [], lastLvl = 0, lastGold = -1, lastDanger = -1;
+  ui.updateHud = function () {
+    const P = G.P, S = P.stats;
+    // cada corazón vale lo mismo; al crecer tu vida máxima aparecen más corazones
+    const n = G.clamp(Math.round(S.maxHp / 20), 5, 20);
+    if (n !== heartN) {
+      heartN = n;
+      $('hearts').innerHTML = new Array(n + 1).join('<i><b></b></i>');
+      hearts = Array.prototype.slice.call($('hearts').querySelectorAll('b'));
+    }
+    const per = S.maxHp / n, hp = Math.max(0, P.hp);
+    for (let i = 0; i < n; i++) {
+      const f = Math.ceil(G.clamp((hp - i * per) / per, 0, 1) * 4) / 4, el = hearts[i];
+      if (el._f !== f) { el._f = f; el.style.width = (f * 100) + '%'; }
+    }
+    $('hearts').classList.toggle('low', hp > 0 && hp < S.maxHp * 0.3);
+    $('xpfill').style.width = G.clamp(100 * P.xp / G.xpNeed(P.lvl), 0, 100) + '%';
+    if (P.lvl !== lastLvl) {
+      const el = $('lvl');
+      setTxt(el, String(P.lvl));
+      if (lastLvl) { el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); }
+      lastLvl = P.lvl;
+    }
+    if (P.gold !== lastGold) {
+      setTxt($('gold'), G.fmt(P.gold));
+      if (lastGold >= 0 && P.gold > lastGold) { const el = $('res'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+      lastGold = P.gold;
+    }
+    setTxt($('pots'), String(P.potions));
+    $('pslot').classList.toggle('off', P.potions <= 0);
+    $('pcd').style.height = G.clamp(P.potCd, 0, 1) * 100 + '%';
+    const wpn = P.equip.arma, ws = $('wslot'), key = wpn ? wpn.base + '|' + wpn.mat + '|' + wpn.rar : '';
+    if (ws._k !== key) {
+      ws._k = key;
+      ws.style.backgroundImage = wpn ? 'url(' + G.iconURL(wpn.base, wpn.mat) + ')' : 'none';
+      ws.style.borderColor = wpn ? G.RARS[wpn.rar].c : '#453c5c';
+      $('wgem').style.background = wpn ? G.MATS[wpn.mat].c[1] : 'transparent';
+      $('wgem').style.borderColor = wpn ? '#1a1420' : 'transparent';
+    }
+    // montura (tecla F)
+    const mb = G.beasts[G.beastUse.mount], ms = $('mslot'), mk = mb ? mb.sp + (mb.mythic ? 'm' : '') + (P.mounted ? '1' : '0') : '';
+    if (ms._k !== mk) {
+      ms._k = mk;
+      ms.classList.toggle('hidden', !mb);
+      if (mb) { ms.style.backgroundImage = 'url(' + beastURL(mb) + ')'; ms.style.borderColor = P.mounted ? '#7be07b' : '#453c5c'; }
+    }
+    // efectos temporales
+    let bk = '';
+    const act = [];
+    for (const k in P.buffs) { const left = P.buffs[k] - G.time; if (left > 0) { act.push([k, Math.ceil(left)]); bk += k + Math.ceil(left); } }
+    if ($('buffs')._k !== bk) {
+      $('buffs')._k = bk;
+      $('buffs').innerHTML = act.map(function (a) { const m = Math.floor(a[1] / 60), sec = a[1] % 60; return '<span style="--c:' + G.BUFFS[a[0]].c + '" title="' + G.BUFFS[a[0]].desc + '"><i></i>' + G.BUFFS[a[0]].name + ' ' + m + ':' + (sec < 10 ? '0' : '') + sec + '</span>'; }).join('');
+    }
+    // desafios: icono, barra y cuanto llevas
+    const ch = G.codex.ch || [];
+    let ck = '';
+    for (const c of ch) if (c) ck += c.kind + (c.k || '') + c.prog + '/' + c.n + ';';
+    if ($('track')._k !== ck) {
+      $('track')._k = ck;
+      $('track').innerHTML = ch.map(function (c) {
+        if (!c) return '';
+        const done = c.prog >= c.n;
+        return '<div class="trow' + (done ? ' done' : '') + '" title="' + G.chText(c) + '"><i style="background-image:url(' + chIcon(c) + ')"></i><div class="tbar"><div style="width:' + Math.round(100 * c.prog / c.n) + '%"></div></div><b>' + (done ? '✔' : c.prog + '/' + c.n) + '</b></div>';
+      }).join('');
+    }
+    // zona y peligro: el nombre y un rombo por cada nivel de peligro
+    const lv = G.levelAt(P.x, P.y), z = Math.ceil(lv / 2), zone = G.ZONES[z], dk = lv + '|' + G.camp.lvl + '|' + G.wi;
+    const zname = z === 0 && G.wi === 0 ? G.CAMP[G.camp.lvl - 1].name : zone.name;
+    if (dk !== lastDanger) {
+      lastDanger = dk;
+      let h = zname + '<div class="pips' + (lv === 0 ? ' safe' : '') + '">';
+      for (let i = 1; i <= 8; i++) h += '<i' + (i <= lv ? ' style="background:' + ['#7be07b', '#b8e060', '#f2e04a', '#f2b23a', '#f08a3a', '#f0623a', '#e83a4a', '#c83aa0'][i - 1] + '"' : '') + '></i>';
+      $('zonelabel').innerHTML = h + '</div>';
+    }
+    if (z !== ui.lastZone) {
+      if (ui.lastZone !== -1) {
+        const el = $('zone');
+        el.innerHTML = '<b>' + zname + '</b><span>' + zone.sub + '</span>';
+        el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+      }
+      ui.lastZone = z;
+    }
+  };
+
+  // --- minimapa: de cerca muestra tus alrededores; con M, el mundo entero ---
+  ui.drawMini = function () {
+    const cv = $('mini'), big = ui.bigMap, W = G.W, S = big ? W : 150, P = G.P, w = G.world, C = G.codex;
+    if (cv.width !== S) { cv.width = S; cv.height = S; cv.classList.toggle('big', big); }
+    const x = cv.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    x.fillStyle = '#0d0b12'; x.fillRect(0, 0, S, S);
+    const ox = big ? 0 : Math.round(P.x / 16 - S / 2), oy = big ? 0 : Math.round(P.y / 16 - S / 2);
+    x.drawImage(G.mapC, -ox, -oy);
+    // edge = si queda fuera de la vista, se dibuja pegado al borde para saber hacia donde esta
+    const dot = function (px, py, c, r, edge) {
+      let mx = Math.round(px / 16) - ox, my = Math.round(py / 16) - oy;
+      if (mx < 0 || my < 0 || mx >= S || my >= S) { if (!edge) return; mx = G.clamp(mx, 3, S - 4); my = G.clamp(my, 3, S - 4); }
+      x.fillStyle = '#0d0b12'; x.fillRect(mx - r - 1, my - r - 1, r * 2 + 3, r * 2 + 3);
+      x.fillStyle = c; x.fillRect(mx - r, my - r, r * 2 + 1, r * 2 + 1);
+    };
+    const R = big ? 3 : 2;
+    if (big) for (const c of G.chests) { if (!c.open && G.explored[Math.floor(c.y / 16) * W + Math.floor(c.x / 16)]) dot(c.x, c.y, '#c08a50', 1); }
+    for (const p of w.acts) {
+      if (p.act === 'travel' && p.zone) { if (C.ways && C.ways[p.id]) dot(p.x, p.y, '#7fd8f0', R - 1); }
+      else if (p.act === 'portal' && (!p.req || G.bossDown())) dot(p.x, p.y, '#c070ff', R, true);
+    }
+    const bi = Math.floor(w.boss.y / 16) * W + Math.floor(w.boss.x / 16);
+    const seen = function (q) { return G.explored[Math.floor(q.y / 16) * W + Math.floor(q.x / 16)]; };
+    for (const dn of w.dens) if (seen(dn)) dot(dn.x, dn.y, '#ff7ab0', R - 1);
+    for (const q of w.acts) {
+      if (q.act === 'dungeon') { if (seen(q)) dot(q.x, q.y, '#b0b0c8', R - 1); }
+      else if (q.act === 'exit' && (!q.req || G.bossDown())) dot(q.x, q.y, '#fff0c0', R, true);
+    }
+    dot(w.boss.x, w.boss.y, '#ff5a3a', R, true); // el jefe siempre se señala, para saber hacia dónde ir
+    dot(w.spawn.x, w.spawn.y, '#ffd84a', R, true);
+    dot(P.x, P.y, '#ffffff', R - 1);
+    // sol o luna, segun la hora
+    const night = G.nightK > 0.5;
+    x.fillStyle = '#0d0b12'; x.beginPath(); x.arc(13, 13, 9, 0, 6.283); x.fill();
+    x.fillStyle = night ? '#d8e0ff' : '#ffd84a'; x.beginPath(); x.arc(13, 13, 6, 0, 6.283); x.fill();
+    if (night) { x.fillStyle = '#0d0b12'; x.beginPath(); x.arc(16, 11, 5, 0, 6.283); x.fill(); }
+  };
+
+  // --- inventario ---
+  function cellHTML(it, src, key, up) {
+    if (!it) return '<div class="cell empty" data-src="' + src + '" data-k="' + key + '"></div>';
+    return '<div class="cell r' + it.rar + '" data-src="' + src + '" data-k="' + key + '" style="background-image:url(' + G.iconURL(it.base, it.mat) + ')"><span class="lv">' + it.lvl + '</span>' + (up ? '<span class="up">▲</span>' : '') + '</div>';
+  }
+  function getItem(cell) {
+    const P = G.P;
+    const src = cell.dataset.src, k = cell.dataset.k;
+    return src === 'eq' ? P.equip[k] : src === 'st' ? G.stash[+k] : src === 'fz' ? ui.fz[+k] : P.bag[+k];
+  }
+  // Qué silueta mostrar en cada espacio vacío.
+  const SLOT_SIL = { arma: 'espada', mano: 'escudo', cabeza: 'casco', pecho: 'cota', guantes: 'guantes', pies: 'botas', capa: 'capa', anillo: 'anillo', amuleto: 'amuleto', talisman: 'talisman' };
+  // El personaje del inventario: de frente, con el arma en la mano igual que en el juego.
+  function drawDoll() {
+    const cv = $('doll'), x = cv.getContext('2d'), P = G.P, img = G.spr.player.f[0], px = 16, py = 31;
+    x.clearRect(0, 0, cv.width, cv.height);
+    x.imageSmoothingEnabled = false;
+    x.drawImage(G.spr.shadow, px - 8, py + 2, 16, 5);
+    x.drawImage(img, px - img.width / 2, py + 6 - img.height);
+    const w = P.equip.arma, sh = P.equip.mano;
+    if (sh) x.drawImage(G.shieldSprite(sh.base, sh.mat), px - 12, py - 6);
+    if (w) { const p = G.restPose(px, py, 1, 1, 0); G.drawHeld(x, w.base, w.mat, p.hx, p.hy, p.a, p.mirror, 1, G.spr.player.skin); }
+  }
+  ui.renderInv = function () {
+    const P = G.P, S = P.stats;
+    let h = '<canvas id="doll" width="38" height="42"></canvas>';
+    for (const s of G.SLOTS) {
+      const it = P.equip[s];
+      if (it) h += '<div class="cell r' + it.rar + '" data-src="eq" data-k="' + s + '" style="grid-area:' + s + ';background-image:url(' + G.iconURL(it.base, it.mat) + ')"><span class="lv">' + it.lvl + '</span></div>';
+      else h += '<div class="cell empty sil" data-src="eq" data-k="' + s + '" title="' + G.SLOT_NAMES[s] + '" style="grid-area:' + s + ';background-image:url(' + G.silURL(SLOT_SIL[s]) + ')"></div>';
+    }
+    $('equip').innerHTML = h;
+    drawDoll();
+    const wpn = P.equip.arma, wb = wpn ? G.BASES[wpn.base] : G.FIST;
+    const dps = G.weaponDmg(wpn) * (1 + S.dmg / 100) * (wb.n || wb.hits || 1) / (wb.cd / (1 + S.spd / 100)) * (wpn && wpn.mat === 7 ? 1.25 : 1);
+    const lv = Math.max(1, G.levelAt(P.x, P.y)), red = S.arm / (S.arm + 40 * G.enemyMult(lv));
+    const tile = function (icon, val, label, title) { return '<div title="' + title + '"><i style="background-image:url(' + icon + ')"></i><b>' + val + '</b><span>' + label + '</span></div>'; };
+    $('stats').innerHTML =
+      tile(G.iconURL('espada', 0), G.fmt(dps), 'daño/s', 'Daño por segundo. Bono de daño: +' + Math.round(S.dmg) + '%') +
+      tile(G.ui_icons.heart, S.maxHp, 'vida', 'Vida máxima. Regeneras ' + S.regen.toFixed(1) + ' por segundo y robas ' + Math.round(S.leech) + '% del daño') +
+      tile(G.iconURL('coraza', 0), Math.round(S.arm), 'armadura', 'Armadura: en esta zona te quita ' + Math.round(red * 100) + '% del daño') +
+      tile(G.iconURL('daga', 4), Math.round(S.crit) + '%', 'crítico', 'Probabilidad de golpe crítico') +
+      tile(G.iconURL('cuchillas', 2), '+' + Math.round(S.spd) + '%', 'rapidez', 'Velocidad de ataque') +
+      tile(G.iconURL('botas', 1), (S.mov >= 0 ? '+' : '') + Math.round(S.mov) + '%', 'paso', 'Velocidad de movimiento') +
+      tile(G.iconURL('talisman', 3), '+' + Math.round(S.luck) + '%', 'suerte', 'Suerte: mejora la rareza del botín') +
+      tile(G.iconURL('baston', 7), '+' + Math.round(S.power) + '%', 'poder', 'Fuerza del poder de tus materiales') +
+      (S.block > 0 ? tile(G.iconURL('escudo', 0), Math.round(S.block) + '%', 'bloqueo', 'Probabilidad de que el escudo detenga un golpe por completo') : '');
+    h = '';
+    for (let i = 0; i < G.bagMax(); i++) {
+      const it = P.bag[i];
+      let up = false;
+      if (it) { const cur = P.equip[G.BASES[it.base].slot]; up = !cur || G.itemScore(it) > G.itemScore(cur) * 1.01; }
+      h += cellHTML(it, 'bag', i, up);
+    }
+    $('bag').innerHTML = h;
+    setTxt($('bagcount'), P.bag.length + ' / ' + G.bagMax());
+    $('matsrow').innerHTML = matsHTML();
+    $('campbar').innerHTML = G.atHome
+      ? '<button data-act="pot" title="Comprar una poción"><i class="ic potion"></i>+1 · <i class="ic coin"></i>' + G.campStat('potion', 30) + '</button><button data-act="sell0" title="Vender todos los objetos comunes"><i class="sw"></i>Vender<i class="ic coin"></i></button><button data-act="sell1" title="Vender todos los objetos poco comunes"><i class="sw r1"></i>Vender<i class="ic coin"></i></button>'
+      : '';
+    // filtro de botín
+    let f = '';
+    if (G.campStat('filter')) {
+      f = '<span class="dim" title="Nunca se vende algo mejor que lo que traes puesto">Vender solo al recoger:</span>';
+      [['Nada', -1, '#8f88a3'], ['Comunes', 0, G.RARS[0].c], ['+ Poco comunes', 1, G.RARS[1].c], ['+ Raros', 2, G.RARS[2].c]].forEach(function (o) {
+        f += '<button data-fs="' + o[1] + '" class="chipb' + (G.opts.autoSell === o[1] ? ' on' : '') + '" style="--c:' + o[2] + '">' + o[0] + '</button>';
+      });
+    } else f = '<span class="dim">Filtro de botín: se desbloquea al subir el campamento a nivel 2 en el ayuntamiento.</span>';
+    $('filter').innerHTML = f;
+  };
+
+  ui.afterInvChange = function () {
+    G.calcStats(); G.buildPlayerSprite(); ui.renderInv(); $('tip').classList.add('hidden'); G.save();
+  };
+
+  G.upgradeItem = function (it) {
+    const P = G.P;
+    if (!G.atHome) { G.toast('Solo la herrera del campamento puede subir de nivel un objeto.', 2500); return; }
+    if (it.lvl >= 8) { G.toast('Ese objeto ya está al nivel máximo.', 2500); return; }
+    const cost = G.upgradeCost(it);
+    if (P.gold < cost) { G.toast('Te faltan ' + G.fmt(cost - P.gold) + ' de oro.', 2500); return; }
+    P.gold -= cost; it.lvl++;
+    G.toast('<b style="color:' + G.RARS[it.rar].c + '">' + G.itemName(it) + '</b> subió a nivel ' + it.lvl + '.');
+  };
+
+  function sellItem(i) {
+    const P = G.P, it = P.bag[i];
+    if (!it) return 0;
+    const v = G.itemValue(it);
+    P.gold += v; P.bag.splice(i, 1);
+    return v;
+  }
+
+  function onInvClick(ev) {
+    const P = G.P, btn = ev.target.closest('button');
+    if (btn) {
+      const act = btn.dataset.act;
+      if (btn.dataset.fs !== undefined) { G.opts.autoSell = +btn.dataset.fs; ui.afterInvChange(); return; }
+      if (act === 'pot') {
+        const price = G.campStat('potion', 30);
+        if (P.gold < price) G.toast('Te falta oro para la poción.', 2000);
+        else { P.gold -= price; P.potions++; }
+      } else if (act === 'sell0' || act === 'sell1') {
+        const rar = act === 'sell0' ? 0 : 1;
+        let total = 0, n = 0;
+        for (let i = P.bag.length - 1; i >= 0; i--) if (P.bag[i].rar === rar) { total += sellItem(i); n++; }
+        G.toast(n ? 'Vendiste ' + n + ' objetos por ' + G.fmt(total) + ' de oro.' : 'No traes objetos de esa rareza.', 2500);
+      }
+      ui.afterInvChange();
+      return;
+    }
+    const c = ev.target.closest('.cell');
+    if (!c) return;
+    const it = getItem(c);
+    if (!it) return;
+    if (ev.shiftKey) { G.upgradeItem(it); ui.afterInvChange(); return; }
+    if (c.dataset.src === 'bag') {
+      const i = +c.dataset.k, slot = G.BASES[it.base].slot, old = P.equip[slot];
+      P.equip[slot] = it;
+      if (old) P.bag[i] = old; else P.bag.splice(i, 1);
+    } else {
+      if (P.bag.length >= G.bagMax()) { G.toast('Mochila llena.', 2000); return; }
+      P.bag.push(it); delete P.equip[c.dataset.k];
+    }
+    ui.afterInvChange();
+  }
+  function onInvContext(ev) {
+    ev.preventDefault();
+    const P = G.P, c = ev.target.closest('.cell');
+    if (!c || c.dataset.src !== 'bag') return;
+    const i = +c.dataset.k, it = P.bag[i];
+    if (!it) return;
+    if (G.atHome) {
+      const v = sellItem(i);
+      G.toast('Vendido por ' + G.fmt(v) + ' de oro.', 1800);
+    } else {
+      P.bag.splice(i, 1);
+      G.loot.push({ x: P.x, y: P.y + 2, item: it, t: 0, delay: 2.5 });
+    }
+    ui.afterInvChange();
+  }
+  function onInvMove(ev) {
+    const tip = $('tip'), c = ev.target.closest('.cell');
+    const it = c ? getItem(c) : null;
+    if (!it) { tip.classList.add('hidden'); return; }
+    if (tip._cell !== c || tip.classList.contains('hidden')) { tip._cell = c; tip.innerHTML = G.tipHTML(it, c.dataset.src === 'fz' ? '' : c.dataset.src); tip.classList.remove('hidden'); }
+    const w = tip.offsetWidth, hh = tip.offsetHeight;
+    let x = ev.clientX + 16, y = ev.clientY + 12;
+    if (x + w > innerWidth - 8) x = ev.clientX - w - 12;
+    if (y + hh > innerHeight - 8) y = innerHeight - hh - 8;
+    tip.style.left = Math.max(4, x) + 'px'; tip.style.top = Math.max(4, y) + 'px';
+  }
+
+  // --- baúl ---
+  ui.renderStash = function () {
+    const P = G.P, upOf = function (it) { const cur = P.equip[G.BASES[it.base].slot]; return !cur || G.itemScore(it) > G.itemScore(cur) * 1.01; };
+    let h = '';
+    for (let i = 0; i < G.stashMax(); i++) { const it = G.stash[i]; h += cellHTML(it, 'st', i, it ? upOf(it) : false); }
+    $('stgrid').innerHTML = h;
+    h = '';
+    for (let i = 0; i < G.bagMax(); i++) { const it = P.bag[i]; h += cellHTML(it, 'bagst', i, it ? upOf(it) : false); }
+    $('stbaggrid').innerHTML = h;
+    setTxt($('stcount'), G.stash.length + ' / ' + G.stashMax());
+    setTxt($('stbag'), P.bag.length + ' / ' + G.bagMax());
+  };
+  function afterStash() { ui.renderStash(); $('tip').classList.add('hidden'); G.save(); }
+  function onStashClick(ev) {
+    const P = G.P, btn = ev.target.closest('button');
+    if (btn) {
+      if (btn.dataset.act === 'allin') {
+        let n = 0;
+        while (P.bag.length && G.stash.length < G.stashMax()) { G.stash.push(P.bag.shift()); n++; }
+        if (P.bag.length) G.toast('El baúl está lleno. Mejora el campamento para agrandarlo.', 2500);
+      } else if (btn.dataset.act === 'sortst') {
+        G.stash.sort(function (a, b) { return b.rar - a.rar || G.BASE_KEYS.indexOf(a.base) - G.BASE_KEYS.indexOf(b.base) || a.mat - b.mat || b.lvl - a.lvl; });
+      }
+      afterStash();
+      return;
+    }
+    const c = ev.target.closest('.cell');
+    if (!c) return;
+    const it = getItem(c), i = +c.dataset.k;
+    if (!it) return;
+    if (c.dataset.src === 'st') {
+      if (P.bag.length >= G.bagMax()) { G.toast('Mochila llena.', 2000); return; }
+      G.stash.splice(i, 1); P.bag.push(it);
+    } else {
+      if (G.stash.length >= G.stashMax()) { G.toast('El baúl está lleno. Mejora el campamento para agrandarlo.', 2500); return; }
+      P.bag.splice(i, 1); G.stash.push(it);
+    }
+    afterStash();
+  }
+  function onStashContext(ev) {
+    ev.preventDefault();
+    const c = ev.target.closest('.cell');
+    if (!c) return;
+    const it = getItem(c), list = c.dataset.src === 'st' ? G.stash : G.P.bag;
+    if (!it) return;
+    const v = G.itemValue(it);
+    G.P.gold += v; list.splice(+c.dataset.k, 1);
+    G.toast('Vendido por ' + G.fmt(v) + ' de oro.', 1800);
+    afterStash();
+  }
+
+  // --- herrera: fusionar 3 iguales y subir de nivel con oro ---
+  ui.fz = [];
+  ui.renderForge = function () {
+    const P = G.P, groups = ui.fgroups = G.fuseGroups();
+    ui.fz = [];
+    const cell = function (it, lvl) { // casilla solo para ver; lvl = nivel a mostrar
+      ui.fz.push(it);
+      return '<div class="cell r' + it.rar + '" data-src="fz" data-k="' + (ui.fz.length - 1) + '" style="background-image:url(' + G.iconURL(it.base, it.mat) + ')"><span class="lv">' + (lvl || it.lvl) + '</span></div>';
+    };
+    let h = '<div class="ptitle"><span>' + img(G.spr.npc.herrera.f[0].toDataURL(), 'en') + ' Herrera</span><span class="keys">Esc para cerrar</span></div>';
+    h += '<h3>Fusionar 3 iguales' + (groups.length ? ' <button data-act="fuseall">Fusionar todo</button>' : '') + '</h3>';
+    h += '<p class="dim">Tres objetos del mismo tipo, material y nivel se vuelven uno del siguiente nivel. Se conserva el mejor de los tres, con su rareza y sus atributos. Cuenta lo de tu mochila y lo del baúl.' + (G.campStat('fuseUp', 0) ? ' Hay ' + Math.round(G.campStat('fuseUp', 0) * 100) + '% de probabilidad de que suba de rareza.' : '') + '</p>';
+    if (!groups.length) h += '<p class="fnone">Ahora no tienes tres iguales.</p>';
+    else {
+      h += '<div class="flist">';
+      groups.forEach(function (g, i) {
+        const k = g.keep.it;
+        h += '<div class="frow">' + cell(g.fodder[0].it) + cell(g.fodder[1].it) + cell(k) + '<b class="arrow">➜</b>' + cell(k, k.lvl + 1) +
+          '<div class="fname"><b style="color:' + G.RARS[k.rar].c + '">' + G.itemName(k) + '</b><small>tienes ' + g.n + ' de nivel ' + k.lvl + '</small></div>' +
+          '<button data-act="fuse" data-i="' + i + '">Fusionar</button></div>';
+      });
+      h += '</div>';
+    }
+    h += '<h3>Subir de nivel con oro</h3><div class="uplist">';
+    for (const s of G.SLOTS) {
+      const it = P.equip[s];
+      if (!it) continue;
+      const cost = G.upgradeCost(it), max = it.lvl >= 8;
+      h += '<div class="uprow">' + cell(it) + (max ? '<span class="dim">nivel máximo</span>'
+        : '<button data-act="up" data-k="' + s + '"' + (P.gold < cost ? ' class="off"' : '') + '>' + it.lvl + ' ➜ ' + (it.lvl + 1) + '<br><i class="ic coin"></i>' + G.fmt(cost) + '</button>') + '</div>';
+    }
+    h += '</div><p class="dim">Aquí salen los objetos que traes puestos. Los de la mochila se suben con Shift + clic en el inventario.</p>';
+    $('forge').innerHTML = h;
+  };
+  function doFuse(g) {
+    const r = G.fuse(g);
+    G.lootCard(r.it, false, false, false, r.up ? 'FUSIÓN · SUBIÓ DE RAREZA' : 'FUSIÓN');
+  }
+  function onForgeClick(ev) {
+    const P = G.P, btn = ev.target.closest('button');
+    if (!btn) return;
+    const act = btn.dataset.act;
+    if (act === 'fuse') doFuse(ui.fgroups[+btn.dataset.i]);
+    else if (act === 'fuseall') { for (let n = 0; n < 300; n++) { const g = G.fuseGroups(); if (!g.length) break; doFuse(g[0]); } }
+    else if (act === 'up') { G.upgradeItem(P.equip[btn.dataset.k]); G.calcStats(); }
+    ui.renderForge(); $('tip').classList.add('hidden'); G.save();
+  }
+
+  // --- ayuntamiento: subir de nivel el campamento ---
+  ui.renderTown = function () {
+    const P = G.P, lvl = G.camp.lvl, cur = G.CAMP[lvl - 1], next = G.CAMP[lvl];
+    let h = '<div class="ptitle">Ayuntamiento <span class="keys">Esc para cerrar</span></div><div class="twrap"><div class="tleft">' +
+      '<i class="thall" style="background-image:url(' + G.ui_icons.hall[G.hallTier()] + ')"></i><b class="tname">' + cur.name + '</b><span class="dim">nivel ' + lvl + ' de ' + G.CAMP.length + '</span><div class="pips tp">';
+    for (let i = 1; i <= G.CAMP.length; i++) h += '<i' + (i <= lvl ? ' style="background:#f2c230"' : '') + '></i>';
+    h += '</div>';
+    if (next) {
+      const miss = next.cost - P.gold, okM = !next.mats || G.canPay(next.mats);
+      h += '<button data-act="townup" class="primary' + (miss > 0 || !okM ? ' off' : '') + '">Mejorar a ' + next.name + '<br><i class="ic coin"></i>' + G.fmt(next.cost) + '</button>' + (next.mats ? '<div class="costrow">' + costHTML(next.mats) + '</div>' : '') + (miss > 0 ? '<span class="dim">Te faltan ' + G.fmt(miss) + ' de oro</span>' : '');
+    } else h += '<b style="color:#ffd84a">Nivel máximo</b>';
+    h += '</div><div class="tright">';
+    G.CAMP.forEach(function (c, i) {
+      const st = i < lvl ? 'on' : i === lvl ? 'next' : 'lock';
+      h += '<div class="tlvl ' + st + '"><b>' + (i + 1) + ' · ' + c.name + '</b>' + (i >= lvl ? '<span><i class="ic coin"></i>' + G.fmt(c.cost) + (c.mats ? ' + recursos' : '') + '</span>' : '<span class="ok">✔</span>') + '<ul>';
+      for (const p of c.perks) h += '<li>' + p + '</li>';
+      h += '</ul></div>';
+    });
+    $('town').innerHTML = h + '</div></div>';
+  };
+  function onTownClick(ev) {
+    const btn = ev.target.closest('button');
+    if (!btn || btn.dataset.act !== 'townup') return;
+    const P = G.P, next = G.CAMP[G.camp.lvl];
+    if (!next) return;
+    if (P.gold < next.cost) { G.toast('Te faltan ' + G.fmt(next.cost - P.gold) + ' de oro.', 2500); return; }
+    if (next.mats && !G.canPay(next.mats)) { G.toast('Te faltan recursos: se juntan talando árboles y picando rocas.', 3000); return; }
+    if (next.mats) G.pay(next.mats);
+    P.gold -= next.cost; G.camp.lvl++;
+    if (G.sfx) G.sfx('level');
+    G.banner(next.name.toUpperCase(), 'Tu campamento subió a nivel ' + G.camp.lvl, 'gold');
+    G.burst(P.x, P.y - 6, '#ffd84a', 30, 100);
+    ui.renderTown(); G.save();
+  }
+
+  // --- recursos y costos como iconos ---
+  function matsHTML() {
+    let h = '';
+    for (const k of G.MATL_KEYS) h += '<span class="mat' + (G.matN(k) ? '' : ' zero') + '" title="' + G.MATL[k].name + ' — ' + G.MATL[k].from + '"><i style="background-image:url(' + G.ui_icons.mat[k] + ')"></i>' + G.matN(k) + '</span>';
+    return h;
+  }
+  function costHTML(cost) {
+    let h = '';
+    for (const k in cost) h += '<span class="mat' + (G.matN(k) >= cost[k] ? '' : ' lack') + '" title="' + G.MATL[k].name + ': tienes ' + G.matN(k) + '"><i style="background-image:url(' + G.ui_icons.mat[k] + ')"></i>' + cost[k] + '</span>';
+    return h || '<span class="dim">gratis</span>';
+  }
+  const beastURLs = {};
+  function beastURL(b) { const k = b.sp + (b.mythic ? '_m' : '_d'); if (!beastURLs[k]) beastURLs[k] = G.spr.en[k].f[0].toDataURL(); return beastURLs[k]; }
+  function chIcon(c) {
+    switch (c.kind) {
+      case 'kill': return enemyURL(c.k);
+      case 'zone': return G.iconURL('espada', 0);
+      case 'elite': return G.iconURL('yelmo', 4);
+      case 'chest': case 'ruin': return G.ui_icons.chest;
+      case 'rare': return G.iconURL('anillo', c.rar === 3 ? 5 : 6);
+      case 'fuse': return G.iconURL('martillo', 0);
+      case 'tame': return G.ui_icons.den;
+      case 'dungeon': return G.ui_icons.cave;
+      case 'gather': return G.ui_icons.mat.madera;
+    }
+    return G.ui_icons.coin;
+  }
+
+  // --- tablero de desafíos ---
+  ui.renderBoard = function () {
+    const C = G.codex, P = G.P;
+    G.ensureChallenges();
+    let h = '<div class="ptitle">Desafíos <span class="keys">Esc para cerrar</span></div><div class="chlist">';
+    C.ch.forEach(function (c, i) {
+      const done = c.prog >= c.n;
+      h += '<div class="chcard' + (done ? ' done' : '') + '"><small>' + ['Fácil', 'Medio', 'Difícil'][c.slot] + '</small><i class="chi" style="background-image:url(' + chIcon(c) + ')"></i>' +
+        '<b>' + G.chText(c) + '</b><div class="tbar"><div style="width:' + Math.round(100 * c.prog / c.n) + '%"></div></div><span class="dim">' + c.prog + ' / ' + c.n + '</span>' +
+        '<div class="rew"><span><i class="ic coin"></i>' + G.fmt(c.gold) + '</span><span>+' + G.fmt(c.xp) + ' exp</span><span style="color:' + G.RARS[c.rarMin].c + '">Objeto ' + G.RARS[c.rarMin].name + ' o mejor</span>' + (c.pot ? '<span><i class="ic potion"></i>+1</span>' : '') + '</div>' +
+        (done ? '<button class="primary" data-act="claim" data-i="' + i + '">Cobrar</button>' : '<button data-act="reroll" data-i="' + i + '"' + (P.gold < G.rerollCost() ? ' class="off"' : '') + '>Cambiar · <i class="ic coin"></i>' + G.fmt(G.rerollCost()) + '</button>') + '</div>';
+    });
+    h += '</div><p class="dim">Desafíos cumplidos: <b>' + (C.chDone || 0) + '</b>. Cada 5 hay un objeto Épico de regalo. El avance también se ve bajo el minimapa.</p>';
+    $('board').innerHTML = h;
+  };
+  function onBoardClick(ev) {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.act === 'claim') G.claimChallenge(+btn.dataset.i);
+    else if (btn.dataset.act === 'reroll') G.rerollChallenge(+btn.dataset.i);
+    ui.renderBoard(); G.save();
+  }
+
+  // --- establo ---
+  ui.renderStable = function () {
+    const P = G.P;
+    let h = '<div class="ptitle"><span>Establo <small class="dim">' + G.beasts.length + ' / ' + G.stableMax() + '</small></span><span class="keys">Esc para cerrar</span></div>';
+    h += '<p class="dim">Solo se doman las bestias de <b>guarida</b>: las de nombre en rosa, custodiadas por su manada. Bájale la vida a menos de ' + Math.round(G.TAME_HP * 100) + '% (le sale un corazón y se pone lenta), acércate y presiona E con su comida. Con <b>F</b> montas y desmontas.</p>';
+    if (!G.beasts.length) h += '<p class="fnone">Todavía no has domado ninguna bestia.</p>';
+    h += '<div class="blist">';
+    G.beasts.forEach(function (b, i) {
+      const d = G.BEASTS[b.sp], dmg = Math.round(9 * d.atk * b.mult * (b.mythic ? 1.6 : 1) * (1 + P.lvl * 0.02));
+      h += '<div class="brow' + (b.mythic ? ' myth' : '') + '"><i class="bi" style="background-image:url(' + beastURL(b) + ')"></i><div class="fname"><b' + (b.mythic ? ' style="color:#ffd84a"' : '') + '>' + (b.mythic ? '✦ ' : '') + G.beastName(b) + '</b>' +
+        '<small>Montura: +' + (d.mount + (b.mythic ? 15 : 0)) + '% de velocidad · Compañero: ' + dmg + ' de daño cada ' + d.cd + ' s</small></div>' +
+        '<button data-act="mount" data-i="' + i + '"' + (G.beastUse.mount === i ? ' class="on"' : '') + '>Montura</button>' +
+        '<button data-act="comp" data-i="' + i + '"' + (G.beastUse.comp === i ? ' class="on"' : '') + '>Compañero</button>' +
+        '<button data-act="free" data-i="' + i + '">Liberar</button></div>';
+    });
+    h += '</div><h3>Qué come cada bestia</h3><div class="foods">';
+    for (const k in G.BEASTS) { const d = G.BEASTS[k]; h += '<span><i class="bi sm" style="background-image:url(' + G.spr.en[k + '_d'].f[0].toDataURL() + ')"></i>' + d.den + ' <i class="mi16" style="background-image:url(' + G.ui_icons.mat[d.food] + ')"></i> ' + Math.round(d.chance * 100) + '%</span>'; }
+    h += '</div><p class="dim">El porcentaje es la probabilidad de cada intento. El manjar la duplica, y es lo único que acepta una bestia mítica (una de cada ' + G.MYTHIC_ODDS + ' de guarida).</p>';
+    $('stable').innerHTML = h;
+  };
+  function onStableClick(ev) {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    const i = +btn.dataset.i, act = btn.dataset.act;
+    if (act === 'mount' || act === 'comp') G.setBeastUse(act, i);
+    else if (act === 'free') { if (btn._sure) G.releaseBeast(i); else { btn._sure = true; btn.textContent = '¿Seguro?'; return; } }
+    ui.renderStable(); G.save();
+  }
+
+  // --- tu casa: recetas, mejoras, descanso y huerto ---
+  ui.renderHome = function () {
+    const H = G.home, casa = G.HOME.casa[H.casa - 1], nc = G.homeNext('casa');
+    let h = '<div class="ptitle">Tu casa <span class="keys">Esc para cerrar</span></div><div class="matsrow big">' + matsHTML() + '</div><div class="hwrap"><div class="hcol"><h3>Recetas</h3><div class="rlist">';
+    for (const r of G.RECIPES) {
+      const cost = G.recipeCost(r);
+      h += '<div class="rrow"><div class="fname"><b>' + r.name + '</b><small>' + r.desc + '</small></div><div class="costrow">' + costHTML(cost) + '</div><button data-act="craft" data-id="' + r.id + '"' + (G.canPay(cost) ? '' : ' class="off"') + '>Hacer</button></div>';
+    }
+    h += '</div></div><div class="hcol"><h3>' + casa.name + ' <small class="dim">nivel ' + H.casa + ' de ' + G.HOME.casa.length + '</small></h3>';
+    if (G.homeStat('casa', 'rest', false)) h += '<button data-act="rest">Descansar <small>(te cura y da +20% de experiencia por 10 minutos)</small></button>';
+    if (nc) h += '<div class="upg"><b>Mejorar a ' + nc.name + '</b><ul><li>' + nc.perks.join('</li><li>') + '</li></ul><div class="costrow">' + costHTML(nc.cost) + '</div><button data-act="upcasa"' + (G.canPay(nc.cost) ? '' : ' class="off"') + '>Mejorar</button></div>';
+    else h += '<p class="dim">Tu casa ya está al máximo.</p>';
+    h += farmHTML();
+    h += '</div></div>';
+    $('home').innerHTML = h;
+  };
+  function onHomeClick(ev) {
+    const btn = ev.target.closest('[data-act]');
+    if (!btn) return;
+    const act = btn.dataset.act, i = +btn.dataset.i;
+    if (act === 'craft') G.craft(btn.dataset.id);
+    else if (act === 'rest') G.rest();
+    else if (act === 'upcasa') G.upgradeHome('casa');
+    else if (act === 'uphuerto') G.upgradeHome('huerto');
+    else if (act === 'upcorral') G.upgradeHome('corral');
+    else if (act === 'plant') G.plant(i, btn.dataset.c);
+    else if (act === 'harvest') G.harvestPlot(i);
+    else if (act === 'clear') G.home.plots[i] = null;
+    else if (act === 'harvestall') G.harvestAll();
+    ui.renderHome(); G.save();
+  }
+
+  // --- viaje rápido ---
+  ui.renderTravel = function () {
+    const W = G.W, dests = ui.dests = G.travelDests(), other = G.wi === 0 ? 1 : 0, canCross = G.wi === 1 || !!(G.codex.boss && G.codex.boss.jefe);
+    let h = '<div class="ptitle"><span>Viajar <small class="dim">' + G.WORLDS[G.wi].name + '</small></span><span class="keys">Esc para cerrar</span></div><div class="twrap"><div class="tmap"><canvas id="tmapc" width="' + W + '" height="' + W + '"></canvas>';
+    dests.forEach(function (d, i) { h += '<button class="tdot' + (d.home ? ' home' : '') + '" data-i="' + i + '" style="left:' + (d.p.x / (W * 16) * 100) + '%;top:' + (d.p.y / (W * 16) * 100) + '%" title="' + d.name + '"></button>'; });
+    h += '</div><div class="tlist"><p class="dim">Las fogatas de viajero (llama azul) están junto a los caminos, al entrar a cada zona. Se encienden al pasar junto a ellas.</p>';
+    dests.forEach(function (d, i) { h += '<button data-i="' + i + '"><i class="tdoti' + (d.home ? ' home' : '') + '"></i>' + d.name + '</button>'; });
+    if (dests.length < 2) h += '<p class="fnone">Aún no has encendido ninguna fogata de viajero.</p>';
+    if (canCross) h += '<button data-world="' + other + '" class="wbtn"><i class="mi16" style="background-image:url(' + G.ui_icons.portal + ')"></i>' + (other ? 'Cruzar a ' : 'Volver a ') + G.WORLDS[other].name + '</button>';
+    $('travel').innerHTML = h + '</div></div>';
+    const x = $('tmapc').getContext('2d');
+    x.drawImage(G.mapC, 0, 0);
+    x.fillStyle = '#ffffff'; x.fillRect(Math.round(G.P.x / 16) - 2, Math.round(G.P.y / 16) - 2, 5, 5);
+  };
+  function onTravelClick(ev) {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.world !== undefined) { G.goWorld(+btn.dataset.world); return; }
+    const d = ui.dests[+btn.dataset.i];
+    if (d) G.travelTo(d.p);
+  }
+
+  // --- taberna: compañeros humanos ---
+  const allyURLs = {};
+  function allyURL(k) { if (!allyURLs[k]) allyURLs[k] = G.spr.ally[k].f[0].toDataURL(); return allyURLs[k]; }
+  ui.renderTavern = function () {
+    const P = G.P;
+    let h = '<div class="ptitle"><span>' + img(G.spr.npc.tabernera.f[0].toDataURL(), 'en') + ' Taberna</span><span class="keys">Esc para cerrar</span></div>' +
+      '<p class="dim">Aquí contratas gente que pelea contigo. Te acompaña uno a la vez, además de tu bestia, y no puede morir. Su fuerza crece con su nivel y con la zona más lejana a la que hayas llegado.</p><div class="blist">';
+    for (const k in G.ALLIES) {
+      const A = G.ALLIES[k], l = G.allyLvl(k);
+      h += '<div class="brow"><i class="bi tall" style="background-image:url(' + allyURL(k) + ')"></i><div class="fname"><b>' + A.name + (l ? ' <small class="dim">nivel ' + l + ' de ' + G.ALLY_MAX + '</small>' : '') + '</b>' +
+        '<small>' + A.role + (l ? ' · ' + Math.round(G.allyDmg(k)) + ' de daño cada ' + A.cd + ' s' : '') + '</small></div>';
+      if (!l) h += '<button data-act="hire" data-k="' + k + '"' + (P.gold < A.cost ? ' class="off"' : '') + '>Contratar · <i class="ic coin"></i>' + G.fmt(A.cost) + '</button>';
+      else {
+        h += '<button data-act="use" data-k="' + k + '"' + (G.allies.use === k ? ' class="on"' : '') + '>' + (G.allies.use === k ? 'Te acompaña' : 'Llevar') + '</button>';
+        if (l < G.ALLY_MAX) h += '<button data-act="up" data-k="' + k + '"' + (P.gold < G.allyUpCost(k) ? ' class="off"' : '') + '>Subir a nivel ' + (l + 1) + ' · <i class="ic coin"></i>' + G.fmt(G.allyUpCost(k)) + '</button>';
+      }
+      h += '</div>';
+    }
+    $('tavern').innerHTML = h + '</div>';
+  };
+  function onTavernClick(ev) {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    const k = btn.dataset.k, act = btn.dataset.act;
+    if (act === 'hire') G.hireAlly(k); else if (act === 'up') G.upAlly(k); else if (act === 'use') G.setAlly(k);
+    ui.renderTavern(); G.save();
+  }
+
+  // --- granja: parcelas y corral (se muestra dentro del panel de tu casa) ---
+  function farmHTML() {
+    const H = G.home, hu = G.HOME.huerto[H.huerto], nh = G.homeNext('huerto'), n = G.plotCount();
+    let h = '<h3>Granja <small class="dim">' + (H.huerto ? hu.name : 'sin huerto') + '</small></h3>';
+    if (n) {
+      h += '<div class="plots">';
+      for (let i = 0; i < n; i++) {
+        const pl = H.plots[i];
+        if (!pl || !G.CROPS[pl.c]) {
+          h += '<div class="plot empty"><small>¿Qué sembrar?</small><div>';
+          for (const c in G.CROPS) { const C = G.CROPS[c]; h += '<button data-act="plant" data-i="' + i + '" data-c="' + c + '" title="' + C.name + ': tarda ' + Math.round(C.secs / 60) + ' min y da ' + C.n + '"><i class="mi16" style="background-image:url(' + G.ui_icons.mat[C.gives || c] + ')"></i></button>'; }
+          h += '</div></div>';
+        } else {
+          const C = G.CROPS[pl.c], ready = pl.t >= C.secs;
+          h += '<div class="plot' + (ready ? ' ready' : '') + '" data-act="harvest" data-i="' + i + '" title="' + C.name + '"><i class="mi" style="background-image:url(' + G.ui_icons.mat[C.gives || pl.c] + ')"></i>' +
+            '<div class="tbar"><div style="width:' + Math.round(100 * pl.t / C.secs) + '%"></div></div><small>' + (ready ? 'lista · da ' + C.n : 'faltan ' + Math.ceil((C.secs - pl.t) / 60) + ' min') + '</small><button data-act="clear" data-i="' + i + '">cambiar</button></div>';
+        }
+      }
+      h += '</div><div class="costrow"><button data-act="harvestall">Cosechar todo</button><span class="dim" style="font-weight:400">Al cosechar se vuelve a sembrar lo mismo.</span></div>';
+    } else h += '<p class="dim">Construye el huerto para tener parcelas: en cada una eliges qué sembrar, y crece aunque andes lejos.</p>';
+    if (nh) h += '<div class="upg"><b>' + (H.huerto ? 'Mejorar a ' : 'Construir ') + nh.name + '</b> · ' + nh.perks.join('. ') + '<div class="costrow">' + costHTML(nh.cost) + '<button data-act="uphuerto"' + (G.canPay(nh.cost) ? '' : ' class="off"') + '>' + (H.huerto ? 'Mejorar' : 'Construir') + '</button></div></div>';
+    const co = G.HOME.corral[H.corral | 0], nco = G.homeNext('corral');
+    h += '<h3>' + ((H.corral | 0) ? co.name : 'Corral') + '</h3>';
+    if (H.corral | 0) h += '<div class="costrow"><span style="font-weight:400">' + co.perks[0] + '.</span> Listo: <span class="mat"><i style="background-image:url(' + G.ui_icons.mat.carne + ')"></i>' + (H.stock.carne || 0) + '</span><button data-act="harvestall">Recoger</button></div>';
+    else h += '<p class="dim">Un corral da carne con el tiempo, para domar sin tener que cazar.</p>';
+    if (nco) h += '<div class="upg"><b>' + ((H.corral | 0) ? 'Mejorar a ' : 'Construir ') + nco.name + '</b> · ' + nco.perks.join('. ') + '<div class="costrow">' + costHTML(nco.cost) + '<button data-act="upcorral"' + (G.canPay(nco.cost) ? '' : ' class="off"') + '>' + ((H.corral | 0) ? 'Mejorar' : 'Construir') + '</button></div></div>';
+    return h;
+  }
+
+  // --- códice ---
+  ui.renderCodex = function () {
+    const C = G.codex, total = G.BASE_KEYS.length * 8, found = Object.keys(C.found).length;
+    let h = '<div class="ptitle">Códice <span class="keys">C para cerrar</span></div>';
+    h += '<div class="cstats"><div><b>' + found + ' / ' + total + '</b><span>objetos descubiertos</span></div><div><b>' + C.relics.length + ' / ' + Object.keys(G.RELICS).length + '</b><span>reliquias</span></div><div><b>' + G.fmt(C.kills) + '</b><span>enemigos derrotados</span></div><div><b>' + G.fmt(C.items) + '</b><span>objetos encontrados</span></div><div><b>' + C.chests + '</b><span>cofres abiertos</span></div><div><b>' + C.deaths + '</b><span>caídas</span></div></div>';
+    h += '<div class="crar">';
+    G.RARS.forEach(function (r, i) { h += '<span style="color:' + r.c + '">' + r.name + ': <b>' + G.fmt(C.rar[i]) + '</b></span>'; });
+    h += '</div><div class="cscroll"><h3>Reliquias</h3><div class="relics">';
+    for (const k in G.RELICS) {
+      const r = G.RELICS[k], has = C.relics.indexOf(k) >= 0;
+      const RW = G.WORLDS[r.w || 0], where = r.boss ? 'la suelta ' + G.ENEMIES[RW.boss].name : RW.zones[r.zone].name;
+      h += '<div class="relic ' + (has ? 'has' : '') + '"><b>' + (has ? '✦ ' + r.name : '???') + '</b><span>' + (has ? r.desc : 'Sin descubrir') + '</span><small>1 entre ' + G.fmt(r.odds) + ' · ' + where + '</small></div>';
+    }
+    h += '</div><h3>Objetos <small>el borde muestra la mejor rareza que has encontrado</small></h3><div class="cgrid"><div></div>';
+    G.MATS.forEach(function (m) { h += '<div class="ch" style="color:' + (m.name === 'Obsidiana' ? '#ff6a2a' : m.c[0]) + '">' + m.name + '</div>'; });
+    for (const b of G.BASE_KEYS) {
+      h += '<div class="cl">' + G.BASES[b].name + '</div>';
+      for (let m = 0; m < 8; m++) {
+        const best = C.found[b + '|' + m];
+        if (best === undefined) h += '<div class="cc" style="background-image:url(' + G.silURL(b) + ')" title="Sin descubrir"></div>';
+        else h += '<div class="cc r' + best + '" style="background-image:url(' + G.iconURL(b, m) + ')" title="' + G.BASES[b].name + ' de ' + G.MATS[m].name + ' — mejor: ' + G.RARS[best].name + '"></div>';
+      }
+    }
+    h += '</div></div>';
+    $('codex').innerHTML = h;
+  };
+
+  // --- manual (tecla H): se arma con los datos reales del juego, así nunca queda desactualizado ---
+  const TABS = [['jugar', 'Cómo jugar'], ['armas', 'Armas y equipo'], ['mats', 'Materiales y rarezas'], ['zonas', 'Zonas y enemigos'], ['mundo', 'Mundo, bestias y recursos'], ['camp', 'Campamento y personaje']];
+  const AI_TXT = { bomber: 'Corre hacia ti y estalla: aléjate al ver el círculo', summoner: 'Invoca esbirros (hasta 4) y dispara de lejos; si cae, sus esbirros caen con él', healer: 'Cura a los suyos y se mantiene lejos: conviene matarlo primero', blink: 'Reaparece a tu espalda y apuñala: muévete al ver el círculo', skittish: 'Huye de ti; solo muerde si lo acorralas', melee: 'Se acerca y pega de cerca', charger: 'Embiste en línea recta', ranged: 'Dispara de lejos y guarda distancia', brute: 'Golpe lento en área', boss: 'Jefe: golpes en área y ráfagas' };
+  const sprURL = {};
+  function enemyURL(k) { if (!sprURL[k]) sprURL[k] = G.spr.en[k].f[0].toDataURL(); return sprURL[k]; }
+  function img(url, cls) { return '<i class="mi ' + (cls || '') + '" style="background-image:url(' + url + ')"></i>'; }
+  function num(v) { return Math.round(v * 10) / 10; }
+  function pct(w, list) { let t = 0; for (const x of list) t += x; const p = 100 * w / t; return (p < 1 ? p.toFixed(1) : Math.round(p)) + '%'; }
+  ui.helpTab = 'jugar';
+
+  function tabJugar() {
+    return '<p>Explora, pelea y junta botín. Cada objeto combina un tipo, uno de <b>8 materiales</b> (cada material tiene su propio poder), <b>8 niveles</b> y <b>5 rarezas</b>. Entre más lejos del campamento, más peligro y mejor botín.</p>' +
+      '<div class="keysgrid">' +
+      '<div><kbd>W A S D</kbd><span>Moverte</span></div><div><kbd>Mouse</kbd><span>Apuntar</span></div>' +
+      '<div><kbd>Clic</kbd><span>Atacar (se puede dejar presionado)</span></div><div><kbd>Espacio</kbd><span>Esquivar: un instante no te pueden pegar</span></div>' +
+      '<div><kbd>Q</kbd><span>Tomar poción</span></div><div><kbd>E</kbd><span>Abrir, hablar, recolectar, domar y viajar</span></div>' +
+      '<div><kbd>Tab</kbd><span>Inventario</span></div><div><kbd>C</kbd><span>Códice (tu colección)</span></div>' +
+      '<div><kbd>M</kbd><span>Mapa del mundo entero</span></div><div><kbd>H</kbd><span>Este manual</span></div>' +
+      '<div><kbd>F</kbd><span>Montar y desmontar tu bestia</span></div><div><kbd>N</kbd><span>Apagar o encender el sonido</span></div>' +
+      '</div>' +
+      '<h3>Los números que salen al pegar</h3><div class="legend">' +
+      '<span><b style="color:#fff">12</b> golpe normal</span><span><b style="color:#ffe14a;font-size:17px">✦ 24</b> crítico (más grande, con destello)</span>' +
+      '<span><b style="color:#ff8a3a">6</b> fuego</span><span><b style="color:#7be07b">6</b> veneno</span><span><b style="color:#ffe9a0">8</b> onda de oro</span><span><b style="color:#d8b8ff">8</b> rayo</span>' +
+      '<span><b style="color:#a8ffd0">9</b> golpe de tu compañero</span><span><b style="color:#cfd8e8">Bloqueo</b> tu escudo detuvo el golpe</span><span><b style="color:#ff5a5a">-9</b> daño que recibes</span><span><b style="color:#5aff8a">+40</b> curación</span><span><b style="color:#ffd84a">+5 oro</b></span></div>' +
+      '<h3>Cosas que conviene saber</h3><ul>' +
+      '<li>Los enemigos avisan con un <b style="color:#ff5a5a">!</b> rojo y levantan el arma antes de pegar: muévete o esquiva.</li>' +
+      '<li><b>Los enemigos reaparecen</b> entre 75 y 115 segundos después de caer, pero solo cuando estás lejos. El jefe tarda 5 minutos.</li>' +
+      '<li><b>Los cofres se vuelven a llenar</b> a los 4 minutos, también cuando estás lejos.</li>' +
+      '<li>Si caes, pierdes el 10% de tu oro y vuelves al campamento. Tu equipo no se pierde.</li>' +
+      '<li>Dentro del campamento nadie te ataca y recuperas el 10% de tu vida cada segundo.</li>' +
+      '<li>Un día completo dura 7 minutos. De noche se ve menos, pero el botín es el mismo.</li>' +
+      '<li>La mochila guarda ' + G.bagMax() + ' objetos y el baúl de tu casa ' + G.stashMax() + '. Lo que no cabe en la mochila se queda en el suelo.</li>' +
+      '<li>El juego se guarda solo cada 15 segundos y al cerrar la página.</li></ul>';
+  }
+
+  function tabArmas() {
+    let h = '<p class="dim">Números de un objeto de nivel 1, Común. El daño y la armadura se multiplican por el nivel y la rareza (pestaña Materiales y rarezas).</p>';
+    h += '<h3>Armas cuerpo a cuerpo</h3><table class="mt"><tr><th></th><th>Arma</th><th>Daño</th><th>Golpes/s</th><th>Daño/s</th><th>Alcance</th><th>Abanico</th><th>Qué la hace distinta</th></tr>';
+    for (const k of G.WPN_KEYS) {
+      const b = G.BASES[k];
+      if (b.kind !== 'melee') continue;
+      h += '<tr><td>' + img(G.iconURL(k, 0)) + '</td><td><b>' + b.name + '</b></td><td>' + b.dmg + (b.hits > 1 ? ' × ' + b.hits : '') + '</td><td>' + num(1 / b.cd) + '</td><td>' + num(b.dmg * (b.hits || 1) / b.cd) + '</td><td>' + b.range + '</td><td>' + (b.arc > 6 ? 'círculo' : Math.round(b.arc * 57.3) + '°') + '</td><td>' + b.desc + '</td></tr>';
+    }
+    h += '</table><h3>Armas a distancia</h3><table class="mt"><tr><th></th><th>Arma</th><th>Daño</th><th>Disparos/s</th><th>Daño/s</th><th>Alcance</th><th>Qué la hace distinta</th></tr>';
+    for (const k of G.WPN_KEYS) {
+      const b = G.BASES[k], n = b.n || 1;
+      if (b.kind !== 'ranged') continue;
+      h += '<tr><td>' + img(G.iconURL(k, 0)) + '</td><td><b>' + b.name + '</b></td><td>' + b.dmg + (n > 1 ? ' × ' + n : '') + '</td><td>' + num(1 / b.cd) + '</td><td>' + num(b.dmg * n / b.cd) + '</td><td>' + b.prange + '</td><td>' + b.desc + '</td></tr>';
+    }
+    h += '</table><p class="dim">El alcance está en pixeles del mundo: una casilla del mapa mide 16. Sin arma peleas a puños (' + G.FIST.dmg + ' de daño).</p>';
+    h += '<h3>Armadura y accesorios</h3><table class="mt"><tr><th></th><th>Pieza</th><th>Va en</th><th>Armadura</th><th>Vida</th><th>Movimiento</th><th>Otro</th></tr>';
+    for (const k of G.ARM_KEYS.concat(G.ACC_KEYS)) {
+      const b = G.BASES[k];
+      h += '<tr><td>' + img(G.iconURL(k, 0)) + '</td><td><b>' + b.name + '</b></td><td>' + G.SLOT_NAMES[b.slot] + '</td><td>' + (b.arm || '—') + '</td><td>' + (b.hp ? '+' + b.hp : '—') + '</td><td>' + (b.mov ? (b.mov > 0 ? '+' : '') + b.mov + '%' : '—') + '</td><td>' + ([b.dmgPct ? '+' + b.dmgPct + '% de daño' : '', b.luck ? '+' + b.luck + '% de suerte' : '', b.block ? b.block + '% de bloquear un golpe' : '', b.spdPct ? '+' + b.spdPct + '% de velocidad de ataque' : '', b.critPct ? '+' + b.critPct + '% de crítico' : '', b.regen ? '+' + b.regen + ' de vida por segundo' : '', b.powerPct ? '+' + b.powerPct + '% al poder del material' : '', b.leechPct ? '+' + b.leechPct + '% de robo de vida' : ''].filter(Boolean).join(', ') || '—') + '</td></tr>';
+    }
+    return h + '</table><p class="dim">La armadura reduce el daño así: armadura ÷ (armadura + 40 × multiplicador del nivel del enemigo).</p>';
+  }
+
+  function tabMats() {
+    let h = '<h3>Los 8 materiales</h3><p class="dim">El material decide el poder del objeto. Se muestra el efecto en un objeto Común; con más rareza el poder es más fuerte.</p><div class="mcards">';
+    G.MATS.forEach(function (m, i) {
+      h += '<div class="mcard"><div class="mh">' + img(G.iconURL('espada', i), 'big') + img(G.iconURL('coraza', i), 'big') + '<b style="color:' + (i === 7 ? '#ff6a2a' : m.c[1]) + '">' + m.name + '</b></div>' +
+        '<div><span class="dim">En armas:</span> ' + m.w(1) + '</div><div><span class="dim">En armadura y accesorios:</span> ' + m.a(1) + '</div>' +
+        (i > 0 ? '<div class="dim">Legendario en arma: ' + m.w(G.itemPower({ rar: 4 })) + '</div>' : '') + '</div>';
+    });
+    h += '</div><h3>Las 5 rarezas</h3><table class="mt"><tr><th>Rareza</th><th>Números</th><th>Atributos extra</th><th>Poder del material</th><th>Probabilidad base</th><th>Se vende en</th><th>Subirla de nivel cuesta</th></tr>';
+    G.RARS.forEach(function (r, i) {
+      h += '<tr><td><b style="color:' + r.c + '">' + r.name + '</b></td><td>× ' + r.mult + '</td><td>' + r.aff + '</td><td>× ' + num(G.itemPower({ rar: i })) + '</td><td>' + pct(G.RAR_W[i], G.RAR_W) + '</td><td>' + G.itemValue({ lvl: 1, rar: i }) + ' de oro</td><td>' + G.upgradeCost({ lvl: 1, rar: i }) + ' de oro</td></tr>';
+    });
+    h += '</table><p class="dim">La suerte empuja las probabilidades hacia las rarezas altas. Los precios son de un objeto nivel 1 y crecen con el nivel.</p>';
+    h += '<h3>Los 8 niveles</h3><table class="mt"><tr><th>Nivel</th>';
+    for (let i = 1; i <= 8; i++) h += '<td><b>' + i + '</b></td>';
+    h += '</tr><tr><th>Multiplica por</th>';
+    for (let i = 0; i < 8; i++) h += '<td>× ' + G.LV[i] + '</td>';
+    h += '</tr></table><p class="dim">El mismo multiplicador se aplica a la vida y el daño de los enemigos según el nivel de su zona. Un objeto sale del nivel de la zona, a veces uno menos o uno más.</p>';
+    h += '<h3>Atributos extra</h3><p class="dim">Cada rareza por encima de Común agrega uno al azar. El primero le pone el apellido al objeto.</p><table class="mt"><tr><th>Apellido</th><th>Mínimo</th><th>Máximo</th></tr>';
+    for (const k of G.AFFIX_KEYS) { const a = G.AFFIXES[k]; h += '<tr><td><b>…' + a.title + '</b></td><td>' + a.fmt(a.min) + '</td><td>' + a.fmt(a.max) + (a.scale ? ' <span class="dim">(crece con el nivel)</span>' : '') + '</td></tr>'; }
+    return h + '</table>';
+  }
+
+  function tabZonas() {
+    let h = '<p class="dim">La vida y el daño de cada enemigo son a nivel 1; se multiplican según el nivel de la zona. Un <b style="color:#ffd84a">élite</b> tiene 4 veces la vida, 40% más daño, otro aspecto, mejor arma y habilidades propias (pestaña Mundo); suelta 2 objetos (uno al menos Raro) y da 15 veces más probabilidad de reliquia.</p>';
+    G.WORLDS.forEach(function (Wd, wi) {
+      const ZS = Wd.zones, mult = function (lv) { return wi === 0 ? G.LV[lv - 1] : 5 * Math.pow(1.17, lv - 1); };
+      h += '<h2>' + Wd.name + (wi ? ' <small>la segunda dimensión: se entra por el portal que deja el Señor del Yermo</small>' : '') + '</h2>';
+      h += '<p class="dim">Multiplicador de los enemigos por nivel: ';
+      for (let lv = 1; lv <= 8; lv++) h += 'nv ' + lv + ' × ' + num(mult(lv)) + (lv < 8 ? ' · ' : '');
+      h += '.' + (wi ? ' Aquí todo el botín es de nivel 6 a 8 y 3 de cada 10 objetos salen <b style="color:#7fd8f0">★ Ascendidos</b> (números 50% más altos).' : '') + '</p>';
+      for (let z = 1; z < ZS.length; z++) {
+        const Z = ZS[z];
+        h += '<h3>' + Z.name + ' <small>' + Z.sub + '</small></h3><table class="mt"><tr><th></th><th>Enemigo</th><th>Vida</th><th>Daño</th><th>Experiencia</th><th>Cómo pelea</th><th>Qué tan seguido</th></tr>';
+        const ws = Z.spawn.map(function (s) { return s[1]; });
+        const row = function (k, freq) { const d = G.ENEMIES[k]; return '<tr><td>' + img(enemyURL(k), 'en') + '</td><td><b>' + d.name + '</b>' + (d.en ? '<br><small style="color:#ffd84a">élite: ' + d.en + '</small>' : '') + '</td><td>' + d.hp + '</td><td>' + d.dmg + '</td><td>' + d.xp + '</td><td>' + AI_TXT[d.ai] + (d.flee ? '. Huye si está por morir' : '') + (d.ghost ? '. Atraviesa obstáculos' : '') + (d.neutral ? '. No ataca si no lo molestas' : '') + (d.guard ? '. Su escudo detiene casi todo de frente: pégale mientras ataca o está aturdido' : '') + (d.pool ? '. Sus disparos dejan charcos de veneno' : '') + (d.split ? '. Al morir se divide en ' + d.split[1] + ' más chicos' : '') + '</td><td>' + freq + '</td></tr>'; };
+        for (const s of Z.spawn) h += row(s[0], pct(s[1], ws));
+        if (z === ZS.length - 1) h += row(Wd.boss, 'Uno solo, en su arena');
+        h += '</table><div class="matrow"><span class="dim">Materiales del botín:</span>';
+        Z.mats.forEach(function (w, i) { h += '<span><i class="chip" style="background:' + (i === 7 ? '#ff6a2a' : G.MATS[i].c[0]) + '"></i>' + G.MATS[i].name + ' ' + pct(w, Z.mats) + '</span>'; });
+        h += '</div><div class="matrow"><span class="dim">Campamentos enemigos:</span><span>3 × ' + G.ENEMIES[Z.camp[0]].name + ', 1 × ' + G.ENEMIES[Z.camp[1]].name + ', un capitán élite y un cofre grande</span></div>';
+        if (Z.dens) h += '<div class="matrow"><span class="dim">Bestias de guarida:</span><span>' + Z.dens.map(function (k) { return G.BEASTS[k].den; }).join(', ') + '</span></div>';
+        let rel = '';
+        for (const k in G.RELICS) { const r = G.RELICS[k]; if ((r.w || 0) === wi && (r.zone === z || (r.boss && z === ZS.length - 1))) rel += '<span>' + (G.codex.relics.indexOf(k) >= 0 ? '<b style="color:#ff7ae0">✦ ' + r.name + '</b>' : '<b>???</b>') + ' · 1 entre ' + G.fmt(r.odds) + (r.boss ? ' (solo el jefe)' : '') + '</span>'; }
+        if (rel) h += '<div class="matrow"><span class="dim">Reliquias:</span>' + rel + '</div>';
+      }
+    });
+    h += '<h3>Qué suelta cada cosa</h3><ul>' +
+      '<li><b>Enemigo normal:</b> 30% de soltar un objeto, algo de oro y 4% de soltar una poción. Los animales además sueltan carne una de cada 3 veces.</li>' +
+      '<li><b>Élite:</b> 2 objetos (uno al menos Raro) y 5 veces el oro.</li>' +
+      '<li><b>Cofre:</b> 2 o 3 objetos con suerte extra, oro y 30% de traer una poción. El cofre grande de los campamentos trae uno más y el doble de oro.</li>' +
+      '<li><b>Cofre de ruina:</b> uno más todavía, con mucha suerte y uno al menos Raro.</li>' +
+      '<li><b>Jefe:</b> 4 objetos con mucha suerte, uno al menos Épico.</li>' +
+      '<li><b>Racha de mala suerte:</b> si salen ' + G.PITY_RARE + ' objetos seguidos sin un Raro o mejor, el siguiente es Raro; con ' + G.PITY_EPIC + ' sin un Épico, el siguiente es Épico.</li>' +
+      '<li><b>Primera vez:</b> el primer enemigo de cada tipo da experiencia y oro extra; tu primer élite suelta un Épico; la primera victoria contra cada jefe, un Legendario; cada zona nueva da experiencia.</li></ul>';
+    return h;
+  }
+
+  function tabMundo() {
+    const denURL = function (k) { return G.spr.en[k + '_d'].f[0].toDataURL(); };
+    let h = '<h3>El mapa</h3><ul>' +
+      '<li>Cada mundo mide ' + G.W + ' × ' + G.W + ' casillas. El minimapa muestra tus alrededores; con <b>M</b> ves el mundo entero. El punto dorado es el centro y el rojo es el jefe: aunque queden fuera de vista, se pegan al borde para indicar hacia dónde están.</li>' +
+      '<li><b>Fogatas de viajero</b> (llama azul): hay una junto a cada camino al entrar a las zonas 2, 3 y 4, doce por mundo. Se encienden al pasar. Desde la fogata del campamento o desde cualquiera encendida puedes viajar a las demás con E.</li>' +
+      '<li><b>Ruinas:</b> piso de piedra con pilares, un guardián élite con su grupo y un cofre mejor que los normales.</li>' +
+      '<li><b>Altares:</b> al tocarlos te curan y dan Bendición (+15% de daño y 2% de vida por segundo) durante 2 minutos y medio. Se recargan en 5 minutos.</li>' +
+      '<li><b>Portal:</b> aparece en la arena del Señor del Yermo (el punto rojo) cuando lo vences. Lleva a El Reverso; después también se puede cruzar desde cualquier fogata.</li></ul>';
+    h += '<h3>Calabozos</h3><p>' + img(G.ui_icons.cave, 'big') + ' Las entradas de piedra con antorchas llevan a un calabozo del nivel de la zona donde están. Adentro hay entre ' + G.DUNGEON.rooms[0] + ' y ' + G.DUNGEON.rooms[1] + ' salas en cadena, unidas por pasillos con <b>pinchos</b> que suben y bajan (pasa cuando están abajo). La primera sala es segura y tiene la salida. En la última está el <b>Guardián del calabozo</b>: al vencerlo suelta 3 objetos (uno al menos Épico), deja un cofre de ruina y abre otra salida. Si caes, reapareces en la entrada del calabozo. Cada vez que superas uno, cambia por dentro.</p>';
+    h += '<p>Además de los enemigos de la zona, cada sala trae <b>enemigos complicados</b> (dos en las salas del fondo), y al guardián lo acompañan dos escuderos:</p><table class="mt">';
+    for (const x of G.DUNGEON.extra) { const d = G.ENEMIES[x[0]]; h += '<tr><td>' + img(enemyURL(x[0]), 'en') + '</td><td><b>' + d.name + '</b></td><td>' + AI_TXT[d.ai] + (d.guard ? '. Su escudo detiene casi todo de frente: pégale mientras ataca o está aturdido' : '') + (d.pool ? '. Sus disparos dejan charcos de veneno' : '') + '</td></tr>'; }
+    h += '</table><p class="dim">Estos mismos también cuidan las ruinas y, en menor número, andan sueltos por las zonas.</p>';
+    h += '<h3>Élites</h3><p>Se reconocen de lejos: los humanos llevan penacho rojo, hombreras doradas y un arma mejor; los animales y criaturas son más oscuros, con ojos rojos y púas. Tienen 4 veces la vida y 40% más daño, y cada clase hace algo propio:</p><ul>' +
+      '<li><b>Los que pegan de cerca:</b> golpean dos veces seguidas.</li><li><b>Los que embisten:</b> embisten dos veces.</li>' +
+      '<li><b>Los que disparan:</b> lanzan un abanico más ancho y, cada tres disparos, un anillo completo de proyectiles.</li><li><b>Los brutos:</b> su golpe en área además lanza esquirlas en todas direcciones.</li>' +
+      '<li><b>Todos menos los que disparan</b> dan un grito cada 9 segundos que acelera 30% a los que tengan cerca, y se mueven 25% más rápido cuando les queda poca vida.</li></ul>';
+    h += '<h3>Bestias</h3><p>' + img(G.ui_icons.den, 'big') + ' Los animales normales no se doman. Las bestias que sí se doman viven en <b>guaridas</b> (un montículo con una cueva y huesos), custodiadas por una manada de su especie; llevan su nombre en rosa. Hay que bajarles la vida a menos de ' + Math.round(G.TAME_HP * 100) + '%: les sale un corazón, se ponen lentas y dejan de atacar. Entonces te acercas y presionas E con su comida. Ya domada sirve de <b>montura</b> (tecla F; te bajas al atacar o al recibir un golpe) o de <b>compañero</b> que pelea contigo y no puede morir. Se eligen en el establo, que guarda ' + G.stableMax() + ' ahora mismo (4, más 2 por cada nivel del campamento). Otra bestia ocupa la guarida a los 5 minutos.</p><p><b>Quién la custodia:</b> tres o cuatro animales de su especie y un alfa élite. Desde la segunda zona también hay un <b>chamán</b> que los va curando (a la bestia también, así que conviene matarlo antes de intentar domarla). Al ciervo blanco no lo cuida una manada sino dos cazadores furtivos y un escudero.</p>';
+    h += '<table class="mt"><tr><th></th><th>Bestia de guarida</th><th>Come</th><th>Probabilidad por intento</th><th>Como montura</th><th>Como compañero</th></tr>';
+    for (const k in G.BEASTS) { const d = G.BEASTS[k]; h += '<tr><td>' + img(denURL(k), 'en') + '</td><td><b>' + d.den + '</b></td><td>' + img(G.ui_icons.mat[d.food]) + ' ' + G.MATL[d.food].name + '</td><td>' + Math.round(d.chance * 100) + '%</td><td>+' + d.mount + '% de velocidad</td><td>' + num(9 * d.atk) + ' de daño cada ' + d.cd + ' s</td></tr>'; }
+    h += '</table><p class="dim">Las bestias de guarida tienen ' + G.DEN_HP + ' veces la vida de un animal normal. El daño del compañero se multiplica por el nivel de la zona donde la domaste y sube 2% por cada nivel tuyo. Una de cada ' + G.MYTHIC_ODDS + ' bestias de guarida aparece <b style="color:#ffd84a">mítica</b>: brilla, tiene el triple de vida, solo acepta manjar, y ya domada da +15% más de velocidad y 60% más de daño. El manjar duplica la probabilidad con las bestias normales.</p>';
+    h += '<h3>Compañeros de la taberna</h3><table class="mt"><tr><th></th><th>Compañero</th><th>Qué hace</th><th>Contratarlo cuesta</th></tr>';
+    for (const k in G.ALLIES) { const A = G.ALLIES[k]; h += '<tr><td>' + img(G.spr.ally[k].f[0].toDataURL(), 'en') + '</td><td><b>' + A.name + '</b></td><td>' + A.role + '. Base: ' + num(10 * A.atk) + ' de daño cada ' + A.cd + ' s' + (A.heal ? ', y cura ' + Math.round(A.heal * 100) + '% de tu vida' : '') + '</td><td>' + G.fmt(A.cost) + ' de oro</td></tr>'; }
+    h += '</table><p class="dim">Te acompaña uno a la vez, además de tu bestia. Suben hasta nivel ' + G.ALLY_MAX + ' pagando 250 × nivel² de oro; cada nivel da 25% más. Su daño se multiplica por el nivel de la zona más lejana a la que hayas llegado.</p>';
+    h += '<h3>Recursos</h3><p>Apunta con el mouse a lo que tienes enfrente y presiona E (se puede dejar presionada). No ocupan mochila. Lo recolectado vuelve a crecer en ' + Math.round(G.REGROW / 60) + ' minutos, cuando estás lejos.</p><table class="mt"><tr><th></th><th>Recurso</th><th>De dónde sale</th></tr>';
+    for (const k of G.MATL_KEYS) h += '<tr><td>' + img(G.ui_icons.mat[k]) + '</td><td><b>' + G.MATL[k].name + '</b></td><td>' + G.MATL[k].from + '</td></tr>';
+    h += '</table><h3>Recetas (en tu casa)</h3><table class="mt"><tr><th>Receta</th><th>Cuesta</th><th>Qué hace</th></tr>';
+    for (const r of G.RECIPES) { let c = ''; for (const k in r.cost) c += img(G.ui_icons.mat[k]) + r.cost[k] + ' '; h += '<tr><td><b>' + r.name + '</b></td><td>' + c + '</td><td>' + r.desc + '</td></tr>'; }
+    h += '</table><h3>Tu casa y tu granja</h3><table class="mt"><tr><th>Mejora</th><th>Cuesta</th><th>Qué da</th></tr>';
+    for (const kind of ['casa', 'huerto', 'corral']) G.HOME[kind].forEach(function (L) { if (!L.perks.length) return; let c = ''; for (const k in L.cost) c += img(G.ui_icons.mat[k]) + L.cost[k] + ' '; h += '<tr><td><b>' + L.name + '</b></td><td>' + (c || '—') + '</td><td>' + L.perks.join('. ') + '.</td></tr>'; });
+    h += '</table><table class="mt"><tr><th></th><th>Se siembra</th><th>Tarda</th><th>Da</th></tr>';
+    for (const c in G.CROPS) { const C = G.CROPS[c]; h += '<tr><td>' + img(G.ui_icons.mat[C.gives || c]) + '</td><td><b>' + C.name + '</b></td><td>' + Math.round(C.secs / 60) + ' minutos</td><td>' + C.n + ' de ' + G.MATL[C.gives || c].name.toLowerCase() + '</td></tr>'; }
+    h += '</table><p class="dim">Las parcelas y el corral avanzan aunque andes lejos, mientras el juego esté abierto. Al cosechar se vuelve a sembrar lo mismo.</p>';
+    h += '<h3>Desafíos</h3><p>En el tablero junto al ayuntamiento hay siempre tres: uno fácil, uno medio y uno difícil. Al cumplir uno se cobra ahí y sale otro. Dan oro, experiencia y un objeto con rareza mínima asegurada (Poco común, Raro o Épico según la dificultad). Cada 5 cumplidos hay un Épico extra. Cambiar uno que no te guste cuesta oro.</p>';
+    h += '<h3>Efectos temporales</h3><ul>';
+    for (const k in G.BUFFS) h += '<li><b style="color:' + G.BUFFS[k].c + '">' + G.BUFFS[k].name + ':</b> ' + G.BUFFS[k].desc + '.</li>';
+    return h + '</ul>';
+  }
+
+  function tabCamp() {
+    const P = G.P;
+    let h = '<h3>La gente y los lugares del campamento</h3><table class="mt">' +
+      '<tr><td>' + img(G.spr.npc.mercader.f[0].toDataURL(), 'en') + '</td><td><b>Mercader</b></td><td>Vende pociones a ' + G.campStat('potion', 30) + ' de oro (cada una cura el 40% de tu vida). Compra lo que no quieras: clic derecho sobre un objeto de la mochila, o los botones para vender todos los Comunes o Poco comunes.</td></tr>' +
+      '<tr><td>' + img(G.spr.npc.herrera.f[0].toDataURL(), 'en') + '</td><td><b>Herrera</b></td><td><b>Fusiona:</b> 3 objetos del mismo tipo, material y nivel se vuelven 1 del siguiente nivel; se conserva el mejor de los tres y se consumen los otros dos. Cuenta la mochila y el baúl, no lo que traes puesto. <b>Sube de nivel con oro</b> cualquier objeto, hasta el 8.</td></tr>' +
+      '<tr><td>' + img(G.ui_icons.baul) + '</td><td><b>Baúl</b></td><td>Está junto a tu casa. Guarda ' + G.stashMax() + ' objetos ahora mismo. Clic para pasar un objeto entre el baúl y la mochila; también puedes guardar todo de un jalón y ordenarlo.</td></tr>' +
+      '<tr><td>' + img(G.ui_icons.hall[G.hallTier()], 'big') + '</td><td><b>Ayuntamiento</b></td><td>Aquí se sube de nivel el campamento con oro. Cada nivel desbloquea o mejora algo (tabla de abajo) y cambia cómo se ve.</td></tr>' +
+      '<tr><td>' + img(G.ui_icons.chest) + '</td><td><b>Tablero</b></td><td>El letrero junto al ayuntamiento: tres desafíos con premio.</td></tr>' +
+      '<tr><td>' + img(G.ui_icons.den) + '</td><td><b>Establo</b></td><td>El granero rojo: ahí eliges qué bestia montas y cuál te acompaña.</td></tr>' +
+      '<tr><td>' + img(G.spr.npc.tabernera.f[0].toDataURL(), 'en') + '</td><td><b>Tabernera</b></td><td>Con ella contratas compañeros que pelean contigo y los subes de nivel con oro.</td></tr>' +
+      '<tr><td>' + img(G.ui_icons.mat.madera) + '</td><td><b>Tu casa</b></td><td>Recetas, mejoras de la casa, descanso, parcelas para sembrar y corral.</td></tr>' +
+      '<tr><td>' + img(G.ui_icons.wayfire) + '</td><td><b>Fogata del centro</b></td><td>Viaje rápido a las fogatas de viajero que hayas encendido.</td></tr>' +
+      '<tr><td>' + img(G.spr.npc.aldeano.f[0].toDataURL(), 'en') + '</td><td><b>Aldeanos y guardias</b></td><td>Dan pistas sobre el mundo.</td></tr></table>';
+    h += '<h3>Niveles del campamento <small>el tuyo es nivel ' + G.camp.lvl + '</small></h3><table class="mt"><tr><th>Nivel</th><th>Nombre</th><th>Cuesta</th><th>Qué da</th></tr>';
+    G.CAMP.forEach(function (c, i) { h += '<tr><td><b>' + (i + 1) + '</b></td><td><b' + (i < G.camp.lvl ? ' style="color:#ffd84a"' : '') + '>' + c.name + '</b></td><td>' + (c.cost ? G.fmt(c.cost) + ' de oro' : '—') + (c.mats ? ' + ' + Object.keys(c.mats).map(function (k) { return c.mats[k] + ' de ' + G.MATL[k].name.toLowerCase(); }).join(', ') : '') + '</td><td>' + c.perks.join('. ') + '.</td></tr>'; });
+    h += '</table><h3>Filtro de botín</h3><p>Desde el nivel 2 eliges en el inventario qué rarezas se venden solas al recogerlas (Comunes, hasta Poco comunes o hasta Raros). El oro entra al instante, al mismo precio que paga el mercader. <b>Nunca se vende</b> un objeto mejor que el que traes puesto ni uno para un espacio que tengas vacío. Ojo: lo que se vende no sirve para fusionar.</p>';
+    h += '<h3>Tu personaje</h3><ul>' +
+      '<li><b>Vida:</b> 100, más 12 por cada nivel, más lo que dé tu equipo. Cada corazón es una parte igual de tu vida máxima.</li>' +
+      '<li><b>Daño:</b> el de tu arma, +3% por cada nivel, más los bonos del equipo.</li>' +
+      '<li><b>Crítico:</b> 5% de base. Un crítico hace el doble de daño (el triple con hacha). La daga suma 15%.</li>' +
+      '<li><b>Experiencia:</b> el nivel ' + (P.lvl + 1) + ' te pide ' + G.fmt(G.xpNeed(P.lvl)) + '. Cada nivel pide 27% más que el anterior. Al subir te curas por completo.</li>' +
+      '<li><b>Esquiva:</b> se recarga en 1.1 segundos.</li></ul>';
+    h += '<h3>Inventario</h3><ul><li><b>Clic</b> en la mochila: equipar. <b>Clic</b> en lo equipado: quitar.</li><li><b>Clic derecho:</b> vender en el campamento, o soltar al suelo si estás afuera.</li><li>La flecha verde <b style="color:#5aff8a">▲</b> marca lo que es mejor que lo que traes puesto.</li></ul>';
+    return h;
+  }
+
+  ui.renderHelp = function () {
+    const first = !G.started;
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.2 · manual</div><div class="mtabs">';
+    for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
+    h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
+      '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button><button id="btnreset">Borrar partida</button></div>';
+    const el = $('help');
+    el.innerHTML = h;
+    el.querySelectorAll('.mtabs button').forEach(function (b) { b.onclick = function () { ui.helpTab = b.dataset.tab; ui.renderHelp(); }; });
+    $('btnplay').onclick = function () { G.started = true; ui.close(); };
+    const br = $('btnreset');
+    br.onclick = function () {
+      if (br._sure) { G.resetSave(); return; }
+      br._sure = true; br.textContent = '¿Seguro? Clic otra vez para borrar todo';
+    };
+  };
+
+  ui.init = function () {
+    const root = document.documentElement.style, I = G.ui_icons;
+    root.setProperty('--heart', 'url(' + I.heart + ')'); root.setProperty('--heart0', 'url(' + I.heartEmpty + ')');
+    root.setProperty('--coin', 'url(' + I.coin + ')'); root.setProperty('--potion', 'url(' + I.potion + ')');
+    const inv = $('inv');
+    inv.addEventListener('click', onInvClick);
+    inv.addEventListener('contextmenu', onInvContext);
+    inv.addEventListener('mousemove', onInvMove);
+    inv.addEventListener('mouseleave', function () { $('tip').classList.add('hidden'); });
+    for (const id of ['stash', 'forge']) {
+      $(id).addEventListener('mousemove', onInvMove);
+      $(id).addEventListener('mouseleave', function () { $('tip').classList.add('hidden'); });
+    }
+    $('stash').addEventListener('click', onStashClick);
+    $('stash').addEventListener('contextmenu', onStashContext);
+    $('forge').addEventListener('click', onForgeClick);
+    $('board').addEventListener('click', onBoardClick);
+    $('stable').addEventListener('click', onStableClick);
+    $('home').addEventListener('click', onHomeClick);
+    $('travel').addEventListener('click', onTravelClick);
+    $('tavern').addEventListener('click', onTavernClick);
+    $('town').addEventListener('click', onTownClick);
+    root.setProperty('--baul', 'url(' + I.baul + ')');
+    $('btnrespawn').onclick = function () { G.respawn(); };
+  };
+})();

@@ -1,0 +1,1143 @@
+'use strict';
+// ============================================================
+// GRÁFICOS: todo el pixel art se dibuja por código (sin imágenes externas).
+// La luz viene de arriba a la izquierda: los bordes de ese lado se aclaran
+// y los del lado contrario se oscurecen, para dar volumen.
+// ============================================================
+(function () {
+  const OUT = '#1a1420';
+  const mk = function (w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  G.mk = mk;
+
+  // --- color ---
+  const tintCache = {};
+  // f > 0 aclara hacia un blanco cálido; f < 0 oscurece hacia un morado frío.
+  function tint(hex, f) {
+    const key = hex + f;
+    if (tintCache[key]) return tintCache[key];
+    const n = parseInt(hex.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    const t = f > 0 ? [255, 244, 214] : [26, 16, 44], k = Math.abs(f);
+    const r = c.map(function (v, i) { return Math.round(v + (t[i] - v) * k); });
+    return (tintCache[key] = '#' + ((1 << 24) | (r[0] << 16) | (r[1] << 8) | r[2]).toString(16).slice(1));
+  }
+  G.tint = tint;
+
+  // --- utilidades de dibujo ---
+  const NOSHADE = { e: 1, w: 1, k: 1 };
+  function tpl(rows, pal) {
+    const h = rows.length, w = rows[0].length, c = mk(w, h), x = c.getContext('2d');
+    const at = function (i, j) { return (j < 0 || j >= h || i < 0 || i >= w) ? '.' : rows[j][i]; };
+    const edge = function (ch) { return ch === '.' || ch === 'o'; };
+    for (let j = 0; j < h; j++) {
+      if (rows[j].length !== w) console.warn('Plantilla con fila desigual:', j, rows[j]);
+      for (let i = 0; i < w; i++) {
+        const ch = rows[j][i];
+        if (!ch || ch === '.') continue;
+        let col;
+        if (ch === 'o') col = OUT;
+        else {
+          col = pal[ch] || '#ff00ff';
+          if (!NOSHADE[ch]) {
+            const lit = edge(at(i, j - 1)) || edge(at(i - 1, j)), dark = edge(at(i, j + 1)) || edge(at(i + 1, j));
+            if (lit && !dark) col = tint(col, 0.3); else if (dark && !lit) col = tint(col, -0.32);
+          }
+        }
+        x.fillStyle = col; x.fillRect(i, j, 1, 1);
+      }
+    }
+    return c;
+  }
+  function flip(c) {
+    const f = mk(c.width, c.height), x = f.getContext('2d');
+    x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(c, 0, 0);
+    return f;
+  }
+  function white(c) {
+    const f = mk(c.width, c.height), x = f.getContext('2d');
+    x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+    return f;
+  }
+  // f = cuadros de caminata; ff = volteados; w = silueta blanca (al recibir golpe).
+  function spriteSet(frames) {
+    const s = { f: frames, ff: frames.map(flip) };
+    s.w = white(frames[0]); s.wf = flip(s.w);
+    return s;
+  }
+  function disc(x, cx, cy, r, col) {
+    x.fillStyle = col;
+    for (let j = Math.floor(cy - r); j <= cy + r; j++) for (let i = Math.floor(cx - r); i <= cx + r; i++) {
+      const dx = i + 0.5 - cx, dy = j + 0.5 - cy;
+      if (dx * dx + dy * dy <= r * r) x.fillRect(i, j, 1, 1);
+    }
+  }
+  function ring(x, cx, cy, r, col) {
+    x.fillStyle = col;
+    for (let j = Math.floor(cy - r - 1); j <= cy + r + 1; j++) for (let i = Math.floor(cx - r - 1); i <= cx + r + 1; i++) {
+      const d = Math.hypot(i + 0.5 - cx, j + 0.5 - cy);
+      if (Math.abs(d - r) < 0.6) x.fillRect(i, j, 1, 1);
+    }
+  }
+  function line(x, x0, y0, x1, y1, col) {
+    x.fillStyle = col;
+    x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+    const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx - dy;
+    for (let k = 0; k < 200; k++) {
+      x.fillRect(x0, y0, 1, 1);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 > -dy) { err -= dy; x0 += sx; }
+      if (e2 < dx) { err += dx; y0 += sy; }
+    }
+  }
+  // Pinta una lista de pixeles o rectángulos: [x, y] o [x, y, ancho, alto].
+  function px(x, col, list) {
+    x.fillStyle = col;
+    for (const p of list) x.fillRect(p[0], p[1], p[2] || 1, p[3] || 1);
+  }
+  function outline(c, col) {
+    const x = c.getContext('2d'), w = c.width, h = c.height, d = x.getImageData(0, 0, w, h).data;
+    const solid = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) solid[i] = d[i * 4 + 3] > 0 ? 1 : 0;
+    x.fillStyle = col;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      if (solid[j * w + i]) continue;
+      if ((i > 0 && solid[j * w + i - 1]) || (i < w - 1 && solid[j * w + i + 1]) || (j > 0 && solid[(j - 1) * w + i]) || (j < h - 1 && solid[(j + 1) * w + i])) x.fillRect(i, j, 1, 1);
+    }
+    return c;
+  }
+  // Operaciones: L línea, R rectángulo, P pixel, C disco, O anillo, E borrar. off = margen.
+  function drawOps(x, ops, pal, off, sil) {
+    for (const op of ops) {
+      if (op[0] === 'E') { x.clearRect(op[1] + off, op[2] + off, op[3], op[4]); continue; }
+      const col = sil || pal[op[op.length - 1]] || '#ff00ff';
+      switch (op[0]) {
+        case 'L': line(x, op[1] + off, op[2] + off, op[3] + off, op[4] + off, col); break;
+        case 'R': x.fillStyle = col; x.fillRect(op[1] + off, op[2] + off, op[3], op[4]); break;
+        case 'P': x.fillStyle = col; x.fillRect(op[1] + off, op[2] + off, 1, 1); break;
+        case 'C': disc(x, op[1] + off + 0.5, op[2] + off + 0.5, op[3], col); break;
+        case 'O': ring(x, op[1] + off + 0.5, op[2] + off + 0.5, op[3], col); break;
+      }
+    }
+  }
+  function matPal(mat) {
+    const m = G.MATS[mat].c;
+    return { m: m[0], M: m[1], n: m[2], h: '#8a5a2c', w: '#c08a50', s: '#e8e8f0', k: '#1a1018', y: '#f2c230' };
+  }
+
+  // ============================================================
+  // PERSONAJES
+  // ============================================================
+  // h pelo/capucha, s piel, e ojos, b ropa, a mangas, d cinturón, l piernas, f botas, y cuernos, k oscuro
+  const HEADS = {
+    normal: ['...oooooo...', '..ohhhhhho..', '.ohhhhhhhho.', '.ohhhhhhhho.', '.ohhsssshho.', '.ohsessesho.', '.ossessesso.', '..osssssso..'],
+    mask:   ['...oooooo...', '..ohhhhhho..', '.ohhhhhhhho.', '.ohhhhhhhho.', '.ohhsssshho.', '.ohsessesho.', '.oddddddddo.', '..oddddddo..'],
+    skull:  ['...oooooo...', '..ohhhhhho..', '.ohhhhhhhho.', '.ohhhhhhhho.', '.ohhhhhhhho.', '.oheesseeho.', '.osskskskso.', '..osksksso..'],
+    hat:    ['.....oo.....', '....ohho....', '...ohhhho...', '..ohhhhhho..', 'oohhddddhhoo', '.ohsessesho.', '.ossessesso.', '..osssssso..'],
+    horns:  ['oo.oooooo.oo', 'oyoohhhhooyo', '.oyhhhhhhyo.', '.ohhhhhhhho.', '.ohhsssshho.', '.ohsessesho.', '.ossessesso.', '..osssssso..'],
+    helm:   ['...oooooo...', '..ohhhhhho..', '.ohhhhhhhho.', '.ohhhhhhhho.', '.ohhhhhhhho.', '.ohkekkekho.', '.ohhhhhhhho.', '..ohhhhhho..']
+  };
+  const BODY = ['..oobbbboo..', '.oabbbbbbao.', '.oabbbbbbao.', '.osbddddbso.', '..obbbbbbo..'];
+  const LEGS = [
+    ['..olloollo..', '..olloollo..', '..offooffo..', '..ooo..ooo..'],
+    ['..olloollo..', '..offoollo..', '..ooo.offo..', '......ooo...'],
+    ['..olloollo..', '..ollooffo..', '..offo.ooo..', '..ooo.......']
+  ];
+  // De perfil (mirando a la derecha): cuerpo angosto con un brazo al frente.
+  const BODY_SIDE = ['...obbbbo...', '..obbaabbo..', '..obbaabbo..', '..oddssddo..', '...obbbbo...'];
+  const LEGS_SIDE = [
+    ['....ollo....', '....ollo....', '....offo....', '....oooo....'],
+    ['...ollllo...', '..ollo.ollo.', '..offo.offo.', '..oooo.oooo.'],
+    ['....ollo....', '....ollo....', '....offfo...', '....ooooo...'],
+    ['...ollllo...', '..ollo..ollo', '..offo..offo', '..oooo..oooo']
+  ];
+  // Lo que distingue a un élite humano: penacho rojo sobre la cabeza, hombreras doradas y un emblema en el pecho.
+  const PLUME = ['....orro....', '...orrrro...', '....orro....'];
+  const BODY_ELITE = ['oyyobbbboyyo', 'oyabbyybbayo', '.oabbyybbao.', '.osbddddbso.', '..obbbbbbo..'];
+  const BODY_SIDE_E = ['..oyybbbo...', '..oyyaabbo..', '..obbaabbo..', '..oddssddo..', '...obbbbo...'];
+  // A un animal élite le salen púas a lo largo del lomo.
+  function spiky(c, col) {
+    const w = c.width, h = c.height, n = mk(w, h + 2), x = n.getContext('2d'), d = c.getContext('2d').getImageData(0, 0, w, h).data;
+    x.drawImage(c, 0, 2);
+    for (let i = 2; i < w - 2; i += 3) {
+      let top = -1;
+      for (let j = 0; j < h; j++) if (d[(j * w + i) * 4 + 3]) { top = j; break; }
+      if (top < 0 || top > h * 0.6) continue;
+      x.fillStyle = OUT; x.fillRect(i - 1, top + 1, 3, 2); x.fillRect(i, top, 1, 1);
+      x.fillStyle = col; x.fillRect(i, top + 1, 1, 2);
+    }
+    return n;
+  }
+  const FACE = { s: 1, e: 1, k: 1 };
+  // La cabeza vista de espaldas: todo lo que era cara pasa a ser pelo, capucha o casco.
+  function headBack(rows) {
+    return rows.map(function (r, j) {
+      if (j < 4) return r;
+      let o = '';
+      for (let i = 0; i < r.length; i++) o += (FACE[r[i]] || (j > 4 && r[i] === 'd')) ? 'h' : r[i];
+      return o;
+    });
+  }
+  // La cabeza de perfil: la mitad de atrás es pelo y la cara queda adelante.
+  function headSide(rows) {
+    return rows.map(function (r, j) {
+      if (j < 4) return r;
+      let o = '';
+      for (let i = 0; i < r.length; i++) {
+        const ch = r[i];
+        if (i < 6 && (FACE[ch] || (j > 4 && ch === 'd'))) o += 'h';
+        else if (i === 9 && j > 4 && ch === 'h' && FACE[r[8]]) o += r[8] === 'e' ? 's' : r[8];
+        else o += ch;
+      }
+      return o;
+    });
+  }
+  const SLIME = [
+    '....oooooo....',
+    '..oobbbbbboo..',
+    '.obbwwbbbbbbo.',
+    '.obwwbbbbbbbo.',
+    'obbbbebbebbbbo',
+    'obbbbebbebbbbo',
+    'obbbbbbbbbbbbo',
+    'obbbbbbbbbbbbo',
+    '.obbbbbbbbbbo.',
+    '..oooooooooo..'
+  ];
+  const WOLF = [
+    '..............oo..',
+    '.............obbo.',
+    'oo..........obbbbo',
+    'obo.ooooooooobebbo',
+    '.obobbbbbbbbbbbbko',
+    '..obbbbbbbbbbbbboo',
+    '..obbwwwwwwbbbbo..',
+    '..obbooooooobbbo..',
+    '..obobo...obobo...',
+    '..obobo...obobo...',
+    '..oo.oo...oo.oo...'
+  ];
+  const WOLF_B = WOLF.slice(0, 8).concat(['..obobo...obobo...', '.obo.obo.obo.obo..', '.oo..oo..oo..oo...']);
+  const BOAR = [
+    '....ooooooo.....',
+    '..oobbbbbbbooo..',
+    '.obbbbbbbbbbbbo.',
+    'obbbbbbbbbbbebbo',
+    'obbbbbbbbbbbbbko',
+    'obbbbbbbbbbbwwo.',
+    '.obbbbbbbbbbooo.',
+    '.obobo...obobo..',
+    '.obobo...obobo..',
+    '.oo.oo...oo.oo..'
+  ];
+  const BOAR_B = BOAR.slice(0, 7).concat(['.obobo...obobo..', 'obo.obo.obo.obo.', 'oo..oo..oo..oo..']);
+  const DEER = [
+    '..........y..y..',
+    '..........yy.yy.',
+    '...........ooo..',
+    '..........obbbo.',
+    '..........obebbo',
+    'oo.ooooooobbbbko',
+    'owobbbbbbbbbboo.',
+    '.obbbbbbbbbbo...',
+    '.obbwwwwwbbbo...',
+    '.obbooooobbbo...',
+    '.obo.....obo....',
+    '.obo.....obo....',
+    '.obo.....obo....',
+    '.oo......oo.....'
+  ];
+  const DEER_B = DEER.slice(0, 10).concat(['.obo.....obo....', '..obo...obo.....', '..obo...obo.....', '..oo....oo......']);
+  const SPIDER = [
+    '..o........o..',
+    '.o.o..oo..o.o.',
+    'o..oobbbboo..o',
+    '...obbbbbbo...',
+    'ooobebbbbebooo',
+    '...obbbbbbo...',
+    'o..oobbbboo..o',
+    '.o.o..oo..o.o.',
+    '..o........o..'
+  ];
+  const SPIDER_B = [
+    '.o..........o.',
+    '..oo..oo..oo..',
+    'o..oobbbboo..o',
+    '.o.obbbbbbo.o.',
+    '..obebbbbebo..',
+    '.o.obbbbbbo.o.',
+    'o..oobbbboo..o',
+    '..oo..oo..oo..',
+    '.o..........o.'
+  ];
+  const TOAD = [
+    '..oo......oo..',
+    '.oweo....oweo.',
+    '.obbboooobbbo.',
+    'obbbbbbbbbbbbo',
+    'obbbbbbbbbbbbo',
+    'obwwwwwwwwwwbo',
+    'obbwwwwwwwwbbo',
+    '.obbbbbbbbbbo.',
+    'oobboo..oobboo',
+    'ooooo....ooooo'
+  ];
+  const BEAR = [
+    '..............oo.oo.',
+    '.............obbobbo',
+    '....ooooooooobbbbbbo',
+    '..oobbbbbbbbbbbebbbo',
+    '.obbbbbbbbbbbbbbbwko',
+    'obbbbbbbbbbbbbbbbwwo',
+    'obbbbbbbbbbbbbbbbbo.',
+    'obbbbbbbbbbbbbbbbo..',
+    'obbbbbbbbbbbbbbbo...',
+    '.obbbbbbbbbbbbbbo...',
+    '.obbbo.....obbbo....',
+    '.obbbo.....obbbo....',
+    '.obbbo.....obbbo....',
+    '.ooooo.....ooooo....'
+  ];
+  const BEAR_B = BEAR.slice(0, 10).concat(['..obbbo...obbbo.....', '..obbbo...obbbo.....', '..obbbo...obbbo.....', '..ooooo...ooooo.....']);
+  const GHOST = [
+    '...oooooo...',
+    '..obbbbbbo..',
+    '.obbbbbbbbo.',
+    '.obbbbbbbbo.',
+    '.obeebbeebo.',
+    '.obeebbeebo.',
+    '.obbbbbbbbo.',
+    '.obbbeebbbo.',
+    '.obbbbbbbbo.',
+    '.obbbbbbbbo.',
+    '.obbbbbbbbo.',
+    '.obbobbobbo.',
+    '.obo.oo.obo.',
+    '..o......o..'
+  ];
+  const ANIMALS = { wolf: [WOLF, WOLF_B], boar: [BOAR, BOAR_B], deer: [DEER, DEER_B], spider: [SPIDER, SPIDER_B], bear: [BEAR, BEAR_B] };
+  const SINGLE = { slime: SLIME, ghost: GHOST, toad: TOAD };
+
+  // Los humanos traen tres vistas: de frente (la normal), .up de espaldas y .side de perfil.
+  // elite = versión élite: más oscura, ojos rojos y con sus adornos (penacho y hombreras, o púas).
+  function charSet(tplName, pal, head, elite) {
+    const p = Object.assign({ e: OUT, k: '#1a1018' }, pal);
+    if (elite) { p.b = tint(p.b, -0.28); if (p.h) p.h = tint(p.h, -0.18); p.e = '#ff3a3a'; p.y = '#ffd84a'; p.r = '#e83a3a'; }
+    if (!p.a) p.a = p.b;
+    if (!p.f) p.f = tint(p.l || '#4a4038', -0.35);
+    if (tplName === 'human') {
+      const hd = HEADS[head || 'normal'], pre = elite ? PLUME : [], body = elite ? BODY_ELITE : BODY, bside = elite ? BODY_SIDE_E : BODY_SIDE;
+      const build = function (top, legs, order) {
+        const fr = legs.map(function (l) { return tpl(top.concat(l), p); });
+        return spriteSet(order.map(function (i) { return fr[i]; }));
+      };
+      const set = build(pre.concat(hd, body), LEGS, [0, 1, 0, 2]);
+      set.up = build(pre.concat(headBack(hd), body), LEGS, [0, 1, 0, 2]);
+      set.side = build(pre.concat(headSide(hd), bside), LEGS_SIDE, [0, 1, 2, 3]);
+      set.skin = p.s;
+      return set;
+    }
+    const fix = function (c) { return elite ? spiky(c, '#ffd84a') : c; };
+    if (ANIMALS[tplName]) { const A = fix(tpl(ANIMALS[tplName][0], p)), B = fix(tpl(ANIMALS[tplName][1], p)); return spriteSet([A, B, A, B]); }
+    const one = fix(tpl(SINGLE[tplName], p));
+    return spriteSet([one, one, one, one]);
+  }
+  G.charSet = charSet;
+
+  // El personaje toma los colores del equipo que trae puesto.
+  G.buildPlayerSprite = function () {
+    const P = G.P, eq = P ? P.equip : {};
+    const pal = { h: '#7a4a2a', b: '#3b6fd4', d: '#e0c050', l: '#4a4468', s: '#f0c8a0', f: '#5a3a20' };
+    let head = 'normal';
+    if (eq.cabeza) { pal.h = G.MATS[eq.cabeza.mat].c[0]; if (eq.cabeza.base === 'yelmo') { head = 'helm'; pal.e = '#f0c8a0'; } }
+    if (eq.pecho) { pal.b = G.MATS[eq.pecho.mat].c[0]; pal.d = G.MATS[eq.pecho.mat].c[2]; if (eq.pecho.base === 'tunica') pal.a = '#f0c8a0'; }
+    if (eq.pies) { pal.f = G.MATS[eq.pies.mat].c[0]; if (eq.pies.base === 'grebas') pal.l = G.MATS[eq.pies.mat].c[2]; }
+    G.spr.player = charSet('human', pal, head);
+    G.spr.playerBig = null;
+  };
+
+  // ============================================================
+  // OBJETOS: iconos para el inventario (16x16, en diagonal)
+  // ============================================================
+  const ICONS = {
+    espada:   [['L', 4, 8, 11, 1, 'M'], ['L', 5, 8, 12, 1, 'm'], ['L', 2, 7, 6, 11, 'n'], ['L', 3, 10, 1, 12, 'h']],
+    mandoble: [['L', 3, 8, 10, 1, 'M'], ['L', 4, 8, 11, 1, 'm'], ['L', 5, 8, 12, 1, 'n'], ['L', 1, 6, 7, 12, 'n'], ['L', 3, 10, 0, 13, 'h']],
+    daga:     [['L', 6, 7, 9, 4, 'M'], ['L', 7, 7, 10, 4, 'm'], ['L', 4, 6, 7, 9, 'n'], ['L', 5, 8, 3, 10, 'h']],
+    hacha:    [['L', 1, 12, 10, 3, 'h'], ['C', 10.5, 5.5, 2.8, 'm'], ['P', 12, 4, 'M'], ['P', 11, 3, 'M'], ['P', 12, 5, 'M']],
+    martillo: [['L', 1, 12, 8, 5, 'h'], ['R', 7, 1, 6, 5, 'm'], ['R', 7, 1, 6, 1, 'M'], ['R', 7, 5, 6, 1, 'n']],
+    lanza:    [['L', 0, 13, 9, 4, 'h'], ['L', 9, 4, 12, 1, 'M'], ['P', 10, 4, 'm'], ['P', 9, 3, 'm'], ['P', 11, 3, 'm'], ['P', 10, 2, 'm']],
+    guadana:  [['L', 2, 13, 10, 2, 'h'], ['L', 10, 2, 4, 1, 'm'], ['L', 9, 3, 3, 2, 'M'], ['P', 2, 3, 'm']],
+    maza:     [['L', 1, 12, 7, 6, 'h'], ['C', 9.5, 4.5, 2.6, 'm'], ['P', 9, 1, 'M'], ['P', 12, 4, 'M'], ['P', 6, 4, 'n'], ['P', 9, 7, 'n'], ['P', 9, 4, 'M']],
+    arco:     [['L', 2, 2, 8, 2, 'h'], ['L', 8, 2, 11, 5, 'h'], ['L', 11, 5, 11, 11, 'h'], ['L', 2, 2, 11, 11, 's'], ['L', 3, 10, 9, 4, 'm'], ['P', 10, 3, 'M']],
+    ballesta: [['L', 2, 12, 9, 5, 'h'], ['L', 5, 2, 12, 9, 'm'], ['P', 5, 2, 'M'], ['P', 12, 9, 'M'], ['L', 4, 4, 10, 10, 's']],
+    baston:   [['L', 0, 13, 7, 6, 'h'], ['O', 9.5, 4.5, 3, 'n'], ['C', 9.5, 4.5, 2.2, 'm'], ['P', 9, 4, 'M'], ['P', 8, 3, 'M']],
+    varita:   [['L', 3, 11, 8, 6, 'h'], ['P', 10, 4, 'M'], ['P', 9, 4, 'm'], ['P', 11, 4, 'm'], ['P', 10, 3, 'm'], ['P', 10, 5, 'm'], ['P', 12, 2, 'M'], ['P', 8, 2, 'M'], ['P', 12, 6, 'M']],
+    cuchillas: [['L', 2, 6, 5, 3, 'M'], ['P', 1, 7, 'h'], ['L', 5, 9, 8, 6, 'M'], ['P', 4, 10, 'h'], ['L', 8, 12, 11, 9, 'M'], ['P', 7, 13, 'h'], ['P', 6, 2, 'm'], ['P', 9, 5, 'm'], ['P', 12, 8, 'm']],
+    disco:    [['O', 7, 7, 5, 'm'], ['O', 7, 7, 2, 'n'], ['P', 4, 3, 'M'], ['P', 5, 2, 'M'], ['P', 3, 4, 'M']],
+    trabuco:  [['L', 4, 9, 10, 3, 'm'], ['L', 5, 10, 11, 4, 'n'], ['L', 1, 11, 4, 10, 'h'], ['L', 2, 12, 5, 11, 'h'], ['P', 11, 2, 'M'], ['P', 12, 3, 'M'], ['P', 12, 2, 'M'], ['P', 10, 2, 'M'], ['P', 12, 4, 'M']],
+    honda:    [['L', 3, 1, 6, 9, 's'], ['L', 11, 1, 8, 9, 's'], ['R', 5, 9, 4, 2, 'h'], ['C', 7, 8.5, 1.6, 'm'], ['P', 7, 8, 'M']],
+    sable:    [['L', 4, 9, 8, 4, 'M'], ['L', 8, 4, 12, 2, 'M'], ['L', 5, 9, 9, 4, 'm'], ['L', 9, 4, 12, 3, 'm'], ['L', 2, 8, 5, 11, 'y'], ['L', 3, 10, 1, 12, 'h']],
+    estoque:  [['L', 3, 10, 12, 1, 'M'], ['C', 3.5, 10, 1.7, 'n'], ['L', 2, 11, 0, 13, 'h'], ['P', 4, 9, 'M']],
+    katana:   [['L', 4, 9, 12, 1, 'M'], ['L', 5, 9, 12, 2, 'm'], ['R', 3, 9, 2, 2, 'y'], ['L', 3, 10, 0, 13, 'k'], ['P', 1, 12, 'w']],
+    alabarda: [['L', 0, 13, 10, 3, 'h'], ['C', 9.5, 4.5, 2.6, 'm'], ['L', 10, 3, 13, 0, 'M'], ['P', 7, 3, 'M'], ['P', 11, 6, 'n'], ['P', 8, 2, 'M']],
+    latigo:   [['L', 1, 12, 4, 9, 'h'], ['O', 8, 6, 3.6, 'w'], ['O', 8, 6, 1.6, 'w'], ['P', 12, 9, 'm'], ['P', 13, 10, 'M'], ['L', 4, 9, 5, 8, 'm']],
+    garras:   [['L', 2, 11, 6, 3, 'M'], ['L', 5, 12, 9, 4, 'M'], ['L', 8, 13, 12, 5, 'M'], ['L', 1, 12, 8, 13, 'h'], ['P', 6, 3, 'm'], ['P', 9, 4, 'm'], ['P', 12, 5, 'm']],
+    garrote:  [['L', 1, 12, 6, 7, 'h'], ['C', 9, 4.5, 3, 'h'], ['C', 8.5, 4, 2, 'w'], ['P', 11, 2, 'm'], ['P', 12, 5, 'm'], ['P', 8, 7, 'm'], ['P', 7, 3, 'M']],
+    arcolargo: [['L', 1, 2, 7, 1, 'h'], ['L', 7, 1, 12, 6, 'h'], ['L', 12, 6, 12, 12, 'h'], ['L', 1, 2, 12, 12, 's'], ['L', 2, 11, 10, 3, 'm'], ['P', 11, 2, 'M'], ['P', 1, 1, 'M'], ['P', 13, 12, 'M']],
+    jabalina: [['L', 0, 13, 12, 1, 'h'], ['L', 10, 3, 13, 0, 'M'], ['P', 12, 2, 'm'], ['P', 11, 1, 'm'], ['P', 4, 9, 'm'], ['P', 5, 8, 'm']],
+    cerbatana: [['L', 1, 12, 12, 1, 'h'], ['L', 2, 12, 13, 1, 'w'], ['P', 12, 1, 'm'], ['P', 13, 0, 'M'], ['P', 6, 7, 'm'], ['P', 7, 7, 'm']],
+    bombas:   [['C', 6.5, 8.5, 4.2, 'k'], ['C', 6, 8, 3.4, 'n'], ['P', 4, 6, 'M'], ['P', 5, 6, 'm'], ['L', 9, 5, 11, 3, 'h'], ['P', 12, 2, 'y'], ['P', 11, 1, 'M'], ['P', 13, 2, 'M']],
+    grimorio: [['R', 3, 2, 9, 11, 'm'], ['R', 3, 2, 2, 11, 'n'], ['R', 5, 3, 6, 9, 'M'], ['R', 6, 5, 4, 1, 'n'], ['R', 6, 7, 4, 1, 'n'], ['P', 8, 10, 'y'], ['R', 12, 3, 1, 9, 'w']],
+    mosquete: [['L', 3, 10, 12, 1, 'm'], ['L', 4, 11, 13, 2, 'n'], ['L', 0, 12, 3, 10, 'h'], ['L', 1, 13, 4, 11, 'h'], ['P', 5, 10, 'y'], ['P', 13, 1, 'M']],
+    rodela:   [['C', 7, 7, 5.5, 'h'], ['O', 7, 7, 5.2, 'm'], ['C', 7, 7, 1.8, 'M'], ['P', 5, 4, 'w']],
+    escudo:   [['R', 2, 1, 10, 7, 'm'], ['R', 3, 8, 8, 2, 'm'], ['R', 4, 10, 6, 2, 'm'], ['R', 6, 12, 2, 1, 'm'], ['R', 2, 1, 10, 1, 'M'], ['L', 7, 2, 7, 11, 'n'], ['R', 3, 5, 8, 1, 'n'], ['P', 3, 2, 'M']],
+    paves:    [['R', 2, 0, 10, 12, 'm'], ['R', 3, 12, 8, 1, 'm'], ['R', 2, 0, 10, 1, 'M'], ['R', 2, 0, 1, 12, 'M'], ['R', 11, 1, 1, 11, 'n'], ['C', 7, 6, 2, 'y'], ['R', 4, 10, 6, 1, 'n']],
+    guantes:  [['R', 4, 5, 6, 7, 'h'], ['R', 4, 2, 1, 4, 'h'], ['R', 6, 1, 1, 5, 'h'], ['R', 8, 2, 1, 4, 'h'], ['R', 10, 6, 2, 2, 'h'], ['R', 4, 10, 6, 2, 'm'], ['P', 5, 6, 'w']],
+    guanteletes: [['R', 4, 5, 6, 7, 'm'], ['R', 4, 2, 1, 4, 'm'], ['R', 6, 1, 1, 5, 'm'], ['R', 8, 2, 1, 4, 'm'], ['R', 10, 6, 2, 2, 'm'], ['R', 4, 10, 6, 2, 'n'], ['R', 4, 5, 6, 1, 'M'], ['P', 5, 7, 'M']],
+    manoplas: [['R', 3, 3, 8, 7, 'm'], ['R', 11, 6, 2, 3, 'm'], ['R', 3, 3, 8, 1, 'M'], ['R', 3, 10, 8, 3, 'n'], ['R', 5, 5, 1, 4, 'n'], ['R', 7, 5, 1, 4, 'n'], ['R', 9, 5, 1, 4, 'n']],
+    capa:     [['R', 4, 1, 6, 2, 'm'], ['R', 3, 3, 8, 9, 'm'], ['R', 2, 6, 10, 6, 'm'], ['R', 3, 3, 1, 9, 'M'], ['R', 10, 4, 2, 8, 'n'], ['E', 5, 11, 1, 1], ['E', 8, 11, 1, 1], ['P', 7, 2, 'y']],
+    capote:   [['C', 7, 3, 3, 'h'], ['R', 3, 5, 8, 8, 'h'], ['R', 2, 8, 10, 5, 'h'], ['R', 5, 2, 4, 3, 'k'], ['R', 3, 12, 8, 1, 'm'], ['P', 7, 6, 'y']],
+    manto:    [['R', 3, 1, 8, 12, 'm'], ['R', 2, 4, 10, 9, 'm'], ['R', 3, 1, 8, 2, 'y'], ['L', 5, 4, 5, 12, 'n'], ['L', 8, 4, 8, 12, 'n'], ['P', 4, 2, 'M'], ['R', 2, 12, 10, 1, 'y']],
+    tridente: [['L', 0, 13, 9, 4, 'h'], ['L', 9, 4, 12, 1, 'M'], ['L', 7, 3, 10, 0, 'm'], ['L', 10, 6, 13, 3, 'm'], ['P', 8, 4, 'n'], ['P', 10, 5, 'n']],
+    hoz:      [['L', 1, 12, 5, 8, 'h'], ['L', 5, 8, 6, 3, 'm'], ['L', 6, 3, 10, 1, 'M'], ['L', 10, 1, 13, 3, 'm'], ['P', 12, 4, 'n']],
+    mangual:  [['L', 1, 12, 5, 8, 'h'], ['L', 5, 8, 8, 6, 's'], ['C', 10, 4, 2.8, 'm'], ['P', 10, 0, 'M'], ['P', 13, 4, 'M'], ['P', 10, 7, 'n'], ['P', 7, 3, 'n'], ['P', 9, 3, 'M']],
+    vara:     [['L', 0, 13, 13, 0, 'h'], ['P', 1, 12, 'm'], ['P', 2, 11, 'm'], ['P', 12, 1, 'm'], ['P', 11, 2, 'm'], ['P', 6, 7, 'w'], ['P', 7, 6, 'w']],
+    pico:     [['L', 1, 12, 8, 5, 'h'], ['L', 4, 3, 8, 5, 'm'], ['L', 8, 5, 12, 9, 'm'], ['L', 5, 2, 8, 4, 'M'], ['P', 3, 2, 'M'], ['P', 13, 10, 'n']],
+    arcocorto: [['L', 4, 3, 8, 3, 'h'], ['L', 8, 3, 10, 5, 'h'], ['L', 10, 5, 10, 9, 'h'], ['L', 4, 3, 10, 9, 's'], ['L', 4, 9, 8, 5, 'm'], ['P', 9, 4, 'M']],
+    tomahawk: [['L', 3, 11, 9, 5, 'h'], ['C', 9.5, 4.5, 2.4, 'm'], ['P', 11, 3, 'M'], ['P', 10, 2, 'M'], ['P', 2, 12, 'w'], ['P', 7, 6, 'n']],
+    shuriken: [['L', 7, 1, 7, 13, 'm'], ['L', 1, 7, 13, 7, 'm'], ['L', 3, 3, 11, 11, 'n'], ['L', 11, 3, 3, 11, 'n'], ['C', 7, 7, 1.6, 'M'], ['P', 7, 7, 'k']],
+    cetro:    [['L', 1, 12, 7, 6, 'y'], ['O', 9.5, 4.5, 3, 'M'], ['C', 9.5, 4.5, 2, 'm'], ['P', 9, 4, 'M'], ['P', 12, 1, 'M'], ['P', 13, 5, 'm'], ['P', 9, 0, 'm']],
+    boleadoras: [['L', 3, 3, 7, 7, 's'], ['L', 7, 7, 11, 4, 's'], ['L', 7, 7, 7, 12, 's'], ['C', 2.5, 2.5, 1.8, 'm'], ['C', 11.5, 3.5, 1.8, 'm'], ['C', 7, 12, 1.8, 'm'], ['P', 2, 2, 'M'], ['P', 11, 3, 'M']],
+    sombrero: [['R', 1, 9, 12, 2, 'h'], ['R', 4, 4, 6, 5, 'h'], ['R', 4, 8, 6, 1, 'm'], ['R', 5, 3, 4, 1, 'h'], ['P', 5, 5, 'w'], ['R', 1, 9, 12, 1, 'w']],
+    corona:   [['R', 2, 7, 10, 4, 'y'], ['R', 2, 5, 1, 2, 'y'], ['R', 7, 4, 1, 3, 'y'], ['R', 11, 5, 1, 2, 'y'], ['P', 4, 6, 'y'], ['P', 9, 6, 'y'], ['P', 4, 9, 'm'], ['P', 7, 9, 'M'], ['P', 10, 9, 'm'], ['R', 2, 10, 10, 1, 'n']],
+    mascara:  [['C', 7, 7, 5, 'm'], ['R', 3, 5, 3, 2, 'k'], ['R', 8, 5, 3, 2, 'k'], ['R', 6, 9, 2, 2, 'n'], ['L', 2, 3, 4, 1, 'M'], ['P', 7, 11, 'n']],
+    jubon:    [['R', 4, 2, 6, 10, 'h'], ['R', 1, 2, 3, 5, 'h'], ['R', 10, 2, 3, 5, 'h'], ['E', 6, 2, 2, 1], ['L', 7, 3, 7, 11, 'm'], ['P', 6, 5, 'M'], ['P', 6, 8, 'M'], ['R', 4, 11, 6, 1, 'm']],
+    escamas:  [['R', 3, 2, 8, 10, 'm'], ['R', 0, 2, 3, 4, 'n'], ['R', 11, 2, 3, 4, 'n'], ['E', 6, 2, 2, 1], ['P', 4, 4, 'M'], ['P', 6, 4, 'M'], ['P', 8, 4, 'M'], ['P', 5, 6, 'M'], ['P', 7, 6, 'M'], ['P', 9, 6, 'M'], ['P', 4, 8, 'M'], ['P', 6, 8, 'M'], ['P', 8, 8, 'M'], ['P', 5, 10, 'n'], ['P', 7, 10, 'n'], ['P', 9, 10, 'n']],
+    escarpes: [['R', 4, 2, 4, 8, 'm'], ['R', 4, 9, 8, 3, 'm'], ['R', 4, 2, 4, 1, 'M'], ['L', 11, 9, 13, 10, 'M'], ['R', 4, 11, 8, 1, 'n'], ['P', 5, 5, 'y']],
+    sortija:  [['O', 7, 8, 4, 'm'], ['C', 7, 3.5, 1.6, 'y'], ['P', 7, 3, 'M']],
+    sello:    [['O', 7, 8, 4, 'y'], ['R', 5, 2, 5, 4, 'm'], ['R', 6, 3, 3, 2, 'M'], ['P', 7, 4, 'n']],
+    collar:   [['O', 7, 6, 5, 's'], ['E', 3, 0, 9, 4], ['C', 7, 11, 2, 'm'], ['P', 6, 10, 'M'], ['P', 3, 8, 'm'], ['P', 11, 8, 'm']],
+    medallon: [['L', 2, 1, 7, 6, 'y'], ['L', 11, 1, 7, 6, 'y'], ['C', 7, 9.5, 3.6, 'm'], ['C', 7, 9.5, 2, 'M'], ['P', 7, 9, 'y']],
+    fetiche:  [['R', 6, 1, 2, 3, 's'], ['C', 7, 7, 3, 'h'], ['R', 5, 10, 1, 3, 'm'], ['R', 7, 10, 1, 3, 'm'], ['R', 9, 10, 1, 2, 'm'], ['P', 6, 6, 'k'], ['P', 8, 6, 'k'], ['P', 7, 8, 'm']],
+    herradura: [['O', 7, 6, 5, 'm'], ['O', 7, 6, 4, 'm'], ['E', 5, 9, 5, 5], ['P', 3, 10, 'n'], ['P', 11, 10, 'n'], ['P', 4, 4, 'M'], ['P', 10, 4, 'M'], ['P', 7, 2, 'M']],
+    gemelas:  [['L', 2, 11, 9, 4, 'M'], ['L', 3, 11, 10, 4, 'm'], ['L', 11, 11, 4, 4, 'M'], ['L', 10, 11, 3, 4, 'm'], ['P', 1, 12, 'h'], ['P', 12, 12, 'h'], ['P', 2, 10, 'y'], ['P', 11, 10, 'y']],
+    verdugo:  [['L', 1, 13, 9, 5, 'h'], ['C', 9, 4.5, 3.4, 'm'], ['L', 6, 2, 12, 7, 'n'], ['P', 11, 2, 'M'], ['P', 12, 3, 'M'], ['P', 6, 5, 'M'], ['P', 7, 7, 'M']],
+    alfanje:  [['L', 3, 9, 7, 4, 'M'], ['L', 7, 4, 12, 2, 'M'], ['L', 4, 10, 8, 5, 'm'], ['L', 8, 5, 12, 3, 'm'], ['L', 5, 10, 9, 6, 'm'], ['P', 12, 4, 'n'], ['L', 2, 8, 4, 10, 'y'], ['L', 3, 10, 1, 12, 'h']],
+    cadena:   [['L', 1, 12, 3, 10, 'h'], ['P', 4, 9, 's'], ['P', 5, 7, 's'], ['P', 7, 6, 's'], ['P', 8, 4, 's'], ['P', 10, 3, 's'], ['C', 11.5, 2, 1.8, 'm'], ['P', 11, 1, 'M'], ['P', 6, 8, 'n'], ['P', 9, 5, 'n']],
+    punal:    [['L', 6, 7, 10, 3, 'M'], ['L', 7, 8, 11, 4, 'm'], ['L', 4, 6, 7, 9, 'y'], ['L', 5, 8, 3, 10, 'h'], ['P', 3, 10, 'm']],
+    mazo:     [['L', 1, 12, 7, 6, 'h'], ['R', 6, 0, 7, 6, 'm'], ['R', 6, 0, 7, 1, 'M'], ['R', 6, 5, 7, 1, 'n'], ['R', 5, 1, 1, 4, 'n'], ['R', 13, 1, 1, 4, 'n'], ['P', 8, 2, 'M']],
+    repetidora: [['L', 2, 12, 9, 5, 'h'], ['L', 5, 2, 12, 9, 'm'], ['L', 4, 4, 10, 10, 's'], ['R', 5, 6, 3, 3, 'n'], ['P', 5, 2, 'M'], ['P', 12, 9, 'M'], ['P', 6, 7, 'M']],
+    buscador: [['C', 7, 7, 5, 'n'], ['C', 7, 7, 4, 'm'], ['C', 7, 7, 2, 'M'], ['P', 7, 7, 'k'], ['P', 2, 2, 'M'], ['P', 12, 2, 'M'], ['P', 2, 12, 'm'], ['P', 12, 12, 'm']],
+    chakram:  [['O', 5, 5, 3.6, 'm'], ['O', 9, 9, 3.6, 'm'], ['P', 5, 2, 'M'], ['P', 9, 6, 'M'], ['O', 5, 5, 1.2, 'n'], ['O', 9, 9, 1.2, 'n']],
+    arpon:    [['L', 1, 12, 10, 3, 'h'], ['L', 10, 3, 13, 0, 'M'], ['L', 9, 1, 11, 3, 'm'], ['L', 11, 5, 12, 2, 'm'], ['P', 2, 13, 's'], ['P', 3, 13, 's'], ['P', 4, 12, 's'], ['P', 0, 11, 's']],
+    rayo:     [['L', 2, 12, 7, 7, 'h'], ['L', 8, 6, 10, 4, 'M'], ['L', 10, 4, 9, 3, 'M'], ['L', 9, 3, 12, 0, 'M'], ['P', 7, 7, 'y'], ['P', 11, 5, 'm'], ['P', 6, 3, 'm']],
+    canon:    [['R', 3, 5, 8, 5, 'm'], ['R', 3, 5, 8, 1, 'M'], ['R', 3, 9, 8, 1, 'n'], ['R', 11, 4, 2, 7, 'n'], ['R', 12, 5, 1, 5, 'k'], ['R', 1, 7, 2, 5, 'h'], ['R', 2, 10, 3, 2, 'h'], ['P', 5, 4, 'y']],
+    tiara:    [['L', 2, 8, 7, 5, 'y'], ['L', 7, 5, 12, 8, 'y'], ['L', 2, 9, 12, 9, 'y'], ['C', 7, 7, 1.6, 'm'], ['P', 7, 6, 'M'], ['P', 4, 8, 'm'], ['P', 10, 8, 'm']],
+    cuernos:  [['C', 7, 8, 4.5, 'm'], ['E', 0, 11, 14, 3], ['R', 3, 9, 8, 2, 'n'], ['L', 2, 6, 0, 2, 'w'], ['L', 11, 6, 13, 2, 'w'], ['P', 1, 3, 'w'], ['P', 12, 3, 'w'], ['L', 5, 5, 6, 4, 'M']],
+    turbante: [['C', 7, 6, 4.5, 'm'], ['L', 3, 5, 11, 7, 'M'], ['L', 3, 8, 11, 5, 'n'], ['R', 4, 10, 6, 2, 'h'], ['P', 7, 3, 'y']],
+    peto:     [['R', 3, 3, 8, 9, 'h'], ['R', 4, 2, 2, 2, 'h'], ['R', 8, 2, 2, 2, 'h'], ['L', 4, 6, 9, 6, 'm'], ['L', 4, 9, 9, 9, 'm'], ['P', 6, 4, 'w'], ['P', 7, 7, 'M']],
+    tabardo:  [['R', 4, 1, 6, 12, 'm'], ['R', 2, 2, 2, 3, 'n'], ['R', 10, 2, 2, 3, 'n'], ['E', 6, 1, 2, 1], ['R', 6, 4, 2, 6, 'y'], ['R', 5, 6, 4, 2, 'y'], ['R', 4, 12, 6, 1, 'n']],
+    placas:   [['R', 2, 2, 10, 10, 'm'], ['R', 0, 2, 3, 6, 'm'], ['R', 11, 2, 3, 6, 'm'], ['E', 6, 2, 2, 1], ['R', 0, 2, 3, 1, 'M'], ['R', 11, 2, 3, 1, 'M'], ['R', 2, 6, 10, 1, 'n'], ['R', 2, 9, 10, 1, 'n'], ['L', 7, 3, 7, 11, 'M'], ['P', 4, 4, 'M'], ['P', 9, 4, 'M']],
+    zapatillas: [['R', 3, 8, 8, 3, 'm'], ['R', 3, 6, 4, 2, 'm'], ['R', 3, 10, 8, 1, 'n'], ['P', 9, 8, 'M'], ['P', 4, 6, 'M'], ['L', 6, 7, 8, 7, 'w']],
+    espuelas: [['R', 4, 2, 4, 8, 'h'], ['R', 4, 9, 7, 3, 'h'], ['R', 4, 11, 7, 1, 'k'], ['R', 4, 2, 4, 1, 'm'], ['L', 1, 10, 3, 10, 'M'], ['P', 0, 9, 'M'], ['P', 0, 11, 'M'], ['P', 2, 10, 'y']],
+    broquel:  [['C', 7, 7, 4, 'm'], ['O', 7, 7, 4, 'n'], ['C', 7, 7, 1.4, 'M'], ['P', 7, 7, 'y'], ['P', 5, 5, 'M']],
+    torre:    [['R', 1, 0, 12, 13, 'm'], ['R', 1, 0, 12, 1, 'M'], ['R', 1, 0, 1, 13, 'M'], ['R', 12, 1, 1, 12, 'n'], ['R', 1, 12, 12, 1, 'n'], ['R', 6, 2, 2, 9, 'n'], ['R', 3, 5, 8, 2, 'n'], ['P', 3, 2, 'y'], ['P', 10, 2, 'y'], ['P', 3, 10, 'y'], ['P', 10, 10, 'y']],
+    mitones:  [['R', 4, 4, 6, 8, 'h'], ['R', 10, 6, 2, 3, 'h'], ['R', 4, 4, 6, 1, 'w'], ['R', 4, 10, 6, 2, 'm'], ['P', 6, 7, 'w'], ['P', 8, 7, 'w']],
+    garfios:  [['R', 4, 6, 6, 6, 'h'], ['L', 4, 5, 3, 1, 'M'], ['L', 6, 5, 6, 1, 'M'], ['L', 8, 5, 9, 1, 'M'], ['R', 4, 10, 6, 2, 'm'], ['P', 3, 1, 'm'], ['P', 9, 1, 'm']],
+    estola:   [['L', 2, 2, 7, 5, 'm'], ['L', 12, 2, 7, 5, 'm'], ['R', 5, 5, 4, 2, 'm'], ['R', 5, 7, 2, 6, 'm'], ['R', 8, 7, 2, 4, 'n'], ['P', 5, 12, 'M'], ['P', 6, 12, 'M'], ['P', 3, 3, 'M']],
+    pieles:   [['R', 3, 2, 8, 10, 'h'], ['R', 2, 5, 10, 7, 'h'], ['R', 3, 1, 8, 2, 'w'], ['P', 2, 3, 'w'], ['P', 11, 3, 'w'], ['P', 4, 12, 'w'], ['P', 7, 12, 'w'], ['P', 10, 12, 'w'], ['P', 6, 2, 'm']],
+    alianza:  [['O', 5, 8, 3.4, 'y'], ['O', 9, 8, 3.4, 'm'], ['P', 9, 4, 'M'], ['P', 5, 4, 'M']],
+    ojo:      [['L', 2, 1, 7, 5, 's'], ['L', 11, 1, 7, 5, 's'], ['C', 7, 9, 4, 'w'], ['C', 7, 9, 2.4, 'm'], ['C', 7, 9, 1, 'k'], ['P', 6, 8, 'M']],
+    capucha:  [['C', 7, 7, 5.5, 'h'], ['R', 4, 6, 6, 5, 'k'], ['R', 2, 11, 10, 2, 'm'], ['L', 3, 4, 5, 2, 'w']],
+    casco:    [['C', 7, 7, 5.5, 'm'], ['E', 0, 10, 14, 4], ['R', 2, 8, 10, 2, 'n'], ['L', 4, 4, 6, 2, 'M'], ['R', 6, 5, 2, 3, 'n']],
+    yelmo:    [['C', 7, 8, 5.5, 'm'], ['E', 0, 12, 14, 2], ['R', 2, 10, 10, 2, 'n'], ['R', 6, 5, 2, 5, 'k'], ['R', 3, 7, 8, 1, 'k'], ['L', 4, 5, 5, 4, 'M'], ['L', 7, 0, 7, 2, 'M'], ['P', 6, 1, 'M'], ['P', 8, 1, 'M']],
+    tunica:   [['R', 4, 2, 6, 10, 'h'], ['R', 1, 2, 3, 4, 'h'], ['R', 10, 2, 3, 4, 'h'], ['E', 6, 2, 2, 1], ['R', 4, 7, 6, 1, 'm'], ['P', 6, 4, 'm'], ['P', 7, 4, 'm'], ['L', 4, 11, 9, 11, 'w']],
+    cota:     [['R', 4, 2, 6, 10, 'm'], ['R', 1, 2, 3, 4, 'n'], ['R', 10, 2, 3, 4, 'n'], ['E', 6, 2, 2, 1], ['L', 4, 5, 9, 5, 'n'], ['L', 4, 8, 9, 8, 'n'], ['L', 4, 11, 9, 11, 'n'], ['P', 5, 3, 'M']],
+    coraza:   [['R', 3, 2, 8, 10, 'm'], ['R', 0, 2, 3, 5, 'm'], ['R', 11, 2, 3, 5, 'm'], ['E', 6, 2, 2, 1], ['R', 0, 2, 3, 1, 'M'], ['R', 11, 2, 3, 1, 'M'], ['L', 6, 4, 6, 10, 'n'], ['L', 7, 4, 7, 10, 'M'], ['R', 3, 11, 8, 1, 'n']],
+    sandalias: [['R', 3, 9, 8, 2, 'h'], ['L', 4, 8, 9, 8, 'm'], ['L', 5, 5, 5, 8, 'w'], ['L', 8, 5, 8, 8, 'w'], ['R', 4, 4, 6, 1, 'm']],
+    botas:    [['R', 4, 2, 4, 8, 'h'], ['R', 4, 9, 7, 3, 'h'], ['R', 4, 2, 4, 1, 'm'], ['R', 4, 11, 7, 1, 'k'], ['P', 10, 9, 'm'], ['P', 9, 9, 'm']],
+    grebas:   [['R', 4, 1, 5, 9, 'm'], ['R', 4, 9, 8, 3, 'm'], ['R', 4, 1, 5, 1, 'M'], ['L', 6, 3, 6, 8, 'M'], ['R', 4, 11, 8, 1, 'n'], ['R', 4, 5, 5, 1, 'n']],
+    anillo:   [['O', 7, 8, 4, 'y'], ['C', 7, 3.5, 2, 'm'], ['P', 6, 3, 'M']],
+    amuleto:  [['L', 2, 1, 7, 7, 's'], ['L', 11, 1, 7, 7, 's'], ['O', 7, 10, 3.4, 'y'], ['C', 7, 10, 2.4, 'm'], ['P', 6, 9, 'M']],
+    talisman: [['L', 7, 2, 7, 12, 'm'], ['L', 6, 3, 6, 11, 'm'], ['L', 8, 3, 8, 11, 'm'], ['L', 5, 5, 5, 9, 'n'], ['L', 9, 5, 9, 9, 'n'], ['L', 4, 6, 4, 8, 'n'], ['L', 10, 6, 10, 8, 'n'], ['P', 7, 5, 'M'], ['P', 6, 6, 'M'], ['P', 7, 0, 's'], ['P', 7, 1, 's']]
+  };
+  const iconCache = {}, urlCache = {};
+  G.icon = function (base, mat) {
+    const k = base + '|' + mat;
+    if (!iconCache[k]) { const c = mk(16, 16); drawOps(c.getContext('2d'), ICONS[base], matPal(mat), 1); iconCache[k] = outline(c, OUT); }
+    return iconCache[k];
+  };
+  G.iconURL = function (base, mat) {
+    const k = base + '|' + mat;
+    if (!urlCache[k]) urlCache[k] = G.icon(base, mat).toDataURL();
+    return urlCache[k];
+  };
+  G.silURL = function (base) {
+    const k = base + '|sil';
+    if (!urlCache[k]) { const c = mk(16, 16); drawOps(c.getContext('2d'), ICONS[base], {}, 1, '#2a2634'); urlCache[k] = outline(c, '#3a3646').toDataURL(); }
+    return urlCache[k];
+  };
+
+  // ============================================================
+  // ARMAS EN LA MANO: dibujadas apuntando a la derecha; w/h = tamaño, p = punto de agarre.
+  // ============================================================
+  const HELD = {
+    espada:   { w: 20, h: 7, p: [2, 3], ops: [['R', 0, 3, 3, 1, 'h'], ['P', 0, 3, 'y'], ['R', 3, 1, 1, 5, 'n'], ['R', 4, 2, 11, 3, 'm'], ['R', 4, 2, 11, 1, 'M'], ['R', 4, 4, 11, 1, 'n'], ['R', 15, 3, 3, 1, 'M'], ['P', 15, 2, 'm'], ['P', 15, 4, 'n']] },
+    mandoble: { w: 26, h: 9, p: [3, 4], ops: [['R', 0, 4, 5, 1, 'h'], ['P', 0, 4, 'y'], ['R', 5, 1, 2, 7, 'n'], ['P', 5, 0, 'n'], ['P', 5, 8, 'n'], ['R', 7, 2, 14, 5, 'm'], ['R', 7, 2, 14, 1, 'M'], ['R', 7, 6, 14, 1, 'n'], ['R', 8, 4, 12, 1, 'n'], ['R', 21, 3, 2, 3, 'm'], ['P', 21, 3, 'M'], ['R', 23, 4, 2, 1, 'M']] },
+    daga:     { w: 12, h: 5, p: [2, 2], ops: [['R', 0, 2, 3, 1, 'h'], ['R', 3, 1, 1, 3, 'n'], ['R', 4, 1, 5, 2, 'M'], ['R', 4, 3, 4, 1, 'n'], ['R', 9, 2, 2, 1, 'M']] },
+    hacha:    { w: 18, h: 11, p: [3, 7], ops: [['R', 0, 7, 16, 1, 'h'], ['R', 10, 3, 6, 4, 'm'], ['R', 9, 1, 8, 2, 'M'], ['R', 10, 0, 6, 1, 'M'], ['R', 11, 5, 4, 2, 'n'], ['R', 12, 8, 3, 2, 'n']] },
+    martillo: { w: 18, h: 11, p: [3, 5], ops: [['R', 0, 5, 13, 1, 'h'], ['R', 12, 1, 5, 9, 'm'], ['R', 12, 1, 5, 1, 'M'], ['R', 12, 2, 1, 7, 'M'], ['R', 16, 2, 1, 8, 'n'], ['R', 12, 9, 5, 1, 'n']] },
+    lanza:    { w: 30, h: 5, p: [7, 2], ops: [['R', 0, 2, 23, 1, 'h'], ['R', 21, 1, 1, 3, 'n'], ['R', 22, 1, 4, 3, 'm'], ['R', 22, 1, 4, 1, 'M'], ['R', 26, 2, 3, 1, 'M']] },
+    guadana:  { w: 22, h: 14, p: [4, 11], ops: [['R', 0, 11, 19, 1, 'h'], ['L', 18, 10, 16, 3, 'm'], ['L', 17, 10, 15, 3, 'm'], ['L', 16, 3, 9, 0, 'm'], ['L', 15, 3, 8, 1, 'M'], ['L', 14, 4, 9, 2, 'M']] },
+    maza:     { w: 16, h: 9, p: [3, 4], ops: [['R', 0, 4, 10, 1, 'h'], ['C', 11.5, 4, 3, 'm'], ['P', 11, 1, 'M'], ['P', 10, 2, 'M'], ['P', 11, 0, 'M'], ['P', 15, 4, 'M'], ['P', 11, 8, 'n'], ['P', 8, 4, 'n']] },
+    arco:     { w: 11, h: 21, p: [3, 10], ops: [['L', 3, 0, 6, 3, 'h'], ['L', 6, 3, 8, 8, 'h'], ['R', 8, 8, 1, 5, 'm'], ['L', 8, 12, 6, 17, 'h'], ['L', 6, 17, 3, 20, 'h'], ['P', 3, 0, 'm'], ['P', 3, 20, 'm'], ['L', 3, 1, 3, 19, 's'], ['R', 1, 10, 9, 1, 'w'], ['P', 10, 10, 'M'], ['P', 9, 9, 'M'], ['P', 9, 11, 'M']] },
+    ballesta: { w: 18, h: 15, p: [4, 7], ops: [['R', 0, 7, 13, 2, 'h'], ['L', 12, 0, 15, 5, 'm'], ['R', 15, 5, 1, 5, 'm'], ['L', 15, 9, 12, 14, 'm'], ['L', 12, 0, 6, 7, 's'], ['L', 6, 8, 12, 14, 's'], ['R', 6, 6, 10, 1, 'M'], ['P', 16, 6, 'M']] },
+    baston:   { w: 26, h: 9, p: [7, 4], ops: [['R', 0, 4, 19, 1, 'h'], ['R', 17, 3, 2, 3, 'n'], ['O', 21.5, 4, 3.4, 'n'], ['C', 21.5, 4, 2.6, 'm'], ['P', 21, 3, 'M'], ['P', 20, 3, 'M']] },
+    varita:   { w: 15, h: 7, p: [2, 3], ops: [['R', 0, 3, 9, 1, 'h'], ['P', 9, 3, 'n'], ['P', 11, 3, 'M'], ['P', 10, 3, 'm'], ['P', 12, 3, 'm'], ['P', 11, 2, 'm'], ['P', 11, 4, 'm'], ['P', 13, 1, 'M'], ['P', 13, 5, 'M'], ['P', 9, 1, 'M']] },
+    cuchillas: { w: 11, h: 5, p: [1, 2], ops: [['R', 0, 2, 3, 1, 'h'], ['R', 3, 1, 1, 3, 'n'], ['R', 4, 1, 4, 2, 'M'], ['R', 4, 3, 3, 1, 'n'], ['R', 8, 2, 2, 1, 'M']] },
+    disco:    { w: 13, h: 13, p: [3, 6], ops: [['O', 6, 6, 5.2, 'm'], ['O', 6, 6, 4.2, 'm'], ['O', 6, 6, 2, 'n'], ['P', 3, 2, 'M'], ['P', 2, 3, 'M'], ['P', 4, 1, 'M']] },
+    trabuco:  { w: 22, h: 10, p: [5, 4], ops: [['R', 0, 4, 7, 3, 'h'], ['R', 0, 6, 4, 3, 'h'], ['R', 1, 4, 5, 1, 'w'], ['R', 7, 3, 10, 3, 'm'], ['R', 7, 3, 10, 1, 'M'], ['R', 7, 5, 10, 1, 'n'], ['R', 17, 2, 2, 5, 'm'], ['R', 19, 1, 2, 7, 'm'], ['R', 19, 1, 2, 1, 'M'], ['R', 20, 2, 1, 5, 'k']] },
+    sable:    { w: 19, h: 8, p: [2, 4], ops: [['R', 0, 4, 3, 1, 'h'], ['R', 3, 2, 1, 5, 'y'], ['R', 4, 3, 6, 3, 'm'], ['R', 10, 2, 5, 3, 'm'], ['R', 15, 1, 3, 2, 'm'], ['R', 4, 3, 6, 1, 'M'], ['R', 10, 2, 5, 1, 'M'], ['R', 15, 1, 3, 1, 'M'], ['R', 4, 5, 6, 1, 'n'], ['R', 10, 4, 5, 1, 'n']] },
+    estoque:  { w: 24, h: 5, p: [2, 2], ops: [['R', 0, 2, 3, 1, 'h'], ['R', 3, 1, 2, 3, 'n'], ['R', 5, 2, 17, 1, 'M'], ['R', 5, 3, 12, 1, 'n'], ['P', 22, 2, 'M']] },
+    katana:   { w: 22, h: 6, p: [3, 3], ops: [['R', 0, 3, 5, 1, 'k'], ['P', 1, 3, 'w'], ['P', 3, 3, 'w'], ['R', 5, 1, 1, 5, 'y'], ['R', 6, 2, 10, 2, 'm'], ['R', 16, 1, 4, 2, 'm'], ['R', 6, 2, 10, 1, 'M'], ['R', 16, 1, 4, 1, 'M'], ['P', 20, 1, 'M']] },
+    alabarda: { w: 30, h: 11, p: [7, 6], ops: [['R', 0, 6, 24, 1, 'h'], ['R', 19, 2, 5, 4, 'm'], ['R', 18, 1, 6, 1, 'M'], ['R', 20, 0, 3, 1, 'M'], ['R', 20, 7, 3, 2, 'n'], ['R', 24, 5, 2, 3, 'm'], ['R', 26, 6, 3, 1, 'M']] },
+    latigo:   { w: 30, h: 7, p: [2, 3], ops: [['R', 0, 3, 5, 1, 'h'], ['P', 5, 3, 'n'], ['L', 6, 3, 12, 1, 'w'], ['L', 12, 1, 18, 5, 'w'], ['L', 18, 5, 24, 2, 'w'], ['L', 24, 2, 28, 3, 'm'], ['P', 29, 3, 'M']] },
+    garras:   { w: 11, h: 9, p: [2, 4], ops: [['R', 0, 3, 4, 3, 'h'], ['R', 4, 1, 5, 1, 'M'], ['R', 4, 4, 6, 1, 'M'], ['R', 4, 7, 5, 1, 'M'], ['P', 9, 1, 'm'], ['P', 10, 4, 'm'], ['P', 9, 7, 'm']] },
+    garrote:  { w: 18, h: 9, p: [3, 4], ops: [['R', 0, 4, 8, 1, 'h'], ['R', 8, 3, 3, 3, 'h'], ['R', 11, 2, 5, 5, 'h'], ['R', 11, 2, 5, 1, 'w'], ['R', 16, 3, 1, 3, 'h'], ['P', 12, 1, 'm'], ['P', 15, 7, 'm'], ['P', 13, 7, 'm'], ['P', 14, 1, 'm'], ['R', 11, 6, 5, 1, 'k']] },
+    arcolargo: { w: 12, h: 27, p: [3, 13], ops: [['L', 3, 0, 7, 4, 'h'], ['L', 7, 4, 9, 10, 'h'], ['R', 9, 10, 1, 7, 'm'], ['L', 9, 16, 7, 22, 'h'], ['L', 7, 22, 3, 26, 'h'], ['P', 3, 0, 'm'], ['P', 3, 26, 'm'], ['L', 3, 1, 3, 25, 's'], ['R', 1, 13, 10, 1, 'w'], ['P', 11, 13, 'M'], ['P', 10, 12, 'M'], ['P', 10, 14, 'M']] },
+    jabalina: { w: 26, h: 5, p: [9, 2], ops: [['R', 0, 2, 20, 1, 'h'], ['R', 8, 1, 4, 3, 'w'], ['R', 19, 1, 4, 3, 'm'], ['R', 19, 1, 4, 1, 'M'], ['R', 23, 2, 2, 1, 'M']] },
+    cerbatana: { w: 20, h: 5, p: [3, 2], ops: [['R', 0, 1, 18, 3, 'h'], ['R', 0, 1, 18, 1, 'w'], ['R', 5, 1, 1, 3, 'm'], ['R', 12, 1, 1, 3, 'm'], ['R', 18, 2, 1, 1, 'k']] },
+    bombas:   { w: 11, h: 11, p: [3, 6], ops: [['C', 5, 6, 4, 'k'], ['C', 4.6, 5.6, 3.2, 'n'], ['P', 3, 4, 'M'], ['L', 7, 3, 9, 1, 'h'], ['P', 10, 0, 'y'], ['P', 9, 0, 'M']] },
+    grimorio: { w: 11, h: 11, p: [2, 6], ops: [['R', 1, 1, 9, 9, 'm'], ['R', 1, 1, 2, 9, 'n'], ['R', 3, 2, 6, 7, 'M'], ['R', 4, 4, 4, 1, 'n'], ['R', 4, 6, 4, 1, 'n'], ['P', 6, 8, 'y']] },
+    mosquete: { w: 26, h: 9, p: [5, 4], ops: [['R', 0, 4, 7, 3, 'h'], ['R', 0, 6, 4, 3, 'h'], ['R', 1, 4, 5, 1, 'w'], ['R', 7, 3, 17, 2, 'm'], ['R', 7, 3, 17, 1, 'M'], ['R', 7, 5, 9, 1, 'h'], ['R', 24, 3, 1, 2, 'k'], ['P', 8, 2, 'y']] },
+    tridente: { w: 30, h: 9, p: [7, 4], ops: [['R', 0, 4, 23, 1, 'h'], ['R', 22, 1, 1, 7, 'n'], ['R', 23, 1, 5, 1, 'M'], ['R', 23, 4, 6, 1, 'M'], ['R', 23, 7, 5, 1, 'M']] },
+    hoz:      { w: 16, h: 10, p: [2, 7], ops: [['R', 0, 7, 8, 1, 'h'], ['L', 8, 7, 9, 2, 'm'], ['L', 9, 2, 13, 0, 'M'], ['L', 13, 0, 15, 2, 'm'], ['P', 15, 3, 'n']] },
+    mangual:  { w: 22, h: 9, p: [3, 4], ops: [['R', 0, 4, 9, 1, 'h'], ['L', 9, 4, 15, 4, 's'], ['C', 18, 4, 3, 'm'], ['P', 18, 0, 'M'], ['P', 21, 4, 'M'], ['P', 18, 8, 'n'], ['P', 17, 3, 'M']] },
+    vara:     { w: 30, h: 3, p: [12, 1], ops: [['R', 0, 1, 30, 1, 'h'], ['R', 0, 0, 3, 3, 'm'], ['R', 27, 0, 3, 3, 'm'], ['R', 13, 0, 4, 3, 'w']] },
+    pico:     { w: 16, h: 13, p: [3, 7], ops: [['R', 0, 7, 13, 1, 'h'], ['L', 12, 1, 13, 7, 'm'], ['L', 13, 7, 12, 12, 'm'], ['L', 11, 0, 12, 3, 'M'], ['P', 11, 12, 'n']] },
+    arcocorto: { w: 9, h: 15, p: [2, 7], ops: [['L', 2, 0, 5, 2, 'h'], ['L', 5, 2, 6, 6, 'h'], ['R', 6, 6, 1, 3, 'm'], ['L', 6, 8, 5, 12, 'h'], ['L', 5, 12, 2, 14, 'h'], ['L', 2, 1, 2, 13, 's'], ['R', 1, 7, 7, 1, 'w'], ['P', 8, 7, 'M']] },
+    tomahawk: { w: 14, h: 9, p: [2, 6], ops: [['R', 0, 6, 12, 1, 'h'], ['R', 8, 2, 4, 4, 'm'], ['R', 7, 1, 6, 1, 'M'], ['R', 9, 0, 3, 1, 'M'], ['R', 9, 7, 2, 1, 'n']] },
+    shuriken: { w: 9, h: 9, p: [2, 4], ops: [['R', 4, 0, 1, 9, 'm'], ['R', 0, 4, 9, 1, 'm'], ['L', 2, 2, 6, 6, 'n'], ['L', 6, 2, 2, 6, 'n'], ['R', 3, 3, 3, 3, 'M'], ['P', 4, 4, 'k']] },
+    cetro:    { w: 20, h: 9, p: [4, 4], ops: [['R', 0, 4, 13, 1, 'y'], ['O', 15.5, 4, 3.2, 'M'], ['C', 15.5, 4, 2.2, 'm'], ['P', 15, 3, 'M'], ['P', 19, 1, 'M']] },
+    boleadoras: { w: 14, h: 11, p: [1, 5], ops: [['L', 0, 5, 8, 2, 's'], ['L', 0, 5, 8, 8, 's'], ['L', 0, 5, 10, 5, 's'], ['C', 10, 1.5, 1.8, 'm'], ['C', 10, 9, 1.8, 'm'], ['C', 12, 5, 1.8, 'm']] },
+    gemelas:  { w: 15, h: 6, p: [2, 3], ops: [['R', 0, 3, 3, 1, 'h'], ['R', 3, 1, 1, 5, 'y'], ['R', 4, 2, 8, 2, 'm'], ['R', 4, 2, 8, 1, 'M'], ['R', 12, 2, 2, 1, 'M']] },
+    verdugo:  { w: 20, h: 13, p: [3, 6], ops: [['R', 0, 6, 17, 1, 'h'], ['R', 11, 1, 6, 5, 'm'], ['R', 11, 7, 6, 5, 'm'], ['R', 10, 0, 8, 1, 'M'], ['R', 10, 12, 8, 1, 'n'], ['R', 12, 3, 4, 1, 'n'], ['R', 12, 9, 4, 1, 'n']] },
+    alfanje:  { w: 20, h: 9, p: [2, 5], ops: [['R', 0, 5, 3, 1, 'h'], ['R', 3, 3, 1, 5, 'y'], ['R', 4, 3, 7, 4, 'm'], ['R', 11, 2, 5, 4, 'm'], ['R', 16, 1, 3, 3, 'm'], ['R', 4, 3, 7, 1, 'M'], ['R', 11, 2, 5, 1, 'M'], ['R', 16, 1, 3, 1, 'M'], ['R', 4, 6, 7, 1, 'n'], ['R', 11, 5, 5, 1, 'n']] },
+    cadena:   { w: 30, h: 7, p: [2, 3], ops: [['R', 0, 3, 4, 1, 'h'], ['P', 5, 3, 's'], ['P', 7, 2, 's'], ['P', 9, 3, 's'], ['P', 11, 4, 's'], ['P', 13, 3, 's'], ['P', 15, 2, 's'], ['P', 17, 3, 's'], ['P', 19, 4, 's'], ['P', 21, 3, 's'], ['P', 23, 3, 's'], ['C', 26.5, 3, 2.6, 'm'], ['P', 26, 2, 'M'], ['P', 29, 3, 'M']] },
+    punal:    { w: 11, h: 5, p: [2, 2], ops: [['R', 0, 2, 3, 1, 'h'], ['P', 0, 2, 'm'], ['R', 3, 1, 1, 3, 'y'], ['R', 4, 1, 4, 2, 'M'], ['R', 4, 3, 3, 1, 'n'], ['R', 8, 2, 2, 1, 'M']] },
+    mazo:     { w: 20, h: 13, p: [3, 6], ops: [['R', 0, 6, 13, 1, 'h'], ['R', 12, 0, 7, 13, 'm'], ['R', 12, 0, 7, 1, 'M'], ['R', 12, 1, 1, 11, 'M'], ['R', 18, 1, 1, 12, 'n'], ['R', 12, 12, 7, 1, 'n'], ['R', 14, 4, 3, 5, 'n']] },
+    repetidora: { w: 20, h: 15, p: [4, 7], ops: [['R', 0, 7, 14, 2, 'h'], ['R', 6, 4, 5, 3, 'n'], ['L', 13, 0, 16, 5, 'm'], ['R', 16, 5, 1, 5, 'm'], ['L', 16, 9, 13, 14, 'm'], ['L', 13, 0, 7, 7, 's'], ['L', 7, 8, 13, 14, 's'], ['R', 7, 6, 11, 1, 'M'], ['P', 18, 6, 'M']] },
+    buscador: { w: 11, h: 11, p: [2, 5], ops: [['C', 5.5, 5.5, 4.6, 'n'], ['C', 5.5, 5.5, 3.6, 'm'], ['C', 5.5, 5.5, 1.8, 'M'], ['P', 5, 5, 'k']] },
+    chakram:  { w: 11, h: 11, p: [2, 5], ops: [['O', 5, 5, 4.4, 'm'], ['O', 5, 5, 3.4, 'm'], ['O', 5, 5, 1.4, 'n'], ['P', 2, 2, 'M'], ['P', 3, 1, 'M']] },
+    arpon:    { w: 28, h: 7, p: [8, 3], ops: [['R', 0, 3, 22, 1, 'h'], ['R', 20, 2, 5, 3, 'm'], ['R', 20, 2, 5, 1, 'M'], ['R', 25, 3, 3, 1, 'M'], ['P', 21, 0, 'm'], ['P', 20, 1, 'm'], ['P', 21, 6, 'm'], ['P', 20, 5, 'm']] },
+    rayo:     { w: 17, h: 7, p: [2, 3], ops: [['R', 0, 3, 9, 1, 'h'], ['P', 9, 3, 'y'], ['L', 10, 3, 12, 1, 'M'], ['L', 12, 1, 13, 4, 'M'], ['L', 13, 4, 16, 2, 'M'], ['P', 11, 5, 'm']] },
+    canon:    { w: 20, h: 11, p: [5, 5], ops: [['R', 0, 5, 6, 3, 'h'], ['R', 1, 7, 3, 4, 'h'], ['R', 6, 2, 10, 7, 'm'], ['R', 6, 2, 10, 1, 'M'], ['R', 6, 8, 10, 1, 'n'], ['R', 16, 1, 3, 9, 'n'], ['R', 18, 2, 1, 7, 'k'], ['P', 8, 1, 'y']] },
+    honda:    { w: 14, h: 9, p: [1, 4], ops: [['L', 0, 4, 9, 1, 's'], ['L', 0, 4, 9, 7, 's'], ['C', 10.5, 4, 2.4, 'h'], ['P', 10, 4, 'm'], ['P', 11, 4, 'M'], ['P', 10, 3, 'm']] }
+  };
+  const heldCache = {}, rotCache = {};
+  // Dibujo base del arma + sus pixeles, para poder rotarla sin que se difumine.
+  function heldSrc(base, mat) {
+    const k = base + '|' + mat;
+    if (!heldCache[k]) {
+      const d = HELD[base], c = mk(d.w + 2, d.h + 2), x = c.getContext('2d');
+      drawOps(x, d.ops, matPal(mat), 1);
+      outline(c, OUT);
+      heldCache[k] = { w: c.width, h: c.height, px: d.p[0] + 1.5, py: d.p[1] + 1.5, data: x.getImageData(0, 0, c.width, c.height).data };
+    }
+    return heldCache[k];
+  }
+  // Escudo pequeño para dibujarlo en la mano izquierda del personaje.
+  const shieldCache = {};
+  G.shieldSprite = function (base, mat) {
+    const k = base + '|' + mat;
+    if (!shieldCache[k]) {
+      const c = mk(9, 11), x = c.getContext('2d'), m = G.MATS[mat].c, tall = base === 'paves', round = base === 'rodela';
+      if (round) { disc(x, 4.5, 5.5, 3.6, m[0]); disc(x, 4.5, 5.5, 1.3, m[1]); }
+      else { px(x, m[0], [[1, tall ? 1 : 2, 7, tall ? 8 : 5], [2, tall ? 9 : 7, 5, 1], [3, tall ? 9 : 8, 3, 1]]); px(x, m[1], [[1, tall ? 1 : 2, 7, 1], [1, tall ? 1 : 2, 1, 5]]); px(x, m[2], [[4, 3, 1, 5], [7, 3, 1, 4]]); }
+      shieldCache[k] = outline(c, OUT);
+    }
+    return shieldCache[k];
+  };
+  const ROT_STEPS = 48;
+  // Devuelve el arma ya rotada hacia el ángulo dado (en 48 pasos), con pixeles enteros.
+  // mirror = espejo vertical, para que el filo quede hacia arriba al apuntar a la izquierda.
+  G.heldRot = function (base, mat, ang, mirror) {
+    const idx = ((Math.round(ang / (Math.PI * 2) * ROT_STEPS) % ROT_STEPS) + ROT_STEPS) % ROT_STEPS;
+    const k = base + '|' + mat + '|' + idx + (mirror ? 'm' : '');
+    if (rotCache[k]) return rotCache[k];
+    const s = heldSrc(base, mat), a = idx / ROT_STEPS * Math.PI * 2, cs = Math.cos(a), sn = Math.sin(a);
+    const R = Math.ceil(Math.max(Math.hypot(s.px, s.py), Math.hypot(s.w - s.px, s.py), Math.hypot(s.px, s.h - s.py), Math.hypot(s.w - s.px, s.h - s.py))) + 1;
+    const D = R * 2, c = mk(D, D), x = c.getContext('2d'), im = x.createImageData(D, D), o = im.data;
+    for (let j = 0; j < D; j++) for (let i = 0; i < D; i++) {
+      const dx = i + 0.5 - R, dy = j + 0.5 - R;
+      const sx = Math.floor(s.px + dx * cs + dy * sn);
+      let sy = s.py + (-dx * sn + dy * cs);
+      if (mirror) sy = 2 * s.py - sy;
+      sy = Math.floor(sy);
+      if (sx < 0 || sy < 0 || sx >= s.w || sy >= s.h) continue;
+      const si = (sy * s.w + sx) * 4, di = (j * D + i) * 4;
+      if (!s.data[si + 3]) continue;
+      o[di] = s.data[si]; o[di + 1] = s.data[si + 1]; o[di + 2] = s.data[si + 2]; o[di + 3] = 255;
+    }
+    x.putImageData(im, 0, 0);
+    return (rotCache[k] = { img: c, r: R });
+  };
+
+  // ============================================================
+  // TERRENO
+  // ============================================================
+  // Colores base de cada tipo de suelo (mismo orden que G.GT).
+  const GBASE = ['#4a9a4a', '#4a9a4a', '#3a78c8', '#b09060', '#2f6b3a', '#5a5a3a', '#3a4a3a', '#4a4450', '#e0521a', '#9a7a50', '#3a3640', '#8a8a94'];
+  const SHADES = [-0.035, 0, 0.03];
+
+  function ground(base, specks, seed, extra) {
+    const c = mk(16, 16), x = c.getContext('2d'), r = G.rngFrom(seed);
+    x.fillStyle = base; x.fillRect(0, 0, 16, 16);
+    for (const s of specks) {
+      x.fillStyle = s[0];
+      for (let i = 0; i < s[1]; i++) x.fillRect((r() * 16) | 0, (r() * 15) | 0, s[3] || 1, s[2] || 1);
+    }
+    if (extra) extra(x, r);
+    return c;
+  }
+  // 12 variantes por suelo: 3 tonos x 4 dibujos, para que no se vea repetido.
+  function groundSet(base, specks, seed, extra) {
+    const a = [];
+    for (let sh = 0; sh < 3; sh++) for (let v = 0; v < 4; v++) {
+      const f = SHADES[sh], t = function (col) { return f ? tint(col, f) : col; };
+      a.push(ground(t(base), specks.map(function (s) { return [t(s[0]), s[1], s[2], s[3]]; }), seed + v, extra));
+    }
+    return a;
+  }
+  function frames(n, fn) { const a = []; for (let i = 0; i < n; i++) a.push(fn(i)); return a; }
+
+  // Borde irregular de un suelo que "se mete" sobre el vecino.
+  function edgeStrip(col, dir, seed) {
+    const c = mk(16, 16), x = c.getContext('2d'), r = G.rngFrom(seed), lite = tint(col, 0.12);
+    let d = 2;
+    for (let i = 0; i < 16; i++) {
+      d = G.clamp(d + ((r() * 3) | 0) - 1, 1, 3);
+      x.fillStyle = r() < 0.3 ? lite : col;
+      if (dir === 0) x.fillRect(i, 0, 1, d); else if (dir === 1) x.fillRect(i, 16 - d, 1, d);
+      else if (dir === 2) x.fillRect(0, i, d, 1); else x.fillRect(16 - d, i, d, 1);
+      x.fillStyle = 'rgba(10,6,24,0.32)';
+      if (dir === 0) x.fillRect(i, d, 1, 1); else if (dir === 1) x.fillRect(i, 15 - d, 1, 1);
+      else if (dir === 2) x.fillRect(d, i, 1, 1); else x.fillRect(15 - d, i, 1, 1);
+    }
+    return c;
+  }
+
+  function blob(x, cx, cy, r, col, rng, n) {
+    for (let i = 0; i < n; i++) {
+      const a = rng() * 6.283, d = rng() * r * 0.45;
+      disc(x, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, r * (0.55 + rng() * 0.25), col);
+    }
+  }
+  function treeSprite(seed, col) {
+    const c = mk(28, 36), x = c.getContext('2d'), r = G.rngFrom(seed);
+    px(x, col.t, [[12, 22, 4, 13], [11, 33, 1, 2], [16, 33, 1, 2]]);
+    px(x, tint(col.t, 0.25), [[12, 22, 1, 12]]); px(x, tint(col.t, -0.3), [[15, 23, 1, 12]]);
+    blob(x, 14, 13.5, 11, tint(col.l, -0.45), r, 7);
+    blob(x, 13, 12, 9.5, col.l, r, 6);
+    blob(x, 11.5, 9.5, 6, tint(col.l, 0.3), r, 5);
+    for (let i = 0; i < 16; i++) { // hojas sueltas
+      const a = r() * 6.283, d = r() * 7;
+      x.fillStyle = i % 3 ? tint(col.l, 0.45) : tint(col.l, -0.3);
+      x.fillRect(Math.round(12 + Math.cos(a) * d), Math.round(11 + Math.sin(a) * d * 0.8), 1, 1);
+    }
+    if (col.fruit) for (let i = 0; i < 4; i++) { x.fillStyle = col.fruit; x.fillRect(8 + ((r() * 12) | 0), 8 + ((r() * 9) | 0), 2, 2); }
+    return outline(c, OUT);
+  }
+  function pineSprite(seed, col) {
+    const c = mk(22, 38), x = c.getContext('2d'), r = G.rngFrom(seed);
+    px(x, '#4a3020', [[10, 31, 3, 7]]); px(x, '#6a4830', [[10, 31, 1, 7]]);
+    for (let t = 3; t >= 0; t--) {
+      const top = 1 + t * 7, h = 11, maxHalf = 3.5 + t * 2.1;
+      for (let j = 0; j < h; j++) {
+        const half = Math.max(1, Math.round((j + 1) / h * maxHalf + (j % 3 === 2 ? 0.8 : 0)));
+        x.fillStyle = tint(col, -0.35); x.fillRect(11 - half, top + j, half * 2, 1);
+        x.fillStyle = col; x.fillRect(11 - half, top + j, half + 1, 1);
+        if (j % 2 === 0) { x.fillStyle = tint(col, 0.3); x.fillRect(11 - half + ((r() * 2) | 0), top + j, 2, 1); }
+      }
+      x.fillStyle = tint(col, -0.55); x.fillRect(11 - Math.round(maxHalf) + 1, top + h, Math.round(maxHalf) * 2 - 2, 1);
+    }
+    return outline(c, OUT);
+  }
+  function deadTree(seed, col) {
+    const c = mk(22, 30), x = c.getContext('2d'), r = G.rngFrom(seed), w = col || '#4a3a34';
+    px(x, w, [[10, 9, 3, 21], [9, 27, 1, 3], [13, 28, 1, 2]]);
+    const br = [[10, 16, 4 + r() * 2, 8], [12, 13, 17 - r() * 2, 5], [12, 20, 17, 15], [5, 8, 3, 3], [17, 5, 19, 1], [11, 9, 9 + r() * 4, 1]];
+    for (const b of br) { line(x, b[0], b[1], b[2], b[3], w); line(x, b[0], b[1] + 1, b[2], b[3] + 1, w); }
+    px(x, tint(w, 0.3), [[10, 10, 1, 18]]); px(x, tint(w, -0.35), [[12, 12, 1, 17]]);
+    return outline(c, OUT);
+  }
+  function rockSprite(seed, col) {
+    const c = mk(18, 15), x = c.getContext('2d'), r = G.rngFrom(seed);
+    blob(x, 9, 8.5, 6.5, tint(col, -0.35), r, 4);
+    blob(x, 8.5, 7.5, 5.5, col, r, 4);
+    blob(x, 7, 6, 3, tint(col, 0.3), r, 3);
+    x.clearRect(0, 13, 18, 2);
+    px(x, tint(col, -0.5), [[6 + ((r() * 4) | 0), 9, 3, 1], [10, 6 + ((r() * 3) | 0), 1, 3]]);
+    return outline(c, OUT);
+  }
+  // cols = [cara clara, cara oscura, brillo, brasa]
+  function obsidian(seed, cols) {
+    const c = mk(20, 28), x = c.getContext('2d'), r = G.rngFrom(seed), K = cols || ['#3a2a4a', '#1a1024', '#8a6ac0', '#ff6a2a'];
+    const crystal = function (cx, base, h, half) {
+      for (let j = 0; j < h; j++) {
+        const w = Math.max(1, Math.round(Math.min(j * 0.8 + 1, half)));
+        px(x, K[1], [[cx - w, base - h + j, w * 2, 1]]);
+        px(x, K[0], [[cx - w, base - h + j, w, 1]]);
+        if (j % 4 === 1) px(x, K[2], [[cx - w, base - h + j, 1, 2]]);
+      }
+    };
+    crystal(5, 26, 13 + ((r() * 4) | 0), 3); crystal(15, 27, 11 + ((r() * 4) | 0), 3); crystal(10, 27, 23 + ((r() * 3) | 0), 4);
+    px(x, K[3], [[10, 14, 1, 2], [9, 20], [14, 22], [5, 21]]); px(x, tint(K[3], 0.5), [[10, 15]]);
+    return outline(c, OUT);
+  }
+  function palisade(seed) {
+    const c = mk(16, 26), x = c.getContext('2d'), r = G.rngFrom(seed), w = '#7a5230';
+    for (let k = 0; k < 4; k++) {
+      const x0 = k * 4, top = 3 + ((r() * 3) | 0);
+      px(x, w, [[x0, top, 4, 26 - top], [x0 + 1, top - 2, 2, 2]]);
+      px(x, tint(w, 0.3), [[x0, top, 1, 26 - top], [x0 + 1, top - 2, 1, 2]]);
+      px(x, tint(w, -0.35), [[x0 + 3, top + 1, 1, 25 - top]]);
+      px(x, tint(w, -0.5), [[x0 + 1 + ((r() * 2) | 0), 9 + ((r() * 10) | 0), 1, 2]]);
+    }
+    px(x, '#3a2a1a', [[0, 13, 16, 1]]); px(x, '#c8a878', [[0, 12, 16, 1]]);
+    return outline(c, OUT);
+  }
+
+  // --- piezas del campamento ---
+  const WOODP = { b: '#9a6e42', d: '#5a3a20', n: '#6a6a78', m: '#6a6a78', k: '#2a2030', s: '#8a8a94', g: '#55555f', r: '#a84a32', h: '#7a5230' };
+  const BARREL = ['..oooooo..', '.obbbbbbo.', 'obbbbbbbbo', 'onnnnnnnno', 'obbbbbbbbo', 'obbbbbbbbo', 'obbbbbbbbo', 'obbbbbbbbo', 'onnnnnnnno', 'obbbbbbbbo', '.obbbbbbo.', '..oooooo..'];
+  const CRATE = ['oooooooooooo', 'obbbbbbbbbbo', 'obddbbbbddbo', 'obbddbbddbbo', 'obbbddddbbbo', 'obbbbddbbbbo', 'obbbddddbbbo', 'obbddbbddbbo', 'obddbbbbddbo', 'obbbbbbbbbbo', 'oooooooooooo'];
+  const ANVIL = ['.ooooooooooo..', 'ommmmmmmmmmmoo', 'ommmmmmmmmmmmo', '.oooommmmoooo.', '....ommmmo....', '....ommmmo....', '...ommmmmmo...', '..ommmmmmmmo..', '..oooooooooo..'];
+  const BENCH = ['.oooooooooooooooo.', 'obbbbbbbbbbbbbbbbo', 'obbdbbbbbdbbbbdbbo', 'obbbbbbbbbbbbbbbbo', '.oooooooooooooooo.', '..oo..........oo..', '..oo..........oo..'];
+  const WELL = [
+    '....oooooooooooo....', '...orrrrrrrrrrrro...', '..orrrrrrrrrrrrrro..', '.orrrrrrrrrrrrrrrro.', 'oooooooooooooooooooo',
+    '..oho..........oho..', '..oho....oo....oho..', '..oho....oo....oho..', '..oho...okko...oho..', '..oho...okko...oho..', '..oho..........oho..',
+    '.oooooooooooooooooo.', 'osssssssssssssssssso', 'osgsssgssssgsssgssso', 'osssssssssssssssssso', 'ossgssssgsssgsssssso', 'osssssssssssssssssso', '.oooooooooooooooooo.'
+  ];
+  const SIGN = [
+    '.oooooooooooooo.', 'obbbbbbbbbbbbbbo', 'obwwwbbwwwwbwwbo', 'obwwwbbwwwwbwwbo', 'obwwwbbbbbbbwwbo', 'obbbbbwwwbbbbbbo', 'obbbbbwwwbbbbbbo', 'obbbbbbbbbbbbbbo', '.oooooooooooooo.',
+    '..oho.......oho.', '..oho.......oho.', '..oho.......oho.', '..oho.......oho.', '..ooo.......ooo.'
+  ];
+  const DUMMY = [
+    '....oooo....', '...oyyyyo...', '...oykyko...', '...oyyyyo...', '....oooo....', 'oooooooooooo', 'ohhyyyyyyhho', 'oooyyrryyooo', '..oyrwwryo..', '..oyrwwryo..', '..oyyrryyo..', '..oyyyyyyo..', '...oooooo...',
+    '....ohho....', '....ohho....', '....ohho....', '....ohho....', '...oooooo...'
+  ];
+
+  function stall() {
+    const c = mk(34, 30), x = c.getContext('2d');
+    px(x, '#5a3a20', [[2, 8, 2, 21], [30, 8, 2, 21]]); px(x, '#7a5230', [[2, 8, 1, 21], [30, 8, 1, 21]]);
+    for (let j = 0; j < 9; j++) for (let i = 0; i < 34; i++) { // toldo a rayas
+      if (j === 8 && ((i + 2) % 4) > 1) continue;
+      let col = ((i >> 2) & 1) ? '#d84a3a' : '#f0e8d8';
+      if (j >= 6) col = tint(col, -0.25); else if (j === 0) col = tint(col, 0.3);
+      x.fillStyle = col; x.fillRect(i, j + 1, 1, 1);
+    }
+    px(x, '#9a6e42', [[3, 19, 28, 9]]); px(x, '#c08a50', [[2, 17, 30, 2]]); px(x, '#e0b070', [[2, 17, 30, 1]]);
+    px(x, '#6e4a2a', [[9, 20, 1, 8], [16, 20, 1, 8], [23, 20, 1, 8], [3, 27, 28, 1]]);
+    px(x, '#d84a3a', [[6, 14, 2, 3], [9, 15, 2, 2]]); px(x, '#e8e8f0', [[6, 13, 2, 1]]);     // pociones
+    px(x, '#f2c230', [[14, 15, 3, 2], [15, 14, 2, 1]]); px(x, '#fff0a0', [[14, 15, 1, 1]]);   // monedas
+    px(x, '#3fbf7f', [[20, 14, 2, 3]]); px(x, '#b070ff', [[24, 15, 3, 2]]); px(x, '#9aa3ad', [[27, 12, 1, 5]]);
+    return outline(c, OUT);
+  }
+  function forge(frame) {
+    const c = mk(24, 30), x = c.getContext('2d'), s = '#6a6470';
+    px(x, s, [[2, 11, 20, 18], [14, 1, 6, 11]]);
+    px(x, tint(s, 0.28), [[2, 11, 20, 1], [2, 11, 1, 18], [14, 1, 1, 10], [14, 1, 6, 1]]);
+    px(x, tint(s, -0.35), [[21, 12, 1, 17], [19, 2, 1, 9], [2, 28, 20, 1]]);
+    px(x, tint(s, -0.45), [[5, 15, 4, 1], [12, 14, 5, 1], [16, 19, 4, 1], [3, 22, 3, 1], [15, 6, 3, 1], [17, 24, 3, 1]]);
+    px(x, '#1a1018', [[6, 18, 12, 10]]);
+    px(x, '#b03010', [[7, 21, 10, 7]]); px(x, '#ff7a1a', [[8, 22 + frame, 8, 6 - frame]]); px(x, '#ffd84a', [[10, 24, 4, 4]]); px(x, '#fff0a0', [[11, 26 - frame, 2, 2]]);
+    px(x, '#3a3440', [[5, 17, 14, 1]]);
+    return outline(c, OUT);
+  }
+  function torch(frame) {
+    const c = mk(10, 26), x = c.getContext('2d');
+    px(x, '#5a3a20', [[4, 10, 2, 16]]); px(x, '#7a5230', [[4, 10, 1, 16]]); px(x, '#3a3a44', [[3, 8, 4, 3]]); px(x, '#6a6a78', [[3, 8, 4, 1]]);
+    const f = [[[4, 1], [3, 3], [5, 4]], [[5, 1], [4, 2], [3, 4]], [[4, 0], [5, 3], [3, 3]]][frame];
+    disc(x, 5, 6, 2.4, '#ff7a1a'); px(x, '#ff7a1a', f.map(function (p) { return [p[0], p[1], 2, 3]; }));
+    px(x, '#ffd84a', [[4, 5, 2, 3], [f[0][0], f[0][1] + 2]]); px(x, '#fff0a0', [[4, 6, 1, 2]]);
+    return outline(c, OUT);
+  }
+  // cols = [borde, medio, centro, núcleo] de la llama; null = apagada
+  function bonfire(frame, cols) {
+    const c = mk(28, 28), x = c.getContext('2d'), F = cols === undefined ? ['#e0421a', '#ff8a1a', '#ffd84a', '#fff6c0'] : cols;
+    for (let k = 0; k < 10; k++) { // anillo de piedras
+      const a = k / 10 * 6.283, sx = 14 + Math.cos(a) * 11, sy = 21 + Math.sin(a) * 4.5;
+      disc(x, sx, sy, 2.4, '#5f5f6c'); disc(x, sx - 0.5, sy - 0.6, 1.6, '#8a8a96');
+    }
+    line(x, 7, 23, 20, 18, '#5a3a20'); line(x, 7, 22, 20, 17, '#7a5230'); line(x, 8, 18, 21, 23, '#5a3a20'); line(x, 8, 17, 21, 22, '#7a5230');
+    const h = [0, 2, 1][frame], lean = [0, 1, -1][frame];
+    if (!F) return outline(c, OUT);
+    for (let j = 0; j < 15 + h; j++) { // llama
+      const t = j / (15 + h), half = Math.max(1, Math.round(Math.sin(t * 2.6 + 0.4) * 6)), y = 20 - j, cx = 14 + Math.round(lean * t * 2 + Math.sin(j * 0.9 + frame * 2) * 0.8);
+      px(x, F[0], [[cx - half, y, half * 2, 1]]);
+      if (half > 2) px(x, F[1], [[cx - half + 1, y, half * 2 - 2, 1]]);
+      if (half > 3 && j < 11) px(x, F[2], [[cx - half + 3, y, half * 2 - 5, 1]]);
+      if (half > 4 && j < 6) px(x, F[3], [[cx - 1, y, 2, 1]]);
+    }
+    return outline(c, OUT);
+  }
+  function banner(frame, col) {
+    const c = mk(14, 34), x = c.getContext('2d');
+    px(x, '#5a3a20', [[1, 2, 2, 32]]); px(x, '#7a5230', [[1, 2, 1, 32]]); px(x, '#f2c230', [[0, 0, 4, 2]]);
+    for (let j = 0; j < 17; j++) {
+      const sh = (j > 5 && frame) ? 1 : 0, w = j > 13 ? 9 - (j - 13) * 2 : 9;
+      px(x, col, [[3 + sh, 3 + j, 9, 1]]);
+      if (j > 13) x.clearRect(3 + sh + 4 - (j - 14), 3 + j, (j - 13) * 2 + 1, 1);
+      px(x, tint(col, 0.3), [[3 + sh, 3 + j, 2, 1]]); px(x, tint(col, -0.3), [[10 + sh, 3 + j, 2, 1]]);
+      if (w < 0) break;
+    }
+    px(x, '#f2c230', [[7, 8, 2, 4], [6, 9, 4, 2]]);
+    return outline(c, OUT);
+  }
+  function tent(cA, trim) {
+    const c = mk(34, 28), x = c.getContext('2d');
+    for (let j = 0; j < 24; j++) {
+      const half = 2 + Math.round(j * 14 / 24), y = j + 3;
+      px(x, cA, [[17 - half, y, half, 1]]); px(x, tint(cA, -0.3), [[17, y, half, 1]]);
+      px(x, tint(cA, 0.28), [[17 - half, y, 2, 1]]);
+      if (j % 6 === 5) px(x, trim, [[17 - half, y, half * 2, 1]]);
+    }
+    for (let j = 9; j < 24; j++) { const half = Math.round((j - 9) * 5 / 15); px(x, '#1a1018', [[17 - half, j + 3, half * 2, 1]]); px(x, tint(cA, -0.5), [[17 - half - 1, j + 3, 1, 1], [17 + half, j + 3, 1, 1]]); }
+    px(x, '#5a3a20', [[16, 0, 2, 4]]); px(x, trim, [[18, 0, 4, 2]]);
+    px(x, '#5a3a20', [[1, 26, 2, 2], [31, 26, 2, 2]]);
+    return outline(c, OUT);
+  }
+
+  // Edificio visto de frente: techo inclinado, pared con puerta y ventanas iluminadas.
+  // o: w, h, top (espacio libre arriba), roofH, wall, roof, stone, win [x de cada ventana], chimney, flag, tower.
+  function building(o) {
+    const w = o.w, h = o.h, top = o.top || 0, wallY = top + o.roofH, wc = o.wall, c = mk(w, h), x = c.getContext('2d');
+    if (o.chimney) { px(x, '#6a6470', [[w - 13, top - 4, 5, 10]]); px(x, '#8a8490', [[w - 13, top - 4, 1, 10], [w - 14, top - 5, 7, 2]]); px(x, '#4a4450', [[w - 9, top - 3, 1, 9]]); }
+    // pared
+    px(x, wc, [[2, wallY, w - 4, h - wallY]]);
+    if (o.stone) {
+      for (let j = wallY; j < h; j += 4) {
+        px(x, tint(wc, -0.25), [[2, j + 3, w - 4, 1]]);
+        for (let i = 4 + ((j >> 2) & 1) * 3; i < w - 3; i += 6) px(x, tint(wc, -0.25), [[i, j, 1, 3]]);
+      }
+    } else for (let i = 6; i < w - 3; i += 5) px(x, tint(wc, -0.22), [[i, wallY, 1, h - wallY]]);
+    px(x, tint(wc, 0.25), [[2, wallY, 1, h - wallY]]); px(x, tint(wc, -0.35), [[w - 3, wallY, 1, h - wallY]]);
+    px(x, tint(wc, -0.4), [[2, wallY, w - 4, 2]]); px(x, tint(wc, -0.5), [[2, h - 1, w - 4, 1]]);
+    // puerta
+    const dw = o.door || 8, dh = 11, dx = (w - dw) >> 1;
+    px(x, '#3a2414', [[dx - 1, h - dh - 1, dw + 2, dh + 1]]); px(x, '#6a4426', [[dx, h - dh, dw, dh]]);
+    px(x, '#8a5a34', [[dx, h - dh, 1, dh], [dx + (dw >> 1), h - dh, 1, dh]]); px(x, '#f2c230', [[dx + dw - 2, h - 6, 1, 2]]);
+    // ventanas
+    for (const wx of o.win || []) {
+      px(x, '#3a2414', [[wx - 1, wallY + 4, 7, 7]]); px(x, '#ffd84a', [[wx, wallY + 5, 5, 5]]); px(x, '#fff0a0', [[wx, wallY + 5, 2, 2]]);
+      px(x, '#3a2414', [[wx + 2, wallY + 5, 1, 5], [wx, wallY + 7, 5, 1]]);
+    }
+    // techo de tejas
+    for (let j = 0; j < o.roofH; j++) {
+      const inset = Math.round((o.roofH - 1 - j) * 0.55), y = top + j;
+      let col = o.roof;
+      if (j === 0) col = tint(col, 0.3); else if (j === o.roofH - 1) col = tint(col, -0.4); else if (j % 3 === 2) col = tint(col, -0.2);
+      px(x, col, [[inset, y, w - inset * 2, 1]]);
+      px(x, tint(o.roof, 0.3), [[inset, y, 2, 1]]); px(x, tint(o.roof, -0.35), [[w - inset - 2, y, 2, 1]]);
+      if (j % 3 === 1) for (let i = inset + 3 + (j & 2); i < w - inset - 3; i += 5) px(x, tint(o.roof, -0.2), [[i, y, 1, 1]]);
+    }
+    if (o.tower) { // torre de piedra con almenas
+      const tw = 11, tx = 3, th = wallY + 5, sc = '#8a8a96';
+      px(x, sc, [[tx, 3, tw, th - 3]]); px(x, tint(sc, 0.25), [[tx, 3, 1, th - 3]]); px(x, tint(sc, -0.35), [[tx + tw - 1, 3, 1, th - 3]]);
+      for (let j = 7; j < th; j += 4) px(x, tint(sc, -0.25), [[tx, j, tw, 1]]);
+      px(x, sc, [[tx - 1, 0, 3, 4], [tx + 4, 0, 3, 4], [tx + 9, 0, 3, 4]]); px(x, tint(sc, 0.25), [[tx - 1, 0, 3, 1], [tx + 4, 0, 3, 1], [tx + 9, 0, 3, 1]]);
+      px(x, '#3a2414', [[tx + 3, 9, 5, 7]]); px(x, '#ffd84a', [[tx + 4, 10, 3, 5]]);
+    }
+    if (o.flag) { // estandarte en lo alto
+      const fx = o.tower ? 8 : w >> 1;
+      px(x, '#5a3a20', [[fx, 0, 1, top + 2]]); px(x, o.flag, [[fx + 1, 1, 7, 5]]); px(x, tint(o.flag, -0.3), [[fx + 1, 5, 7, 1]]); px(x, '#fff0a0', [[fx + 3, 2, 2, 2]]);
+    }
+    return outline(c, OUT);
+  }
+  function portal(frame) {
+    const c = mk(26, 34), x = c.getContext('2d'), st = '#7a7a88';
+    for (let j = 0; j < 30; j++) { // arco de piedra
+      const half = j < 9 ? Math.round(5 + j * 0.8) : 12, y = 3 + j;
+      px(x, st, [[13 - half, y, half * 2, 1]]);
+      const inner = j < 4 ? -1 : j < 11 ? Math.round(1.5 + (j - 4) * 0.9) : 8;
+      if (inner > 0) {
+        px(x, '#2a1040', [[13 - inner, y, inner * 2, 1]]);
+        for (let i = -inner; i < inner; i++) { // remolino
+          const v = Math.sin(i * 0.9 + j * 0.55 + frame * 2.1) + Math.cos(j * 0.4 - i * 0.3 + frame * 1.3);
+          if (v > 0.9) px(x, '#e8c8ff', [[13 + i, y]]); else if (v > 0.2) px(x, '#b070ff', [[13 + i, y]]); else if (v > -0.5) px(x, '#6a30c0', [[13 + i, y]]);
+        }
+      }
+    }
+    px(x, tint(st, 0.3), [[1, 12, 1, 20], [8, 3, 10, 1]]); px(x, tint(st, -0.35), [[24, 12, 1, 20]]);
+    for (let j = 8; j < 32; j += 5) px(x, tint(st, -0.3), [[1, j, 4, 1], [21, j + 2, 4, 1]]);
+    px(x, '#7fd8f0', [[12, 5, 2, 2], [3, 18], [22, 22]]);
+    return outline(c, OUT);
+  }
+  function denSprite() {
+    const c = mk(30, 20), x = c.getContext('2d'), r = G.rngFrom(77);
+    blob(x, 15, 12, 10, '#4a4038', r, 6); blob(x, 14, 11, 8.5, '#6a5a48', r, 5); blob(x, 11, 8, 4, '#8a7860', r, 3);
+    x.clearRect(0, 18, 30, 2);
+    px(x, '#120c14', [[11, 10, 8, 8], [12, 9, 6, 1]]);                 // la boca de la guarida
+    px(x, '#e8e0c8', [[3, 16, 4, 1], [4, 15, 1, 3], [23, 16, 4, 1], [25, 15, 1, 1]]); // huesos
+    return outline(c, OUT);
+  }
+  // Entrada a un calabozo (lit = false) o la escalera de salida, con luz de afuera (lit = true).
+  function caveSprite(lit) {
+    const c = mk(34, 30), x = c.getContext('2d'), st = '#6a6a78';
+    for (let j = 0; j < 27; j++) { const half = j < 8 ? Math.round(7 + j * 1.1) : 16; px(x, st, [[17 - half, 2 + j, half * 2, 1]]); }
+    px(x, tint(st, 0.3), [[9, 2, 16, 1], [1, 11, 1, 18]]); px(x, tint(st, -0.35), [[32, 11, 1, 18]]);
+    for (let j = 10; j < 28; j += 5) px(x, tint(st, -0.3), [[2, j, 5, 1], [27, j + 2, 5, 1]]);
+    px(x, tint(st, -0.3), [[13, 5, 8, 1]]);
+    px(x, lit ? '#fff0c0' : '#0a0810', [[9, 11, 16, 18], [10, 9, 14, 2], [12, 8, 10, 1]]);
+    const steps = lit ? ['#e8d8a8', '#d0c090', '#b8a878'] : ['#3a3a48', '#2a2a36', '#1c1c26'];
+    px(x, steps[0], [[11, 26, 12, 3]]); px(x, steps[1], [[12, 22, 10, 3]]); px(x, steps[2], [[13, 18, 8, 3]]);
+    if (!lit) { px(x, '#5a3a20', [[4, 11, 2, 6], [28, 11, 2, 6]]); px(x, '#ff8a1a', [[4, 7, 2, 4], [28, 7, 2, 4]]); px(x, '#ffd84a', [[4, 9, 1, 2], [28, 9, 1, 2]]); }
+    return outline(c, OUT);
+  }
+  function trapSprite(on) {
+    const c = mk(16, 16), x = c.getContext('2d');
+    px(x, '#2a2832', [[1, 1, 14, 14]]); px(x, '#3a3844', [[2, 2, 12, 12]]);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+      const sx = 3 + i * 4, sy = 4 + j * 4;
+      px(x, '#14121a', [[sx, sy, 2, 2]]);
+      if (on) { px(x, '#c8c8d0', [[sx, sy - 3, 2, 4]]); px(x, '#ffffff', [[sx, sy - 3, 1, 2]]); px(x, '#6a6a78', [[sx + 1, sy - 1, 1, 2]]); }
+    }
+    return c;
+  }
+  function altar(on) {
+    const c = mk(18, 22), x = c.getContext('2d'), st = '#8a8a96';
+    px(x, st, [[2, 16, 14, 5], [4, 6, 10, 10], [3, 4, 12, 3]]);
+    px(x, tint(st, 0.3), [[3, 4, 12, 1], [4, 6, 1, 10], [2, 16, 14, 1]]); px(x, tint(st, -0.35), [[13, 7, 1, 9], [2, 20, 14, 1]]);
+    const g = on ? '#ffd84a' : '#55555f';
+    px(x, g, [[8, 8, 2, 6], [6, 10, 6, 2], [7, 2, 4, 2]]);
+    if (on) px(x, '#fff6c0', [[8, 9, 1, 3], [8, 2, 2, 1], [8, 0, 2, 1]]);
+    return outline(c, OUT);
+  }
+  function pillar(seed) {
+    const c = mk(12, 24), x = c.getContext('2d'), r = G.rngFrom(seed), st = '#a8a8b4', top = 2 + ((r() * 9) | 0);
+    px(x, st, [[3, top, 6, 21 - top], [1, 20, 10, 3]]);
+    px(x, tint(st, 0.3), [[3, top, 1, 21 - top], [1, 20, 10, 1]]); px(x, tint(st, -0.35), [[8, top, 1, 20 - top], [1, 22, 10, 1]]);
+    px(x, tint(st, -0.2), [[5, top + 1, 1, 19 - top]]);
+    if (top < 6) px(x, st, [[2, top, 8, 2]]); else px(x, tint(st, -0.3), [[4 + ((r() * 3) | 0), top, 2, 1]]);
+    for (let k = 0; k < 2; k++) px(x, tint(st, -0.45), [[4 + ((r() * 4) | 0), top + 3 + ((r() * (16 - top)) | 0), 1, 2]]);
+    return outline(c, OUT);
+  }
+  function huerto() {
+    const c = mk(34, 20), x = c.getContext('2d');
+    px(x, '#5a3a20', [[1, 3, 32, 16]]); px(x, '#6e4a2a', [[2, 4, 30, 14]]);
+    for (let row = 0; row < 3; row++) {
+      px(x, '#4a3020', [[3, 6 + row * 4, 28, 1]]);
+      for (let i = 0; i < 6; i++) {
+        const fx = 5 + i * 5, fy = 4 + row * 4;
+        px(x, '#3a8040', [[fx, fy, 1, 3], [fx - 1, fy + 1, 3, 1]]);
+        if ((i + row) % 3 === 0) px(x, '#d84a8a', [[fx, fy - 1, 2, 2]]); else if ((i + row) % 3 === 1) px(x, '#d84a3a', [[fx - 1, fy]]);
+      }
+    }
+    px(x, '#8a5a34', [[0, 2, 34, 1], [0, 2, 1, 18], [33, 2, 1, 18], [0, 19, 34, 1]]);
+    return outline(c, OUT);
+  }
+  // Iconos de los recursos (16x16).
+  const MATICON = {
+    madera: function (x) { px(x, '#6a4426', [[2, 9, 12, 4], [3, 4, 11, 4]]); px(x, '#8a5a34', [[2, 9, 12, 1], [3, 4, 11, 1]]); px(x, '#c8a070', [[12, 9, 2, 4], [12, 4, 2, 4]]); px(x, '#8a5a34', [[13, 10, 1, 2], [13, 5, 1, 2]]); px(x, '#4a3020', [[4, 11, 5, 1], [5, 6, 4, 1]]); },
+    piedra: function (x) { disc(x, 6, 10, 4, '#6e6e7a'); disc(x, 5.5, 9.3, 3, '#9a9aa6'); disc(x, 11, 8.5, 3.2, '#6e6e7a'); disc(x, 10.6, 8, 2.3, '#8a8a96'); px(x, '#c8c8d0', [[4, 7, 2, 1], [10, 6, 1, 1]]); },
+    bayas: function (x) { px(x, '#3a8040', [[7, 2, 1, 4], [8, 3, 3, 1], [4, 4, 3, 1]]); disc(x, 5.5, 9.5, 2.6, '#c83a6a'); disc(x, 10.5, 9, 2.6, '#c83a6a'); disc(x, 8, 12, 2.4, '#a82a5a'); px(x, '#ffb0c8', [[4, 8], [9, 8], [7, 11]]); },
+    carne: function (x) { disc(x, 7, 8, 4.6, '#b84a3a'); disc(x, 6.4, 7.4, 3.4, '#d86a5a'); px(x, '#f0e8d8', [[11, 11, 3, 2], [13, 10, 1, 1], [13, 13, 1, 1]]); px(x, '#f0a898', [[5, 6, 2, 1]]); },
+    hongos: function (x) { px(x, '#e8e0d0', [[6, 9, 3, 5], [11, 11, 2, 3]]); px(x, '#d84a3a', [[3, 6, 9, 3], [4, 4, 7, 2], [10, 9, 4, 2]]); px(x, '#ffffff', [[5, 5, 1, 1], [8, 6, 2, 1], [11, 9, 1, 1]]); px(x, '#a02a22', [[3, 8, 9, 1]]); },
+    cristal: function (x) { px(x, '#6a30c0', [[6, 3, 4, 10], [5, 5, 6, 6]]); px(x, '#b070ff', [[6, 3, 2, 10], [5, 5, 1, 6]]); px(x, '#e8d0ff', [[7, 4, 1, 4]]); px(x, '#4a2090', [[11, 8, 2, 5], [3, 9, 2, 4]]); px(x, '#b070ff', [[11, 8, 1, 3], [3, 9, 1, 2]]); },
+    manjar: function (x) { px(x, '#8a5a34', [[2, 10, 12, 3]]); px(x, '#c8a070', [[3, 9, 10, 1]]); disc(x, 8, 7, 3.6, '#e8a84a'); disc(x, 7.4, 6.4, 2.4, '#ffd84a'); px(x, '#c83a6a', [[5, 4, 2, 2], [10, 5, 2, 2]]); px(x, '#3a8040', [[8, 2, 1, 2]]); px(x, '#fff6c0', [[7, 5]]); }
+  };
+
+  const BAUL = ['..oooooooooooo..', '.obbbbbbbbbbbbo.', 'obbnbbbbbbbbnbbo', 'obbnbbbbbbbbnbbo', 'onnnnnnyynnnnnno', 'obbnbbyyyybbnbbo', 'obbnbbbyybbbnbbo', 'obbnbbbbbbbbnbbo', 'obbnbbbbbbbbnbbo', 'onnnnnnnnnnnnnno', 'oooooooooooooooo'];
+  function planter() {
+    const c = mk(12, 11), x = c.getContext('2d');
+    px(x, '#7a5230', [[1, 6, 10, 5]]); px(x, '#9a6e42', [[1, 6, 10, 1], [1, 6, 1, 5]]); px(x, '#4a3020', [[10, 7, 1, 4], [1, 10, 10, 1]]);
+    px(x, '#3a8040', [[2, 4, 8, 2], [3, 2, 1, 2], [6, 1, 1, 3], [9, 3, 1, 1]]);
+    px(x, '#f0a0c0', [[2, 1, 2, 2]]); px(x, '#f8e060', [[5, 0, 2, 2], [3, 1]]); px(x, '#ffffff', [[8, 2, 2, 2]]); px(x, '#c0a0ff', [[7, 4]]);
+    return outline(c, OUT);
+  }
+
+  // --- iconos de la interfaz ---
+  const HEART = ['..ooo.ooo..', '.orrrorrro.', 'orwwrrrrrro', 'orwrrrrrrro', 'orrrrrrrrro', '.orrrrrrro.', '..orrrrro..', '...orrro...', '....oro....', '.....o.....'];
+  const COIN = ['..ooooo..', '.oyyyyyo.', 'oyYYyyydo', 'oyYyyyydo', 'oyyydyydo', 'oyyydyydo', 'oyyyyyddo', '.oyddddo.', '..ooooo..'];
+  const POTION = ['...ooo...', '...oco...', '..ooooo..', '...ogo...', '..ogggo..', '.ogwgggo.', 'orrrrrrro', 'orwrrrrro', 'orrrrrrro', '.orrrrro.', '..ooooo..'];
+  G.ui_icons = {};
+
+  // ============================================================
+  // CONSTRUIR TODO
+  // ============================================================
+  G.buildSprites = function () {
+    const S = G.spr = { ground: [], edge: [], obj: [], deco: [null], prop: {}, en: {}, npc: {}, glow: [] };
+    const T = G.GT, WP = G.world.wd.pal, GB = WP ? WP.ground : GBASE;
+    const flowers = function (cols) { return function (x, r) {
+      for (let k = 0; k < 3; k++) { const fx = 2 + ((r() * 12) | 0), fy = 2 + ((r() * 11) | 0); px(x, cols[(r() * cols.length) | 0], [[fx, fy, 2, 2]]); px(x, cols[0], [[fx, fy]]); px(x, tint(GB[0], -0.2), [[fx, fy + 2, 1, 2]]); }
+    }; };
+    const peaks = function (x, r) {
+      for (let k = 0; k < 3; k++) { const mx = 1 + ((r() * 11) | 0), my = 3 + ((r() * 9) | 0); for (let j = 0; j < 4; j++) { px(x, tint(GB[10], 0.12), [[mx + 2 - j / 2 | 0, my + j, j + 1, 1]]); px(x, tint(GB[10], -0.3), [[mx + 3 + (j >> 1), my + j, 1 + (j >> 1), 1]]); } }
+    };
+    if (!WP) {
+      S.ground[T.GRASS] = groundSet('#4a9a4a', [['#57a857', 12], ['#3f8a40', 9], ['#62b35e', 6, 2], ['#3a8040', 3, 2]], 100);
+      S.ground[T.FLOWER] = groundSet('#4a9a4a', [['#57a857', 12], ['#3f8a40', 9], ['#62b35e', 5, 2]], 120, flowers(['#f8e060', '#f0a0c0', '#ffffff', '#c0a0ff']));
+      S.ground[T.WATER] = frames(2, function (i) { return ground('#3a78c8', [['#5a98e0', 6, 1, 4], ['#2f68b4', 6, 1, 3], ['#8fc0f0', 2, 1, 2]], 140 + i); });
+      S.ground[T.PATH] = groundSet('#b09060', [['#a08050', 12], ['#c0a070', 8], ['#8a6a40', 3], ['#c8aa78', 2, 1, 2]], 160);
+      S.ground[T.FOREST] = groundSet('#2f6b3a', [['#285f33', 14], ['#3a7a45', 8], ['#44854c', 4, 2], ['#5a4a2a', 3]], 180);
+      S.ground[T.SWAMP] = groundSet('#5a5a3a', [['#4d4f33', 14], ['#6a6a45', 8], ['#7a4a7a', 2], ['#454a30', 3, 1, 3]], 200);
+      S.ground[T.BOG] = frames(2, function (i) { return ground('#3a4a3a', [['#4a5c48', 6, 1, 4], ['#2f3d30', 6, 1, 3], ['#6a8a50', 2]], 220 + i); });
+      S.ground[T.ASH] = groundSet('#4a4450', [['#3e3944', 14], ['#5a5462', 8], ['#2e2a36', 3, 1, 3], ['#b0401a', 1]], 240);
+      S.ground[T.LAVA] = frames(2, function (i) { return ground('#e0521a', [['#ffb030', 8, 1, 3], ['#b03010', 8, 1, 2], ['#fff0a0', 2]], 260 + i); });
+      S.ground[T.CAMP] = groundSet('#9a7a50', [['#8a6a44', 12], ['#aa8a5e', 8], ['#7a5c3a', 3, 1, 2]], 280);
+    } else { // otro mundo: los mismos suelos con otros colores
+      const auto = function (t, seed, extra) { const c0 = GB[t]; return groundSet(c0, [[tint(c0, -0.12), 12], [tint(c0, 0.1), 9], [tint(c0, 0.2), 5, 2], [tint(c0, -0.22), 3, 2]], seed, extra); };
+      const liquid = function (t, seed) { const c0 = GB[t]; return frames(2, function (i) { return ground(c0, [[tint(c0, 0.25), 6, 1, 4], [tint(c0, -0.2), 6, 1, 3], [tint(c0, 0.55), 2, 1, 2]], seed + i); }); };
+      S.ground[T.GRASS] = auto(T.GRASS, 100);
+      S.ground[T.FLOWER] = auto(T.FLOWER, 120, flowers(['#7affd0', '#ffffff', '#ff7ae0']));
+      S.ground[T.WATER] = liquid(T.WATER, 140);
+      S.ground[T.PATH] = auto(T.PATH, 160);
+      S.ground[T.FOREST] = auto(T.FOREST, 180);
+      S.ground[T.SWAMP] = auto(T.SWAMP, 200);
+      S.ground[T.BOG] = liquid(T.BOG, 220);
+      S.ground[T.ASH] = auto(T.ASH, 240);
+      S.ground[T.LAVA] = liquid(T.LAVA, 260);
+      S.ground[T.CAMP] = auto(T.CAMP, 280);
+    }
+    S.ground[T.MOUNT] = groundSet(GB[10], [[tint(GB[10], -0.2), 14]], 300, peaks);
+    S.ground[T.PLAZA] = groundSet('#8a8a94', [], 320, function (x, r) { // empedrado
+      px(x, '#55555f', [[0, 0, 16, 16]]);
+      for (let row = 0; row < 4; row++) for (let col = -1; col < 4; col++) {
+        const sx = col * 5 + (row & 1 ? 2 : 0), sy = row * 4, sc = tint('#8a8a94', (r() - 0.5) * 0.24);
+        px(x, sc, [[sx, sy, 4, 3]]); px(x, tint(sc, 0.25), [[sx, sy, 4, 1]]); px(x, tint(sc, -0.25), [[sx, sy + 2, 4, 1]]);
+      }
+    });
+    for (let g = 0; g < GB.length; g++) {
+      S.edge[g] = [];
+      for (let dir = 0; dir < 4; dir++) S.edge[g][dir] = [edgeStrip(GB[g], dir, 400 + g * 8 + dir), edgeStrip(GB[g], dir, 600 + g * 8 + dir)];
+    }
+
+    // objetos del terreno (varias versiones de cada uno)
+    if (!WP) {
+      S.obj[1] = [treeSprite(1, { t: '#6a4426', l: '#2f7a34' }), treeSprite(2, { t: '#6a4426', l: '#3d8a36' }), treeSprite(3, { t: '#5a3a20', l: '#2a7040', fruit: '#e0503a' }), treeSprite(4, { t: '#6a4426', l: '#4a8a30' })];
+      S.obj[3] = [pineSprite(21, '#1f5630'), pineSprite(22, '#245c3a'), pineSprite(23, '#1a4a34')];
+      S.obj[4] = [deadTree(31), deadTree(32), deadTree(33)];
+      S.obj[5] = [obsidian(41), obsidian(42), obsidian(43)];
+    } else {
+      S.obj[1] = WP.leaves.map(function (l, i) { return treeSprite(1 + i, { t: WP.trunk, l: l, fruit: i === 2 ? WP.fruit : null }); });
+      S.obj[3] = WP.pine.map(function (c, i) { return pineSprite(21 + i, c); });
+      S.obj[4] = [deadTree(31, WP.dead), deadTree(32, WP.dead), deadTree(33, WP.dead)];
+      S.obj[5] = [obsidian(41, WP.crystal), obsidian(42, WP.crystal), obsidian(43, WP.crystal)];
+    }
+    S.obj[2] = [rockSprite(11, '#7a7a86'), rockSprite(12, '#84808a'), rockSprite(13, '#6e7480')];
+    S.obj[7] = [palisade(51), palisade(52), palisade(53)];
+    S.obj[8] = [pillar(61), pillar(62), pillar(63), pillar(64)];
+
+    // adornos pequeños del suelo (no estorban el paso)
+    const deco = function (fn) { const c = mk(16, 16); fn(c.getContext('2d')); S.deco.push(c); };
+    deco(function (x) { px(x, '#3a8040', [[5, 11], [7, 11]]); px(x, '#62b35e', [[4, 9, 1, 3], [6, 8, 1, 4], [8, 10, 1, 2]]); px(x, '#8ad07a', [[6, 8]]); });                // 1 pasto
+    deco(function (x) { px(x, '#62b35e', [[10, 5, 1, 3], [12, 4, 1, 4], [3, 11, 1, 3], [5, 12, 1, 2]]); px(x, '#8ad07a', [[12, 4], [3, 11]]); });                         // 2 pasto
+    deco(function (x) { px(x, '#5f5f6c', [[5, 11, 3, 1], [10, 7, 2, 1]]); px(x, '#8a8a96', [[5, 10, 3, 1], [10, 6, 2, 1]]); px(x, '#b0b0bc', [[5, 10], [10, 6]]); });     // 3 piedritas
+    deco(function (x) { px(x, 'rgba(10,6,24,0.3)', [[7, 12, 4, 1]]); px(x, '#e8e0d0', [[8, 10, 1, 2], [12, 8, 1, 1]]); px(x, '#d84a3a', [[7, 8, 3, 2], [11, 7, 3, 1]]); px(x, '#ffffff', [[8, 8], [12, 7]]); px(x, '#a02a22', [[9, 9]]); }); // 4 hongos
+    deco(function (x) { px(x, 'rgba(10,6,24,0.3)', [[4, 13, 9, 1]]); disc(x, 8.5, 10, 4.2, '#1f5a28'); disc(x, 7.5, 9, 3.2, '#2f7a34'); disc(x, 6.5, 8, 1.6, '#4a9a48'); px(x, '#e0503a', [[9, 9], [6, 11], [10, 11]]); }); // 5 arbusto
+    deco(function (x) { line(x, 8, 12, 4, 7, '#3a8a50'); line(x, 8, 12, 12, 7, '#3a8a50'); line(x, 8, 12, 8, 6, '#3a8a50'); line(x, 8, 12, 5, 10, '#2a6a40'); line(x, 8, 12, 11, 10, '#2a6a40'); px(x, '#6ac080', [[4, 7], [12, 7], [8, 6]]); }); // 6 helecho
+    deco(function (x) { px(x, '#b06a2a', [[3, 5, 2, 1], [11, 9, 2, 1]]); px(x, '#8a5a2c', [[7, 12, 2, 1], [13, 4]]); px(x, '#c8a040', [[5, 9], [10, 3, 2, 1]]); });       // 7 hojas secas
+    deco(function (x) { px(x, 'rgba(10,6,24,0.3)', [[5, 13, 8, 1]]); px(x, '#5a3a20', [[5, 9, 7, 4]]); px(x, '#3a2414', [[11, 10, 1, 3]]); px(x, '#c08a50', [[5, 8, 7, 2]]); px(x, '#8a5a2c', [[7, 8, 3, 1]]); px(x, '#e0b070', [[5, 8, 2, 1]]); }); // 8 tocón
+    deco(function (x) { px(x, '#6a8a50', [[5, 5, 1, 8], [8, 3, 1, 10], [11, 6, 1, 7]]); px(x, '#8aaa68', [[5, 6, 1, 3], [8, 5, 1, 3]]); px(x, '#5a3a20', [[5, 3, 1, 3], [8, 1, 1, 3], [11, 4, 1, 3]]); }); // 9 juncos
+    deco(function (x) { line(x, 4, 11, 10, 8, '#e8e8d8'); px(x, '#e8e8d8', [[3, 10, 1, 3], [10, 7, 2, 1], [11, 9]]); px(x, '#a8a898', [[6, 11, 3, 1]]); });                // 10 huesos
+    deco(function (x) { px(x, '#2c3a30', [[4, 9, 9, 4], [5, 8, 7, 6]]); px(x, '#3a4e40', [[5, 9, 7, 3]]); px(x, '#6a8a70', [[6, 9, 3, 1]]); });                           // 11 charco
+    deco(function (x) { px(x, '#d8c8e8', [[8, 10, 1, 3], [4, 9, 1, 2]]); px(x, '#a05fd0', [[6, 8, 5, 2], [7, 7, 3, 1], [3, 8, 3, 1]]); px(x, '#e8c8ff', [[7, 8], [9, 8], [4, 8]]); }); // 12 hongo morado
+    deco(function (x) { line(x, 3, 5, 8, 9, '#2a2430'); line(x, 8, 9, 13, 8, '#2a2430'); line(x, 8, 9, 7, 13, '#2a2430'); px(x, '#ff6a2a', [[8, 9], [5, 7], [11, 8]]); px(x, '#ffd84a', [[8, 9]]); }); // 13 grieta con brasa
+    deco(function (x) { px(x, 'rgba(10,6,24,0.3)', [[5, 12, 7, 1]]); disc(x, 8.5, 8.5, 3.2, '#d8d8c8'); px(x, '#d8d8c8', [[7, 11, 3, 1]]); px(x, '#1a1420', [[7, 8], [9, 8], [8, 10]]); px(x, '#f8f8e8', [[7, 6, 2, 1]]); }); // 14 cráneo
+    deco(function (x) { px(x, '#2e2a36', [[4, 10, 4, 3], [10, 7, 3, 2], [9, 12, 2, 1]]); px(x, '#5a5462', [[4, 10, 3, 1], [10, 7, 2, 1]]); });                           // 15 escombro
+    deco(function (x) { disc(x, 8, 8, 4, '#2a7040'); disc(x, 7.6, 7.6, 3.2, '#3f9a50'); x.clearRect(8, 8, 4, 1); px(x, '#f0a0c0', [[6, 6, 2, 2]]); px(x, '#f8e060', [[6, 6]]); }); // 16 nenúfar
+    deco(function (x) { px(x, '#8a6a40', [[4, 6, 2, 1], [10, 11, 3, 1]]); px(x, '#c8aa78', [[4, 5, 2, 1], [10, 10, 2, 1], [12, 4]]); });                                  // 17 piedras del camino
+    deco(function (x) { for (const p of [[4, 5], [10, 8], [6, 12]]) { px(x, '#ffffff', [[p[0] - 1, p[1]], [p[0] + 1, p[1]], [p[0], p[1] - 1], [p[0], p[1] + 1]]); px(x, '#f8e060', [[p[0], p[1]]]); } }); // 18 margaritas
+
+    // campamento
+    S.prop.bonfire = frames(3, bonfire);
+    S.prop.fire = S.prop.bonfire;
+    S.prop.torch = frames(3, torch);
+    S.prop.forge = frames(2, forge);
+    S.prop.stall = stall();
+    S.prop.tent = tent('#c8643a', '#f0e8d8');
+    S.prop.tentB = tent('#3a6ab0', '#f2c230');
+    S.prop.tent2 = tent('#6a5a6a', '#3a2e3c');
+    S.prop.banner = frames(2, function (i) { return banner(i, '#c83a3a'); });
+    S.prop.bannerB = frames(2, function (i) { return banner(i, '#3a6ab0'); });
+    S.prop.house = building({ w: 36, h: 36, top: 6, roofH: 14, wall: '#b08a5a', roof: '#a8502e', win: [5, 26], chimney: true });
+    // el ayuntamiento cambia con el nivel del campamento: carpa, casa de madera, casona de piedra con torre
+    S.prop.hall = [
+      tent('#a83a3a', '#f2c230'),
+      building({ w: 40, h: 40, top: 8, roofH: 15, wall: '#a87a4a', roof: '#3a5a9a', win: [5, 30], door: 10, flag: '#c83a3a' }),
+      building({ w: 42, h: 48, top: 12, roofH: 17, wall: '#9a9aa6', roof: '#3a5a9a', stone: true, win: [31], door: 10, tower: true, flag: '#f2c230' })
+    ];
+    S.prop.baul = tpl(BAUL, { b: '#3a5a9a', n: '#c8c8d0', y: '#f2c230' });
+    S.prop.stable = building({ w: 36, h: 34, top: 2, roofH: 14, wall: '#a8502e', roof: '#5a4030', door: 14, win: [] });
+    S.prop.portal = frames(3, portal);
+    const BLUE = ['#2a6ac8', '#4aa8ff', '#9fe0ff', '#ffffff'];
+    S.prop.wayfire = frames(3, function (i) { return bonfire(i, BLUE); });
+    S.prop.wayfireOff = bonfire(0, null);
+    S.prop.altar = altar(true); S.prop.altarOff = altar(false);
+    S.prop.huerto = huerto();
+    S.prop.den = denSprite();
+    S.prop.cave = caveSprite(false);
+    S.prop.stairs = caveSprite(true);
+    S.trap = [trapSprite(false), trapSprite(true)];
+    S.prop.planter = planter();
+    S.prop.barrel = tpl(BARREL, WOODP);
+    S.prop.crate = tpl(CRATE, WOODP);
+    S.prop.anvil = tpl(ANVIL, WOODP);
+    S.prop.bench = tpl(BENCH, WOODP);
+    S.prop.well = tpl(WELL, WOODP);
+    S.prop.sign = tpl(SIGN, Object.assign({}, WOODP, { w: '#e8e0c8' }));
+    S.prop.dummy = tpl(DUMMY, { y: '#d8b860', k: '#1a1018', h: '#7a5230', r: '#d84a3a', w: '#f0e8d8' });
+    S.chest = tpl(['.oooooooooooo.', 'obbbbbbbbbbbbo', 'obddddddddddbo', 'onnnnnyynnnnno', 'obbbbbyybbbbbo', 'obbbbbbbbbbbbo', 'obdbbbbbbbbdbo', 'obbbbbbbbbbbbo', 'oooooooooooooo'], { b: '#a8703a', d: '#6e4420', y: '#f2c230', n: '#8a8a96' });
+    S.chestOpen = tpl(['.oooooooooooo.', 'obbbbbbbbbbbbo', 'okkkkkkkkkkkko', 'okyykkyykkyyko', 'oooooooooooooo', 'obbbbbyybbbbbo', 'obdbbbbbbbbdbo', 'obbbbbbbbbbbbo', 'oooooooooooooo'], { b: '#a8703a', d: '#6e4420', y: '#f2c230', k: '#1a1018' });
+
+    // sombra suave y halos de luz
+    S.shadow = mk(32, 12);
+    let x = S.shadow.getContext('2d');
+    x.fillStyle = 'rgba(8,4,24,0.34)'; x.beginPath(); x.ellipse(16, 6, 15, 5, 0, 0, 6.283); x.fill();
+    // 0 fuego, 1 jugador, 2 lava, 3 morado, 4 azul, 5 verde, 6 dorado
+    for (const col of [[255, 176, 96], [255, 240, 214], [255, 96, 40], [192, 112, 255], [127, 216, 240], [160, 255, 128], [255, 216, 74]]) {
+      const c = mk(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32), rgb = col.join(',');
+      gr.addColorStop(0, 'rgba(' + rgb + ',1)'); gr.addColorStop(0.35, 'rgba(' + rgb + ',0.55)'); gr.addColorStop(0.7, 'rgba(' + rgb + ',0.16)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+      S.glow.push(c);
+    }
+
+    // personajes
+    // cada enemigo y su versión élite; cada bestia domable tiene además su forma de guarida y su forma mítica
+    for (const k in G.ENEMIES) {
+      const d = G.ENEMIES[k];
+      S.en[k] = charSet(d.tpl, d.pal, d.head);
+      if (d.en) S.en[k + '_e'] = charSet(d.tpl, d.pal, d.head, true);
+    }
+    for (const k in G.BEASTS) {
+      const d = G.ENEMIES[k];
+      S.en[k + '_d'] = charSet(d.tpl, G.BEASTS[k].dpal);
+      S.en[k + '_m'] = charSet(d.tpl, { b: '#fff0b0', w: '#ffffff', e: '#c83aa0', y: '#ffd84a' });
+    }
+    S.ally = {};
+    for (const k in G.ALLIES) S.ally[k] = charSet('human', G.ALLIES[k].pal, G.ALLIES[k].head);
+    S.npc.tabernera = charSet('human', { h: '#a83a5a', b: '#7a3a5a', d: '#f2c230', l: '#4a3040', s: '#f0c8a0', a: '#f0e8d8' });
+    S.npc.mercader = charSet('human', { h: '#f2c230', b: '#c86a2a', d: '#6a3a1a', l: '#5a4a3a', s: '#e8b890', a: '#f0e8d8' }, 'hat');
+    S.npc.herrera = charSet('human', { h: '#c0502a', b: '#5a4a40', d: '#2a2020', l: '#4a4a54', s: '#d8a880', a: '#d8a880' });
+    S.npc.aldeano = charSet('human', { h: '#8a5a2c', b: '#4a8a6a', d: '#2a4a3a', l: '#5a5040', s: '#e8b890' });
+    S.npc.aldeana = charSet('human', { h: '#3a2a20', b: '#a070b0', d: '#f2c230', l: '#6a5a70', s: '#f0c8a0' });
+    S.npc.guardia = charSet('human', { h: '#9aa3ad', b: '#c83a3a', d: '#f2c230', l: '#4a4a54', s: '#e8b890', e: '#f0c8a0', a: '#9aa3ad' }, 'helm');
+    G.buildPlayerSprite();
+
+    // iconos de interfaz
+    G.ui_icons.heart = tpl(HEART, { r: '#e8404a', w: '#ffb0b8' }).toDataURL();
+    G.ui_icons.heartEmpty = tpl(HEART, { r: '#3a2434', w: '#3a2434' }).toDataURL();
+    G.ui_icons.coin = tpl(COIN, { y: '#f2c230', Y: '#fff0a0', d: '#a87a10' }).toDataURL();
+    G.ui_icons.potion = tpl(POTION, { c: '#8a5a2c', g: '#c8e8f0', w: '#ffffff', r: '#e8404a' }).toDataURL();
+    G.ui_icons.baul = S.prop.baul.toDataURL();
+    G.ui_icons.mat = {};
+    for (const k in MATICON) { const c = mk(16, 16); MATICON[k](c.getContext('2d')); G.ui_icons.mat[k] = outline(c, OUT).toDataURL(); }
+    G.ui_icons.chest = S.chest.toDataURL();
+    G.ui_icons.wayfire = S.prop.wayfire[0].toDataURL();
+    G.ui_icons.portal = S.prop.portal[0].toDataURL();
+    G.ui_icons.den = S.prop.den.toDataURL();
+    G.ui_icons.cave = S.prop.cave.toDataURL();
+    G.ui_icons.hall = S.prop.hall.map(function (c) { return c.toDataURL(); });
+  };
+})();

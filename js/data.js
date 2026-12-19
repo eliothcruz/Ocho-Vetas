@@ -1,0 +1,460 @@
+'use strict';
+// ============================================================
+// DATOS DEL JUEGO: aquí se ajustan números, objetos y enemigos.
+// ============================================================
+
+// Multiplicador de poder por nivel (1 a 8).
+G.LV = [1, 1.35, 1.8, 2.4, 3.2, 4.2, 5.5, 7.2];
+
+G.SLOTS = ['arma', 'mano', 'cabeza', 'pecho', 'guantes', 'pies', 'capa', 'anillo', 'amuleto', 'talisman'];
+G.SLOT_NAMES = { arma: 'Arma', mano: 'Mano izquierda', cabeza: 'Cabeza', pecho: 'Pecho', guantes: 'Guantes', pies: 'Pies', capa: 'Capa', anillo: 'Anillo', amuleto: 'Amuleto', talisman: 'Talismán' };
+// Calidad: los objetos de la segunda dimensión pueden salir Ascendidos (★), con números 50% más altos.
+G.QM = [1, 1.5];
+
+// ---------- Materiales ----------
+// c = [color base, brillo, sombra]. w(p) = texto del poder en armas (p = potencia según rareza).
+// a(L) = texto del efecto en armadura/accesorios (L = multiplicador de nivel).
+G.MATS = [
+  { name: 'Hierro', ws: 'Pega más duro', as: 'Armadura reforzada', c: ['#9aa3ad', '#d9dfe4', '#5f6770'],
+    w: function () { return 'Golpe firme: +15% de daño. Sin poder especial.'; },
+    a: function () { return '+25% a la armadura de esta pieza.'; } },
+  { name: 'Bronce', ws: 'Empuja y aturde', as: 'Da más vida', c: ['#c07a3a', '#eab070', '#7a4a20'],
+    w: function (p) { return 'Embate: empuja con fuerza y aturde ' + (0.35 * Math.sqrt(p)).toFixed(2) + ' s.'; },
+    a: function (L) { return '+' + Math.round(10 * L) + ' de vida.'; } },
+  { name: 'Plata', ws: 'Roba vida al golpear', as: 'Regenera vida', c: ['#cfd8e8', '#ffffff', '#8a94aa'],
+    w: function (p) { return 'Sanguijuela: te cura el ' + (4 * p).toFixed(1) + '% del daño que haces.'; },
+    a: function (L) { return '+' + (0.4 * Math.sqrt(L)).toFixed(1) + ' de vida por segundo.'; } },
+  { name: 'Jade', ws: 'Envenena', as: 'Envenena a quien te pega', c: ['#3fbf7f', '#9ff0c0', '#1f7a4f'],
+    w: function (p) { return 'Veneno: ' + Math.round(35 * p) + '% del golpe por segundo durante 3 s.'; },
+    a: function (L) { return 'Quien te golpea queda envenenado (' + Math.round(3 * L) + '/s).'; } },
+  { name: 'Oro', ws: 'Onda expansiva', as: 'Da más suerte', c: ['#f2c230', '#fff0a0', '#a87a10'],
+    w: function (p) { return 'Onda expansiva: cada golpe estalla y hace ' + Math.round(45 * p) + '% del daño alrededor.'; },
+    a: function () { return '+8% de suerte.'; } },
+  { name: 'Fulgurita', ws: 'Rayo en cadena', as: 'Te hace más rápido', c: ['#b070ff', '#e8d0ff', '#6a30c0'],
+    w: function (p) { return 'Rayo en cadena: salta a ' + (2 + Math.floor(p)) + ' enemigos cercanos (' + Math.round(40 * p) + '% del daño).'; },
+    a: function () { return '+4% de velocidad de movimiento.'; } },
+  { name: 'Escarcha', ws: 'Ralentiza y congela', as: 'Frena a quien te pega', c: ['#7fd8f0', '#e8fbff', '#3a90b8'],
+    w: function (p) { return 'Hielo: ralentiza 2 s y tiene ' + Math.round(12 * p) + '% de probabilidad de congelar.'; },
+    a: function () { return 'Quien te golpea queda ralentizado.'; } },
+  { name: 'Obsidiana', ws: 'Prende fuego', as: 'Quema a quien te pega', c: ['#3a2a4a', '#ff6a2a', '#1a1024'],
+    w: function (p) { return 'Fuego: quema ' + Math.round(50 * p) + '% del golpe por segundo y ataca 25% más rápido.'; },
+    a: function (L) { return 'Quien te golpea se quema (' + Math.round(4 * L) + '/s).'; } }
+];
+
+// ---------- Rarezas ----------
+// mult = multiplicador de números. aff = cuántos atributos extra trae.
+G.RARS = [
+  { name: 'Común', c: '#b9b9c4', mult: 1, aff: 0 },
+  { name: 'Poco común', c: '#4ade80', mult: 1.15, aff: 1 },
+  { name: 'Raro', c: '#4aa8ff', mult: 1.32, aff: 2 },
+  { name: 'Épico', c: '#c070ff', mult: 1.55, aff: 3 },
+  { name: 'Legendario', c: '#ffa530', mult: 1.85, aff: 4 }
+];
+// Pesos base de cada rareza al soltar un objeto (de 1000).
+G.RAR_W = [600, 270, 100, 25, 5];
+
+// ---------- Objetos base ----------
+// Armas cuerpo a cuerpo: dmg, cd (segundos entre golpes), range, arc (radianes), kb (empuje).
+// Armas a distancia: pspd (velocidad), prange (alcance), n (proyectiles), spread, pierce, etc.
+G.BASES = {
+  espada:   { name: 'Espada', slot: 'arma', kind: 'melee', dmg: 12, cd: 0.38, range: 30, arc: 1.9, kb: 60, desc: 'Equilibrada: buen alcance y buen ritmo.' },
+  mandoble: { name: 'Mandoble', slot: 'arma', kind: 'melee', dmg: 26, cd: 0.8, range: 38, arc: 2.6, kb: 120, desc: 'Lento, pero barre a varios enemigos a la vez.' },
+  daga:     { name: 'Daga', slot: 'arma', kind: 'melee', dmg: 7, cd: 0.2, range: 22, arc: 1.2, kb: 20, crit: 15, desc: 'Rapidísima y corta. +15% de crítico.' },
+  hacha:    { name: 'Hacha', slot: 'arma', kind: 'melee', dmg: 18, cd: 0.55, range: 28, arc: 2.2, kb: 90, critMul: 3, desc: 'Sus críticos hacen triple daño.' },
+  martillo: { name: 'Martillo', slot: 'arma', kind: 'melee', dmg: 30, cd: 1, range: 30, arc: 2, kb: 200, stun: 0.6, desc: 'Muy lento. Aturde y manda a volar.' },
+  lanza:    { name: 'Lanza', slot: 'arma', kind: 'melee', dmg: 14, cd: 0.45, range: 50, arc: 0.6, kb: 80, desc: 'Alcance enorme en línea recta.' },
+  guadana:  { name: 'Guadaña', slot: 'arma', kind: 'melee', dmg: 16, cd: 0.7, range: 34, arc: 6.3, kb: 50, desc: 'Golpea en círculo completo a tu alrededor.' },
+  maza:     { name: 'Maza', slot: 'arma', kind: 'melee', dmg: 15, cd: 0.5, range: 26, arc: 1.8, kb: 110, stun: 0.25, desc: 'Golpes pesados que aturden un instante.' },
+  sable:    { name: 'Sable', slot: 'arma', kind: 'melee', dmg: 10, cd: 0.3, range: 28, arc: 2.4, kb: 40, desc: 'Rápido y de abanico amplio.' },
+  estoque:  { name: 'Estoque', slot: 'arma', kind: 'melee', dmg: 11, cd: 0.34, range: 36, arc: 0.7, kb: 30, crit: 20, desc: 'Estocada larga y fina. +20% de crítico.' },
+  katana:   { name: 'Katana', slot: 'arma', kind: 'melee', dmg: 15, cd: 0.42, range: 32, arc: 2, kb: 50, crit: 8, critMul: 2.5, desc: '+8% de crítico y sus críticos pegan ×2.5.' },
+  alabarda: { name: 'Alabarda', slot: 'arma', kind: 'melee', dmg: 22, cd: 0.75, range: 46, arc: 2.2, kb: 110, desc: 'Barre lejos y pesado.' },
+  latigo:   { name: 'Látigo', slot: 'arma', kind: 'melee', dmg: 9, cd: 0.4, range: 58, arc: 0.9, kb: -70, desc: 'Alcance enorme. Jala a los enemigos hacia ti.' },
+  garras:   { name: 'Garras', slot: 'arma', kind: 'melee', dmg: 5, cd: 0.15, range: 20, arc: 1.6, kb: 10, desc: 'Lo más rápido que hay. Muy cortas.' },
+  garrote:  { name: 'Garrote', slot: 'arma', kind: 'melee', dmg: 20, cd: 0.62, range: 27, arc: 2, kb: 150, stun: 0.35, desc: 'Tosco: empuja mucho y aturde.' },
+  tridente: { name: 'Tridente', slot: 'arma', kind: 'melee', dmg: 17, cd: 0.55, range: 48, arc: 0.8, kb: 90, crit: 5, desc: 'Largo y pesado. +5% de crítico.' },
+  hoz:      { name: 'Hoz', slot: 'arma', kind: 'melee', dmg: 8, cd: 0.24, range: 24, arc: 2.8, kb: 20, desc: 'Rápida y de abanico muy amplio.' },
+  mangual:  { name: 'Mangual', slot: 'arma', kind: 'melee', dmg: 24, cd: 0.9, range: 30, arc: 6.3, kb: 130, stun: 0.3, desc: 'Gira completo a tu alrededor y aturde.' },
+  vara:     { name: 'Vara', slot: 'arma', kind: 'melee', dmg: 9, cd: 0.28, range: 40, arc: 3, kb: 100, desc: 'Larga y rápida: aparta a todos los que te rodean.' },
+  // hits = golpes por ataque. exec = multiplica el daño contra enemigos con menos de 30% de vida.
+  // first = multiplica el daño contra enemigos con la vida completa.
+  gemelas:  { name: 'Espadas gemelas', slot: 'arma', kind: 'melee', dmg: 6, cd: 0.3, range: 26, arc: 2.2, kb: 30, hits: 2, desc: 'Cada ataque golpea dos veces.' },
+  verdugo:  { name: 'Hacha de verdugo', slot: 'arma', kind: 'melee', dmg: 22, cd: 0.8, range: 30, arc: 2, kb: 100, exec: 2, desc: 'Doble daño a los enemigos con menos de 30% de vida.' },
+  alfanje:  { name: 'Alfanje', slot: 'arma', kind: 'melee', dmg: 13, cd: 0.4, range: 29, arc: 2.1, kb: 50, first: 2, desc: 'Doble daño contra un enemigo con la vida completa.' },
+  cadena:   { name: 'Cadena', slot: 'arma', kind: 'melee', dmg: 11, cd: 0.6, range: 52, arc: 6.3, kb: 40, desc: 'Gira completa y muy lejos, pero pega poco.' },
+  punal:    { name: 'Puñal', slot: 'arma', kind: 'melee', dmg: 5, cd: 0.18, range: 20, arc: 1.2, kb: 10, crit: 25, critMul: 2.5, desc: '+25% de crítico y sus críticos pegan ×2.5.' },
+  mazo:     { name: 'Mazo de guerra', slot: 'arma', kind: 'melee', dmg: 36, cd: 1.2, range: 32, arc: 2.4, kb: 220, stun: 0.8, desc: 'El más lento y el que más pega. Aturde casi un segundo.' },
+  pico:     { name: 'Pico', slot: 'arma', kind: 'melee', dmg: 16, cd: 0.6, range: 24, arc: 1, kb: 60, crit: 12, critMul: 3.5, desc: '+12% de crítico y sus críticos pegan ×3.5.' },
+
+  arco:      { name: 'Arco', slot: 'arma', kind: 'ranged', dmg: 13, cd: 0.45, pspd: 330, prange: 260, pk: 'arrow', desc: 'Flechas rápidas a larga distancia.' },
+  ballesta:  { name: 'Ballesta', slot: 'arma', kind: 'ranged', dmg: 34, cd: 1.1, pspd: 480, prange: 320, pierce: 3, pk: 'arrow', desc: 'Lenta. Su virote atraviesa hasta 4 enemigos.' },
+  baston:    { name: 'Bastón', slot: 'arma', kind: 'ranged', dmg: 20, cd: 0.85, pspd: 200, prange: 220, explode: 34, pk: 'orb', pr: 4, desc: 'Lanza un orbe que explota en área.' },
+  varita:    { name: 'Varita', slot: 'arma', kind: 'ranged', dmg: 6, cd: 0.22, pspd: 240, prange: 230, homing: true, pk: 'spark', desc: 'Chispas débiles que persiguen al enemigo.' },
+  cuchillas: { name: 'Cuchillas', slot: 'arma', kind: 'ranged', dmg: 6, cd: 0.5, n: 3, spread: 0.3, pspd: 300, prange: 150, pk: 'knife', desc: 'Lanza 3 cuchillas en abanico.' },
+  disco:     { name: 'Disco', slot: 'arma', kind: 'ranged', dmg: 14, cd: 0.7, pspd: 260, prange: 280, boom: true, pk: 'disc', pr: 4, desc: 'Va y regresa, golpeando en ambos sentidos.' },
+  trabuco:   { name: 'Trabuco', slot: 'arma', kind: 'ranged', dmg: 6, cd: 1, n: 6, spread: 0.55, pspd: 380, prange: 110, kb: 100, pk: 'pellet', pr: 2, desc: 'Escopetazo de 6 postas. Brutal de cerca.' },
+  honda:     { name: 'Honda', slot: 'arma', kind: 'ranged', dmg: 9, cd: 0.3, pspd: 300, prange: 200, kb: 60, bounce: 1, pk: 'stone', desc: 'Piedras rápidas que rebotan a otro enemigo.' },
+  arcolargo: { name: 'Arco largo', slot: 'arma', kind: 'ranged', dmg: 24, cd: 0.9, pspd: 420, prange: 380, crit: 10, pk: 'arrow', desc: 'Lento y de alcance enorme. +10% de crítico.' },
+  jabalina:  { name: 'Jabalina', slot: 'arma', kind: 'ranged', dmg: 28, cd: 0.95, pspd: 340, prange: 240, pierce: 5, pk: 'arrow', pr: 4, desc: 'Atraviesa a todos los que toca.' },
+  cerbatana: { name: 'Cerbatana', slot: 'arma', kind: 'ranged', dmg: 4, cd: 0.16, pspd: 360, prange: 200, pk: 'pellet', pr: 2, desc: 'Dardos débiles a toda velocidad.' },
+  bombas:    { name: 'Bombas', slot: 'arma', kind: 'ranged', dmg: 26, cd: 1.2, pspd: 170, prange: 130, explode: 50, pk: 'orb', pr: 4, desc: 'Explosión enorme a corta distancia.' },
+  grimorio:  { name: 'Grimorio', slot: 'arma', kind: 'ranged', dmg: 8, cd: 0.5, n: 2, spread: 0.5, pspd: 210, prange: 240, homing: true, pk: 'spark', desc: 'Dos chispas que persiguen al enemigo.' },
+  mosquete:  { name: 'Mosquete', slot: 'arma', kind: 'ranged', dmg: 40, cd: 1.5, pspd: 560, prange: 340, kb: 140, pk: 'pellet', pr: 3, desc: 'Un solo disparo brutal. Tarda en recargar.' },
+  arcocorto: { name: 'Arco corto', slot: 'arma', kind: 'ranged', dmg: 7, cd: 0.24, pspd: 300, prange: 190, pk: 'arrow', desc: 'Flechas débiles, una tras otra.' },
+  tomahawk:  { name: 'Hacha arrojadiza', slot: 'arma', kind: 'ranged', dmg: 16, cd: 0.6, pspd: 260, prange: 180, pierce: 1, bounce: 1, pk: 'knife', pr: 4, desc: 'Atraviesa a un enemigo y rebota a otro.' },
+  shuriken:  { name: 'Estrellas', slot: 'arma', kind: 'ranged', dmg: 4, cd: 0.45, n: 5, spread: 1, pspd: 320, prange: 130, pk: 'knife', desc: 'Cinco estrellas en un abanico enorme.' },
+  cetro:     { name: 'Cetro', slot: 'arma', kind: 'ranged', dmg: 15, cd: 0.8, pspd: 180, prange: 260, pierce: 6, pk: 'orb', pr: 5, desc: 'Un orbe lento que atraviesa todo a su paso.' },
+  repetidora: { name: 'Ballesta de repetición', slot: 'arma', kind: 'ranged', dmg: 9, cd: 0.7, n: 3, spread: 0.08, pspd: 420, prange: 280, pk: 'arrow', desc: 'Tres virotes casi juntos.' },
+  buscador:  { name: 'Orbe buscador', slot: 'arma', kind: 'ranged', dmg: 18, cd: 1, pspd: 150, prange: 300, homing: true, explode: 30, pk: 'orb', pr: 4, desc: 'Persigue al enemigo y explota.' },
+  chakram:   { name: 'Chakram', slot: 'arma', kind: 'ranged', dmg: 10, cd: 0.6, n: 2, spread: 0.5, pspd: 300, prange: 240, boom: true, pk: 'disc', pr: 4, desc: 'Dos aros que van y regresan.' },
+  arpon:     { name: 'Arpón', slot: 'arma', kind: 'ranged', dmg: 20, cd: 0.9, pspd: 400, prange: 260, kb: -160, pk: 'arrow', pr: 4, desc: 'Jala hacia ti al enemigo que toca.' },
+  rayo:      { name: 'Vara de rayos', slot: 'arma', kind: 'ranged', dmg: 3, cd: 0.1, pspd: 500, prange: 150, pk: 'spark', desc: 'Un chorro de chispas: diez por segundo, a corta distancia.' },
+  canon:     { name: 'Cañón de mano', slot: 'arma', kind: 'ranged', dmg: 30, cd: 1.6, pspd: 300, prange: 200, explode: 60, kb: 150, pk: 'orb', pr: 5, desc: 'La explosión más grande. Muy lento.' },
+  boleadoras: { name: 'Boleadoras', slot: 'arma', kind: 'ranged', dmg: 10, cd: 0.7, pspd: 280, prange: 200, stun: 0.8, pk: 'stone', pr: 4, desc: 'Aturde casi un segundo a quien toca.' },
+
+  capucha:   { name: 'Capucha', slot: 'cabeza', arm: 3, mov: 2 },
+  casco:     { name: 'Casco', slot: 'cabeza', arm: 6 },
+  yelmo:     { name: 'Yelmo', slot: 'cabeza', arm: 9, mov: -2 },
+  tunica:    { name: 'Túnica', slot: 'pecho', arm: 5, hp: 10, mov: 3 },
+  cota:      { name: 'Cota', slot: 'pecho', arm: 10, hp: 15 },
+  coraza:    { name: 'Coraza', slot: 'pecho', arm: 15, hp: 20, mov: -3 },
+  sandalias: { name: 'Sandalias', slot: 'pies', arm: 2, mov: 5 },
+  botas:     { name: 'Botas', slot: 'pies', arm: 4, mov: 2 },
+  grebas:    { name: 'Grebas', slot: 'pies', arm: 7, mov: -1 },
+  sombrero:  { name: 'Sombrero', slot: 'cabeza', arm: 2, luck: 5 },
+  corona:    { name: 'Corona', slot: 'cabeza', arm: 4, powerPct: 10 },
+  mascara:   { name: 'Máscara', slot: 'cabeza', arm: 3, critPct: 4 },
+  jubon:     { name: 'Jubón', slot: 'pecho', arm: 7, spdPct: 4 },
+  escamas:   { name: 'Cota de escamas', slot: 'pecho', arm: 12, hp: 10, block: 3 },
+  escarpes:  { name: 'Escarpes', slot: 'pies', arm: 5, mov: 3, critPct: 2 },
+  tiara:     { name: 'Tiara', slot: 'cabeza', regen: 0.6, luck: 3 },
+  cuernos:   { name: 'Casco con cuernos', slot: 'cabeza', arm: 7, dmgPct: 3 },
+  turbante:  { name: 'Turbante', slot: 'cabeza', arm: 2, spdPct: 4 },
+  peto:      { name: 'Peto de cuero', slot: 'pecho', arm: 6, mov: 2, critPct: 2 },
+  tabardo:   { name: 'Tabardo', slot: 'pecho', arm: 8, luck: 4 },
+  placas:    { name: 'Armadura de placas', slot: 'pecho', arm: 18, hp: 25, mov: -5 },
+  zapatillas: { name: 'Zapatillas', slot: 'pies', arm: 1, mov: 7 },
+  espuelas:  { name: 'Botas con espuelas', slot: 'pies', arm: 5, dmgPct: 3 },
+  // mano izquierda: escudos. block = probabilidad de bloquear un golpe por completo.
+  rodela:    { name: 'Rodela', slot: 'mano', arm: 3, block: 6 },
+  escudo:    { name: 'Escudo', slot: 'mano', arm: 6, block: 10 },
+  paves:     { name: 'Pavés', slot: 'mano', arm: 10, block: 15, mov: -3 },
+  broquel:   { name: 'Broquel', slot: 'mano', arm: 2, block: 4, spdPct: 4 },
+  torre:     { name: 'Escudo torre', slot: 'mano', arm: 14, block: 20, mov: -6 },
+  guantes:      { name: 'Guantes', slot: 'guantes', arm: 1, spdPct: 5 },
+  guanteletes:  { name: 'Guanteletes', slot: 'guantes', arm: 4, dmgPct: 4 },
+  manoplas:     { name: 'Manoplas', slot: 'guantes', arm: 6, critPct: 3 },
+  mitones:      { name: 'Mitones', slot: 'guantes', arm: 2, luck: 4 },
+  garfios:      { name: 'Guantes de garfio', slot: 'guantes', arm: 3, leechPct: 1.5 },
+  capa:      { name: 'Capa', slot: 'capa', mov: 4 },
+  capote:    { name: 'Capote', slot: 'capa', hp: 20, regen: 0.5 },
+  manto:     { name: 'Manto', slot: 'capa', arm: 2, luck: 6 },
+  estola:    { name: 'Estola', slot: 'capa', powerPct: 8 },
+  pieles:    { name: 'Capa de pieles', slot: 'capa', arm: 4, hp: 15 },
+
+  anillo:    { name: 'Anillo', slot: 'anillo', dmgPct: 6 },
+  amuleto:   { name: 'Amuleto', slot: 'amuleto', hp: 15 },
+  talisman:  { name: 'Talismán', slot: 'talisman', luck: 10 },
+  sortija:   { name: 'Sortija', slot: 'anillo', critPct: 5 },
+  sello:     { name: 'Sello', slot: 'anillo', hp: 25 },
+  collar:    { name: 'Collar', slot: 'amuleto', regen: 0.8 },
+  medallon:  { name: 'Medallón', slot: 'amuleto', powerPct: 12 },
+  fetiche:   { name: 'Fetiche', slot: 'talisman', leechPct: 2 },
+  herradura: { name: 'Herradura', slot: 'talisman', luck: 14, mov: 2 },
+  alianza:   { name: 'Alianza', slot: 'anillo', regen: 0.6, hp: 10 },
+  ojo:       { name: 'Ojo de cristal', slot: 'amuleto', critPct: 4, luck: 4 }
+};
+G.BASE_KEYS = Object.keys(G.BASES);
+G.WPN_KEYS = G.BASE_KEYS.filter(function (k) { return G.BASES[k].slot === 'arma'; });
+G.ARM_KEYS = G.BASE_KEYS.filter(function (k) { const s = G.BASES[k].slot; return s === 'cabeza' || s === 'pecho' || s === 'pies' || s === 'mano' || s === 'guantes' || s === 'capa'; });
+G.ACC_KEYS = G.BASE_KEYS.filter(function (k) { const s = G.BASES[k].slot; return s === 'anillo' || s === 'amuleto' || s === 'talisman'; });
+// Sin arma equipada se pelea a puños.
+G.FIST = { name: 'Puños', slot: 'arma', kind: 'melee', dmg: 4, cd: 0.4, range: 18, arc: 1.6, kb: 30 };
+
+// ---------- Atributos extra (afijos) ----------
+// scale: cuánto crece con el nivel del objeto (exponente sobre G.LV).
+G.AFFIXES = {
+  dmg:   { stat: 'dmg', min: 5, max: 25, title: 'de la Furia', fmt: function (v) { return '+' + v + '% de daño'; } },
+  spd:   { stat: 'spd', min: 4, max: 18, title: 'del Vendaval', fmt: function (v) { return '+' + v + '% de velocidad de ataque'; } },
+  crit:  { stat: 'crit', min: 3, max: 15, title: 'del Verdugo', fmt: function (v) { return '+' + v + '% de probabilidad de crítico'; } },
+  hp:    { stat: 'maxHp', min: 10, max: 45, scale: 1, title: 'del Titán', fmt: function (v) { return '+' + v + ' de vida'; } },
+  arm:   { stat: 'arm', min: 2, max: 9, scale: 1, title: 'del Baluarte', fmt: function (v) { return '+' + v + ' de armadura'; } },
+  mov:   { stat: 'mov', min: 3, max: 10, title: 'del Lobo', fmt: function (v) { return '+' + v + '% de velocidad de movimiento'; } },
+  luck:  { stat: 'luck', min: 5, max: 30, title: 'del Trébol', fmt: function (v) { return '+' + v + '% de suerte'; } },
+  leech: { stat: 'leech', min: 1, max: 5, title: 'del Vampiro', fmt: function (v) { return '+' + v + '% de robo de vida'; } },
+  regen: { stat: 'regen', min: 0.5, max: 2.5, scale: 0.5, dec: true, title: 'del Manantial', fmt: function (v) { return '+' + v + ' de vida por segundo'; } },
+  power: { stat: 'power', min: 10, max: 40, title: 'del Alquimista', fmt: function (v) { return '+' + v + '% al poder del material'; } }
+};
+G.AFFIX_KEYS = Object.keys(G.AFFIXES);
+
+// ---------- Enemigos ----------
+// ai: melee | charger | ranged | brute | boss. pack = [mín, máx] por grupo.
+// held = [tipo de arma, material] que se le dibuja en la mano (solo es apariencia).
+// en = cómo se llama su versión élite. heldE = el arma que trae el élite.
+const SKIN = '#e8b890';
+G.ENEMIES = {
+  limo:     { name: 'Limo', en: 'Limo rey', pl: 'Limos', tpl: 'slime', pal: { b: '#5fcf5f', w: '#c8ffc8', e: '#12301a' }, hp: 26, dmg: 6, spd: 36, ai: 'melee', range: 10, cd: 1.1, wind: 0.35, aggro: 80, leash: 180, xp: 6, r: 6, pack: [2, 3] },
+  limot:    { name: 'Limo tóxico', en: 'Limo pestilente', pl: 'Limos tóxicos', tpl: 'slime', pal: { b: '#a05fd0', w: '#e8c8ff', e: '#24103a' }, hp: 34, dmg: 8, spd: 42, ai: 'melee', range: 10, cd: 1, wind: 0.35, aggro: 90, leash: 190, xp: 8, r: 6, pack: [2, 4] },
+  lobo:     { name: 'Lobo', en: 'Lobo alfa', pl: 'Lobos', beast: 'lobo', tpl: 'wolf', pal: { b: '#8a8a96', e: '#ffd84a', w: '#c8c8d0' }, hp: 30, dmg: 8, spd: 62, ai: 'charger', aggro: 110, leash: 240, xp: 9, r: 6, pack: [2, 3] },
+  bandido:  { name: 'Bandido', en: 'Capitán bandido', heldE: ['sable', 4], pl: 'Bandidos', tpl: 'human', held: ['espada', 0], head: 'mask', pal: { h: '#a83232', b: '#6a5a48', d: '#3a3028', l: '#4a4038', s: SKIN }, hp: 44, dmg: 9, spd: 50, ai: 'melee', range: 13, cd: 0.9, wind: 0.4, aggro: 100, leash: 230, xp: 12, r: 6, pack: [2, 3], flee: true },
+  arquero:  { name: 'Bandido arquero', en: 'Arquero veterano', heldE: ['arcolargo', 4], pl: 'Bandidos arqueros', tpl: 'human', held: ['arco', 1], pal: { h: '#3a7a3a', b: '#4a5a3a', d: '#2a3020', l: '#3a4030', s: SKIN }, hp: 30, dmg: 8, spd: 46, ai: 'ranged', keep: 95, cd: 1.7, wind: 0.45, pspd: 150, aggro: 130, leash: 240, xp: 12, r: 6, pack: [1, 2], pc: '#e8d8a0' },
+  osario:   { name: 'Osario', en: 'Osario guardián', heldE: ['alabarda', 2], pl: 'Osarios', tpl: 'human', held: ['hacha', 0], head: 'skull', pal: { h: '#e8e8d8', b: '#6a5a70', d: '#3a3040', l: '#c8c8b8', s: '#e8e8d8', a: '#e8e8d8' }, hp: 50, dmg: 10, spd: 48, ai: 'melee', range: 13, cd: 0.9, wind: 0.38, aggro: 105, leash: 230, xp: 14, r: 6, pack: [2, 3] },
+  brujo:    { name: 'Brujo', en: 'Archibrujo', heldE: ['baston', 7], pl: 'Brujos', tpl: 'human', held: ['baston', 5], head: 'hat', pal: { h: '#6a3aa8', b: '#4a2a78', d: '#f2c230', l: '#3a2060', s: '#b8e0b0' }, hp: 36, dmg: 9, spd: 42, ai: 'ranged', keep: 105, cd: 2.2, wind: 0.6, pspd: 95, n: 3, spread: 0.5, aggro: 135, leash: 240, xp: 16, r: 6, pack: [1, 2], pc: '#d070ff' },
+  bruto:    { name: 'Bruto', en: 'Bruto carnicero', heldE: ['martillo', 4], pl: 'Brutos', tpl: 'human', held: ['martillo', 0], scale: 1.5, pal: { h: '#d8a070', b: '#7a2a2a', d: '#2a1a1a', l: '#4a3a30', s: '#d8a070' }, hp: 130, dmg: 16, spd: 34, ai: 'brute', range: 20, slam: 20, cd: 1.6, wind: 0.75, aggro: 100, leash: 230, xp: 28, r: 9, pack: [1, 1] },
+  cenizo:   { name: 'Saqueador de ceniza', en: 'Caudillo de ceniza', heldE: ['mandoble', 7], pl: 'Saqueadores de ceniza', tpl: 'human', held: ['hacha', 7], head: 'helm', pal: { h: '#3a3640', b: '#5a2a1a', d: '#ff6a2a', l: '#2a2630', s: '#c8a088', e: '#ff6a2a' }, hp: 52, dmg: 11, spd: 56, ai: 'melee', range: 13, cd: 0.8, wind: 0.35, aggro: 110, leash: 240, xp: 16, r: 6, pack: [2, 3] },
+  espectro: { name: 'Espectro', en: 'Espectro aullante', pl: 'Espectros', tpl: 'ghost', pal: { b: '#b8c8e8', e: '#20203a' }, hp: 28, dmg: 10, spd: 60, ai: 'melee', ghost: true, range: 11, cd: 0.8, wind: 0.3, aggro: 120, leash: 250, xp: 14, r: 6, pack: [2, 3] },
+  jefe:     { name: 'Señor del Yermo', pl: 'Señor del Yermo', tpl: 'human', held: ['mandoble', 7], head: 'horns', scale: 2.3, pal: { h: '#1a1024', b: '#3a2a4a', d: '#ff6a2a', l: '#1a1024', s: '#ff8a3a', e: '#ffffff', y: '#e8e0c8' }, hp: 2500, dmg: 20, spd: 40, ai: 'boss', range: 26, slam: 26, cd: 1.4, wind: 0.8, aggro: 150, leash: 260, xp: 400, r: 14, boss: true, pc: '#ff8a3a' },
+  // --- agregados en la Fase 2 ---
+  jabali:   { name: 'Jabalí', en: 'Jabalí furioso', pl: 'Jabalíes', beast: 'jabali', tpl: 'boar', pal: { b: '#7a5a40', w: '#f0e8d0', e: '#1a1018' }, hp: 48, dmg: 10, spd: 54, ai: 'charger', aggro: 95, leash: 230, xp: 12, r: 7, pack: [1, 2] },
+  ciervo:   { name: 'Ciervo', pl: 'Ciervos', beast: 'ciervo', neutral: true, tpl: 'deer', pal: { b: '#b8875a', w: '#f0e0c8', e: '#1a1018', y: '#e8e0c8' }, hp: 36, dmg: 5, spd: 78, ai: 'skittish', aggro: 70, leash: 320, xp: 8, r: 6, pack: [1, 3] },
+  arana:    { name: 'Araña', en: 'Araña matriarca', pl: 'Arañas', beast: 'arana', tpl: 'spider', pal: { b: '#3a3040', w: '#6a5a70', e: '#e83a3a' }, hp: 22, dmg: 7, spd: 66, ai: 'melee', range: 10, cd: 0.7, wind: 0.28, aggro: 100, leash: 220, xp: 8, r: 5, pack: [3, 5] },
+  cazador:  { name: 'Cazador furtivo', en: 'Cazador veterano', heldE: ['mosquete', 4], pl: 'Cazadores furtivos', tpl: 'human', held: ['ballesta', 0], pal: { h: '#5a6a3a', b: '#5a4a34', d: '#2a2418', l: '#3a3428', s: SKIN }, hp: 40, dmg: 16, spd: 44, ai: 'ranged', keep: 120, cd: 2.6, wind: 0.7, pspd: 230, aggro: 150, leash: 250, xp: 16, r: 6, pack: [1, 2], pc: '#d8d8e0' },
+  oso:      { name: 'Oso', en: 'Oso feroz', pl: 'Osos', beast: 'oso', tpl: 'bear', pal: { b: '#6a4a34', w: '#b8906a', e: '#1a1018' }, hp: 150, dmg: 15, spd: 46, ai: 'brute', range: 16, slam: 17, cd: 1.5, wind: 0.6, aggro: 80, leash: 220, xp: 26, r: 9, pack: [1, 1] },
+  sapo:     { name: 'Sapo gigante', en: 'Sapo colosal', pl: 'Sapos gigantes', beast: 'sapo', tpl: 'toad', pal: { b: '#5a8a4a', w: '#d8e09a', e: '#1a1018' }, hp: 60, dmg: 12, spd: 40, ai: 'charger', aggro: 90, leash: 220, xp: 15, r: 7, pack: [1, 3] },
+  golem:    { name: 'Gólem de obsidiana', en: 'Gólem antiguo', heldE: ['martillo', 7], pl: 'Gólems de obsidiana', tpl: 'human', head: 'helm', held: ['maza', 7], scale: 1.7, pal: { h: '#2a2034', b: '#3a2a4a', d: '#ff6a2a', l: '#1a1024', s: '#3a2a4a', e: '#ff6a2a' }, hp: 190, dmg: 20, spd: 30, ai: 'brute', range: 22, slam: 24, cd: 1.8, wind: 0.85, aggro: 100, leash: 230, xp: 36, r: 10, pack: [1, 1] },
+  anima:    { name: 'Ánima ígnea', en: 'Ánima mayor', pl: 'Ánimas ígneas', tpl: 'ghost', ghost: true, pal: { b: '#ff8a4a', e: '#3a1008' }, hp: 30, dmg: 10, spd: 50, ai: 'ranged', keep: 100, cd: 1.5, wind: 0.4, pspd: 140, n: 2, spread: 0.3, aggro: 130, leash: 250, xp: 16, r: 6, pack: [1, 2], pc: '#ffb04a' },
+  // --- enemigos complicados: aparecen sobre todo en calabozos, guaridas y ruinas ---
+  // guard = su escudo detiene casi todo lo que le llega de frente, salvo mientras ataca o está aturdido.
+  // blast = radio de su explosión. summon = a quién invoca. pool = charco que dejan sus disparos { r, t (segundos) }.
+  // split = [en qué se divide al morir, cuántos]. keep = distancia que guarda.
+  escudero:   { name: 'Escudero', pl: 'Escuderos', en: 'Escudero real', heldE: ['mandoble', 2], tpl: 'human', head: 'helm', held: ['espada', 0], guard: true, pal: { h: '#8a94aa', b: '#5a6a8a', d: '#f2c230', l: '#3a4458', s: SKIN, e: '#1a1018', a: '#8a94aa' }, hp: 70, dmg: 12, spd: 40, ai: 'melee', range: 14, cd: 1.1, wind: 0.55, aggro: 105, leash: 230, xp: 20, r: 6, pack: [1, 2] },
+  mecha:      { name: 'Mechero', pl: 'Mecheros', en: 'Mechero loco', tpl: 'human', head: 'mask', held: ['bombas', 0], pal: { h: '#3a3030', b: '#a83a1a', d: '#ffd84a', l: '#3a2a20', s: SKIN }, hp: 22, dmg: 24, spd: 78, ai: 'bomber', blast: 30, wind: 0.75, aggro: 120, leash: 260, xp: 14, r: 6, pack: [1, 3] },
+  nigromante: { name: 'Nigromante', pl: 'Nigromantes', en: 'Gran nigromante', heldE: ['cetro', 7], tpl: 'human', head: 'hat', held: ['cetro', 3], pal: { h: '#2a2a3a', b: '#3a2a4a', d: '#7be07b', l: '#1a1a2a', s: '#c8d8c0' }, hp: 44, dmg: 9, spd: 40, ai: 'summoner', summon: 'esbirro', keep: 115, cd: 2.4, wind: 0.9, pspd: 110, aggro: 150, leash: 260, xp: 24, r: 6, pack: [1, 1], pc: '#7be07b' },
+  esbirro:    { name: 'Esbirro', pl: 'Esbirros', tpl: 'human', head: 'skull', pal: { h: '#c8c8b8', b: '#4a4a40', d: '#2a2a24', l: '#a8a898', s: '#c8c8b8', a: '#c8c8b8' }, hp: 16, dmg: 6, spd: 58, ai: 'melee', range: 12, cd: 0.9, wind: 0.35, aggro: 200, leash: 400, xp: 0, r: 5, pack: [1, 1] },
+  chaman:     { name: 'Chamán', pl: 'Chamanes', en: 'Chamán mayor', tpl: 'human', head: 'hat', held: ['baston', 3], pal: { h: '#3a7a4a', b: '#6a5a3a', d: '#e83a3a', l: '#4a3a2a', s: '#b8e0b0' }, hp: 40, dmg: 0, spd: 52, ai: 'healer', keep: 95, cd: 3.5, aggro: 140, leash: 260, xp: 22, r: 6, pack: [1, 1] },
+  sombra:     { name: 'Acechasombras', pl: 'Acechasombras', en: 'Sombra maestra', heldE: ['punal', 7], tpl: 'human', head: 'mask', held: ['daga', 7], pal: { h: '#1a1420', b: '#2a2034', d: '#8a6ac0', l: '#1a1420', s: '#8a7a9a', e: '#c070ff' }, hp: 38, dmg: 14, spd: 60, ai: 'blink', cd: 3, wind: 0.6, aggro: 130, leash: 260, xp: 22, r: 6, pack: [1, 2] },
+  escupidor:  { name: 'Escupidor', pl: 'Escupidores', en: 'Escupidor pútrido', tpl: 'toad', pal: { b: '#7a4a9a', w: '#d8c0f0', e: '#1a1018' }, hp: 46, dmg: 9, spd: 34, ai: 'ranged', keep: 110, cd: 2.2, wind: 0.5, pspd: 120, pool: { r: 20, t: 4 }, aggro: 140, leash: 240, xp: 18, r: 7, pack: [1, 2], pc: '#a05fd0' },
+  limogrande: { name: 'Limo madre', pl: 'Limos madre', en: 'Limo ancestral', tpl: 'slime', scale: 1.6, split: ['limo', 2], pal: { b: '#3f9a4f', w: '#b8f0b8', e: '#0a2010' }, hp: 90, dmg: 9, spd: 30, ai: 'melee', range: 13, cd: 1.3, wind: 0.45, aggro: 85, leash: 190, xp: 16, r: 9, pack: [1, 1] },
+  guardian: { name: 'Guardián del calabozo', pl: 'Guardianes de calabozo', tpl: 'human', head: 'horns', held: ['alabarda', 4], scale: 1.9, pal: { h: '#3a3a44', b: '#5a2a2a', d: '#ffd84a', l: '#2a2a30', s: '#c8a088', e: '#ff3a3a', y: '#ffd84a' }, hp: 520, dmg: 17, spd: 44, ai: 'boss', range: 24, slam: 24, cd: 1.5, wind: 0.8, aggro: 170, leash: 420, xp: 150, r: 12, boss: true, mini: true, pc: '#ffb04a', pack: [1, 1] },
+  // --- la segunda dimensión (El Reverso) ---
+  limoab:    { name: 'Limo abisal', en: 'Limo del vacío', pl: 'Limos abisales', tpl: 'slime', pal: { b: '#3ad0c8', w: '#c8fff8', e: '#083a3a' }, hp: 30, dmg: 7, spd: 44, ai: 'melee', range: 10, cd: 1, wind: 0.32, aggro: 90, leash: 190, xp: 8, r: 6, pack: [2, 4] },
+  acechador: { name: 'Acechador', en: 'Acechador alfa', pl: 'Acechadores', beast: 'acechador', tpl: 'wolf', pal: { b: '#5a3a7a', e: '#7affd0', w: '#9a7ac0' }, hp: 34, dmg: 9, spd: 70, ai: 'charger', aggro: 120, leash: 250, xp: 10, r: 6, pack: [2, 3] },
+  cultista:  { name: 'Cultista', en: 'Sumo cultista', heldE: ['baston', 5], pl: 'Cultistas', tpl: 'human', head: 'hat', held: ['baston', 6], pal: { h: '#2a6a7a', b: '#1a3a5a', d: '#7fd8f0', l: '#14283a', s: '#c8b8e0' }, hp: 38, dmg: 9, spd: 44, ai: 'ranged', keep: 105, cd: 2, wind: 0.55, pspd: 105, n: 3, spread: 0.5, aggro: 140, leash: 250, xp: 16, r: 6, pack: [1, 2], pc: '#7fd8f0' },
+  vigia:     { name: 'Vigía', en: 'Vigía mayor', heldE: ['arcolargo', 6], pl: 'Vigías', tpl: 'human', head: 'helm', held: ['ballesta', 2], pal: { h: '#8a94aa', b: '#4a3a6a', d: '#cfd8e8', l: '#2a2440', s: '#c8b8e0', e: '#7affd0' }, hp: 42, dmg: 16, spd: 44, ai: 'ranged', keep: 125, cd: 2.4, wind: 0.65, pspd: 240, aggro: 155, leash: 260, xp: 18, r: 6, pack: [1, 2], pc: '#e8e8ff' },
+  caballero: { name: 'Caballero hueco', en: 'Caballero maldito', heldE: ['alabarda', 6], pl: 'Caballeros huecos', tpl: 'human', head: 'helm', held: ['mandoble', 6], pal: { h: '#6a7a9a', b: '#3a4a6a', d: '#7fd8f0', l: '#2a3450', s: '#6a7a9a', e: '#7fd8f0' }, hp: 62, dmg: 12, spd: 52, ai: 'melee', range: 15, cd: 0.9, wind: 0.4, aggro: 115, leash: 240, xp: 18, r: 6, pack: [2, 3] },
+  coloso:    { name: 'Coloso', en: 'Coloso antiguo', heldE: ['martillo', 7], pl: 'Colosos', tpl: 'human', head: 'skull', held: ['martillo', 5], scale: 1.7, pal: { h: '#d8d0f0', b: '#4a2a6a', d: '#b070ff', l: '#2a1840', s: '#d8d0f0', a: '#6a4a9a' }, hp: 200, dmg: 20, spd: 32, ai: 'brute', range: 22, slam: 24, cd: 1.7, wind: 0.8, aggro: 105, leash: 230, xp: 38, r: 10, pack: [1, 1] },
+  fatuo:     { name: 'Fuego fatuo', en: 'Fuego fatuo mayor', pl: 'Fuegos fatuos', tpl: 'ghost', ghost: true, pal: { b: '#7affd0', e: '#083a2a' }, hp: 28, dmg: 10, spd: 58, ai: 'ranged', keep: 95, cd: 1.3, wind: 0.35, pspd: 150, n: 2, spread: 0.35, aggro: 130, leash: 250, xp: 16, r: 6, pack: [2, 3], pc: '#7affd0' },
+  reina:     { name: 'Reina del Reverso', pl: 'Reina del Reverso', tpl: 'human', head: 'horns', held: ['guadana', 6], scale: 2.4, pal: { h: '#e8f4ff', b: '#2a4a7a', d: '#7fd8f0', l: '#1a2a4a', s: '#c8e0ff', e: '#ff5ad0', y: '#7fd8f0' }, hp: 2800, dmg: 22, spd: 44, ai: 'boss', range: 26, slam: 26, cd: 1.3, wind: 0.75, aggro: 150, leash: 260, xp: 500, r: 14, boss: true, pc: '#7fd8f0', pack: [1, 1] }
+};
+
+// ---------- Mundos y zonas ----------
+// Cada mundo tiene una zona segura (índice 0) y 4 zonas de dos niveles cada una.
+// spawn = [tipo de enemigo, peso]. mats = peso de cada uno de los 8 materiales al soltar botín.
+// dens = qué bestias domables puede haber en las guaridas de la zona.
+// pal = colores del suelo y la vegetación (null = los normales).
+G.WORLDS = [
+  { name: 'Las Ocho Vetas', seed: 8, camp: true, boss: 'jefe', pal: null,
+    zones: [
+      { name: 'Campamento', sub: 'Zona segura' },
+      { name: 'Pradera del Alba', sub: 'Niveles 1-2', dens: ['lobo', 'jabali', 'ciervo'], spawn: [['limo', 5], ['lobo', 3], ['bandido', 2], ['jabali', 2], ['ciervo', 2], ['limogrande', 1]], mats: [50, 34, 8, 6, 1.2, 0.5, 0.2, 0.1], camp: ['bandido', 'arquero'] },
+      { name: 'Bosque Susurrante', sub: 'Niveles 3-4', dens: ['lobo', 'arana', 'oso', 'ciervo'], spawn: [['lobo', 3], ['bandido', 4], ['arquero', 2], ['arana', 3], ['cazador', 2], ['oso', 1], ['ciervo', 1], ['limo', 1], ['limogrande', 1], ['escudero', 1], ['mecha', 1]], mats: [22, 22, 24, 22, 5, 3, 1.5, 0.5], camp: ['bandido', 'cazador'] },
+      { name: 'Ciénaga Marchita', sub: 'Niveles 5-6', dens: ['sapo', 'arana', 'oso'], spawn: [['osario', 4], ['brujo', 2], ['bruto', 2], ['limot', 3], ['sapo', 3], ['arana', 1], ['oso', 1], ['nigromante', 2], ['escupidor', 2], ['chaman', 1], ['escudero', 1]], mats: [10, 10, 16, 16, 22, 18, 6, 2], camp: ['osario', 'brujo'] },
+      { name: 'Yermo de Obsidiana', sub: 'Niveles 7-8', dens: ['oso', 'arana'], spawn: [['espectro', 4], ['brujo', 2], ['bruto', 2], ['cenizo', 3], ['golem', 2], ['anima', 3], ['sombra', 2], ['mecha', 2], ['nigromante', 1], ['escudero', 2]], mats: [5, 5, 9, 9, 17, 17, 22, 16], camp: ['cenizo', 'brujo'] }
+    ] },
+  { name: 'El Reverso', seed: 88, camp: false, boss: 'reina',
+    pal: { ground: ['#6a4a9a', '#6a4a9a', '#1a6a7a', '#8a7a9a', '#7a2a4a', '#3a5a6a', '#1a3a4a', '#b8c4d8', '#3ad0e0', '#7a6a8a', '#1a1a2a', '#8a8a94'],
+      leaves: ['#8a3ac0', '#a04ad0', '#6a2aa0', '#b05ad8'], pine: ['#8a2a4a', '#a03a50', '#6a1a3a'], fruit: '#7affd0', trunk: '#3a2a4a', dead: '#5a6a7a', crystal: ['#3a6a9a', '#1a3a5a', '#c8f0ff', '#7fd8f0'] },
+    zones: [
+      { name: 'Claro del Portal', sub: 'Zona segura' },
+      { name: 'Pradera Violeta', sub: 'Niveles 1-2', dens: ['acechador'], spawn: [['limoab', 5], ['acechador', 3], ['cultista', 2], ['escudero', 2], ['mecha', 1]], mats: [6, 6, 14, 14, 20, 20, 12, 8], camp: ['caballero', 'cultista'] },
+      { name: 'Bosque Carmesí', sub: 'Niveles 3-4', dens: ['acechador'], spawn: [['acechador', 3], ['caballero', 3], ['vigia', 3], ['cultista', 2], ['sombra', 2], ['chaman', 1]], mats: [4, 4, 10, 10, 20, 20, 18, 14], camp: ['caballero', 'vigia'] },
+      { name: 'Marisma Sombría', sub: 'Niveles 5-6', dens: ['acechador'], spawn: [['caballero', 3], ['fatuo', 3], ['coloso', 2], ['limoab', 2], ['vigia', 2], ['nigromante', 2], ['escupidor', 2], ['sombra', 1]], mats: [2, 2, 8, 8, 18, 20, 22, 20], camp: ['caballero', 'cultista'] },
+      { name: 'Glaciar Roto', sub: 'Niveles 7-8', dens: ['acechador'], spawn: [['fatuo', 4], ['coloso', 3], ['caballero', 3], ['cultista', 2], ['sombra', 2], ['mecha', 2], ['escudero', 2], ['nigromante', 1]], mats: [1, 1, 5, 5, 14, 18, 28, 28], camp: ['caballero', 'vigia'] }
+    ] }
+];
+G.wi = 0;                       // mundo en el que estás (0 y 1 = los de G.WORLDS; 2 = dentro de un calabozo)
+G.ZONES = G.WORLDS[0].zones;    // zonas del mundo actual
+// Cuánto multiplica el nivel de un enemigo su vida y su daño. En El Reverso todo arranca más fuerte.
+G.enemyMult = function (lvl) { return G.tier() === 0 ? G.LV[lvl - 1] : 5 * Math.pow(1.17, lvl - 1); };
+
+// ---------- Bestias que se pueden domar ----------
+// food = lo que comen. chance = probabilidad de domarlas cuando están débiles.
+// mount = % de velocidad extra al montarlas. atk y cd = fuerza y ritmo cuando pelean como compañeras.
+// Solo se doman las bestias especiales que viven en guaridas, custodiadas por animales normales de su especie.
+// den = nombre de la bestia de guarida. dpal = sus colores.
+G.BEASTS = {
+  lobo:      { name: 'Lobo', den: 'Lobo plateado', dpal: { b: '#c8d0e0', e: '#3a78c8', w: '#ffffff' }, food: 'carne', chance: 0.35, mount: 30, atk: 1, cd: 0.9 },
+  jabali:    { name: 'Jabalí', den: 'Jabalí colmilludo', dpal: { b: '#4a3a34', w: '#fff6d8', e: '#e83a3a' }, food: 'bayas', chance: 0.4, mount: 28, atk: 1.2, cd: 1.2 },
+  ciervo:    { name: 'Ciervo', den: 'Ciervo blanco', dpal: { b: '#f0ece0', w: '#ffffff', e: '#1a1018', y: '#d8c8a0' }, food: 'bayas', chance: 0.3, mount: 55, atk: 0.5, cd: 1 },
+  arana:     { name: 'Araña', den: 'Araña tejedora', dpal: { b: '#5a2a6a', w: '#b070ff', e: '#ffd84a' }, food: 'carne', chance: 0.3, mount: 22, atk: 0.7, cd: 0.5 },
+  oso:       { name: 'Oso', den: 'Oso viejo', dpal: { b: '#8a8478', w: '#c8c0b0', e: '#1a1018' }, food: 'carne', chance: 0.2, mount: 18, atk: 1.9, cd: 1.3 },
+  sapo:      { name: 'Sapo gigante', den: 'Sapo dorado', dpal: { b: '#d8a830', w: '#fff0a0', e: '#1a1018' }, food: 'hongos', chance: 0.3, mount: 35, atk: 1.1, cd: 1.1 },
+  acechador: { name: 'Acechador', den: 'Acechador sombrío', dpal: { b: '#1a1a2a', e: '#ff5ad0', w: '#4a4a6a' }, food: 'carne', chance: 0.2, mount: 45, atk: 1.5, cd: 0.8 }
+};
+G.MYTHIC_ODDS = 40;    // una bestia de guarida de cada 40 aparece en su forma mítica
+G.DEN_HP = 2.2;        // la bestia de guarida aguanta más que un animal normal
+G.TAME_HP = 0.35;      // hay que bajarla a menos de 35% de vida para poder domarla
+
+// ---------- Recursos que se recolectan ----------
+G.MATL = {
+  madera:  { name: 'Madera', from: 'Árboles (apunta a uno y presiona E)' },
+  piedra:  { name: 'Piedra', from: 'Rocas' },
+  bayas:   { name: 'Bayas', from: 'Arbustos y las parcelas de tu granja' },
+  carne:   { name: 'Carne', from: 'La sueltan los animales, y la da tu corral' },
+  hongos:  { name: 'Hongos', from: 'Hongos del bosque y la ciénaga, y las parcelas de tu granja' },
+  cristal: { name: 'Cristal', from: 'Cristales del Yermo y del Reverso' },
+  manjar:  { name: 'Manjar', from: 'Se cocina en tu casa o se cosecha de la raíz dorada. Sirve para domar bestias míticas' }
+};
+G.MATL_KEYS = Object.keys(G.MATL);
+// Qué da cada cosa del mapa: [recurso, golpes necesarios, mínimo, máximo, verbo]
+G.HARVEST_OBJ = { 1: ['madera', 3, 1, 1, 'Talar'], 3: ['madera', 3, 1, 1, 'Talar'], 4: ['madera', 3, 1, 1, 'Talar'], 2: ['piedra', 4, 1, 1, 'Picar'], 5: ['cristal', 5, 1, 1, 'Picar'] };
+G.HARVEST_DECO = { 5: ['bayas', 1, 1, 1, 'Recoger'], 4: ['hongos', 1, 1, 1, 'Recoger'], 12: ['hongos', 1, 1, 1, 'Recoger'] };
+G.REGROW = 300; // segundos para que vuelva a crecer lo recolectado
+
+// ---------- Recetas (se hacen en tu casa) ----------
+// give: potions, mat (recurso), buff (efecto temporal) o item (objeto al azar de esa clase).
+G.RECIPES = [
+  { id: 'pocion', name: 'Poción', desc: 'Cura el 40% de tu vida.', cost: { hongos: 3, bayas: 2 }, give: { potions: 1 } },
+  { id: 'manjar', name: 'Manjar', desc: 'Comida irresistible: duplica la probabilidad de domar y es lo único que aceptan las bestias míticas.', cost: { bayas: 3, carne: 2, hongos: 2 }, give: { mat: 'manjar' } },
+  { id: 'tonico', name: 'Tónico de furia', desc: '+25% de daño durante 3 minutos.', cost: { hongos: 2, cristal: 1 }, give: { buff: 'furia', t: 180 } },
+  { id: 'caldo', name: 'Caldo del viajero', desc: '+20% de velocidad durante 3 minutos.', cost: { carne: 2, bayas: 2 }, give: { buff: 'viento', t: 180 } },
+  { id: 'arma', name: 'Forjar un arma', desc: 'Un arma al azar del nivel de la zona más lejana a la que has llegado.', cost: { madera: 8, piedra: 8 }, give: { item: 'wpn' } },
+  { id: 'armadura', name: 'Forjar una armadura', desc: 'Una pieza de armadura al azar de ese mismo nivel.', cost: { madera: 4, piedra: 12 }, give: { item: 'arm' } },
+  { id: 'joya', name: 'Tallar una joya', desc: 'Un anillo, amuleto o talismán, al menos Poco común.', cost: { cristal: 6, piedra: 6 }, give: { item: 'acc', minRar: 1 } }
+];
+// Efectos temporales.
+G.BUFFS = {
+  furia:     { name: 'Furia', desc: '+25% de daño', c: '#ff6a4a' },
+  viento:    { name: 'Viento', desc: '+20% de velocidad', c: '#7fd8f0' },
+  bendicion: { name: 'Bendición', desc: '+15% de daño y te curas 2% por segundo', c: '#ffd84a' },
+  descanso:  { name: 'Descansado', desc: '+20% de experiencia', c: '#7be07b' }
+};
+
+// ---------- Tu casa y tu huerto (se mejoran con recursos) ----------
+G.HOME = {
+  casa: [
+    { name: 'Cabaña', cost: {}, perks: ['Recetas: cocinar y forjar con lo que recolectas'] },
+    { name: 'Casa', cost: { madera: 20, piedra: 10 }, stash: 20, rest: true, perks: ['Descansar: te cura y da +20% de experiencia por 10 minutos', 'Baúl +20 espacios'] },
+    { name: 'Casona', cost: { madera: 60, piedra: 40, cristal: 5 }, stash: 60, rest: true, disc: 0.75, perks: ['Baúl +60 espacios en total', 'Las recetas cuestan 25% menos'] }
+  ],
+  // el huerto da parcelas: en cada una eliges qué sembrar
+  huerto: [
+    { name: 'Sin huerto', cost: {}, perks: [] },
+    { name: 'Huerto chico', cost: { madera: 10 }, plots: 2, perks: ['2 parcelas para sembrar lo que elijas'] },
+    { name: 'Huerto', cost: { madera: 30, piedra: 15 }, plots: 4, perks: ['4 parcelas'] },
+    { name: 'Huerto grande', cost: { madera: 80, piedra: 40 }, plots: 6, perks: ['6 parcelas'] }
+  ],
+  // el corral da carne con el tiempo
+  corral: [
+    { name: 'Sin corral', cost: {}, perks: [] },
+    { name: 'Corral', cost: { madera: 25, piedra: 10 }, rate: 1, cap: 15, perks: ['Da 1 de carne cada 2 minutos (guarda hasta 15)'] },
+    { name: 'Corral grande', cost: { madera: 60, piedra: 30 }, rate: 2, cap: 30, perks: ['Da 2 de carne cada 2 minutos (guarda hasta 30)'] }
+  ]
+};
+// Lo que se puede sembrar: cuánto tarda (segundos de juego) y cuánto da. gives = recurso que entrega, si no es el mismo.
+G.CROPS = {
+  bayas:  { name: 'Bayas', secs: 120, n: 4 },
+  hongos: { name: 'Hongos', secs: 180, n: 3 },
+  raiz:   { name: 'Raíz dorada', gives: 'manjar', secs: 600, n: 1 }
+};
+G.home = { casa: 1, huerto: 0, corral: 0, plots: [], stock: { bayas: 0, hongos: 0, carne: 0 } };
+G.mats = {};            // recursos que traes (no ocupan mochila)
+G.beasts = [];          // bestias domadas: { sp, mythic, mult, name }
+G.beastUse = { mount: -1, comp: -1 };  // cuál montas y cuál te acompaña (índices de G.beasts)
+G.homeStat = function (kind, key, def) {
+  let v = def;
+  for (let i = 0; i < (G.home[kind] | 0) + (kind === 'casa' ? 0 : 1) && i < G.HOME[kind].length; i++) if (G.HOME[kind][i][key] !== undefined) v = G.HOME[kind][i][key];
+  return v;
+};
+G.stableMax = function () { return 4 + 2 * G.camp.lvl; };
+
+// ---------- Compañeros que se contratan en la taberna ----------
+// kind: melee (pelea de cerca), ranged (dispara), healer (te cura). atk y cd = fuerza y ritmo.
+// Cada uno sube hasta nivel 5; cada nivel le da 25% más de daño (y de curación).
+G.ALLIES = {
+  guerrera:  { name: 'Guerrera', role: 'Pelea cuerpo a cuerpo junto a ti', cost: 400, kind: 'melee', atk: 1.3, cd: 0.8, head: 'helm', held: ['espada', 0], pal: { h: '#9aa3ad', b: '#3a6ab0', d: '#f2c230', l: '#4a4a54', s: '#e8b890', e: '#1a1018', a: '#9aa3ad' } },
+  arquero:   { name: 'Arquero', role: 'Dispara flechas desde lejos', cost: 600, kind: 'ranged', atk: 0.9, cd: 1, head: 'normal', held: ['arco', 1], pal: { h: '#4a6a3a', b: '#5a7a4a', d: '#3a2a1a', l: '#4a4030', s: '#e8b890' } },
+  curandera: { name: 'Curandera', role: 'Te cura cada 6 segundos y pega poco', cost: 900, kind: 'healer', atk: 0.4, cd: 1.3, heal: 0.06, head: 'hat', held: ['baston', 3], pal: { h: '#f0e8d8', b: '#3fbf7f', d: '#f2c230', l: '#2a6a4a', s: '#f0c8a0' } }
+};
+G.ALLY_MAX = 5;
+G.allies = { owned: {}, use: null };   // owned = { clave: nivel }; use = quién te acompaña
+
+// ---------- Calabozos ----------
+// Entradas repartidas por el mundo. Adentro: salas en cadena, trampas, cofres y un guardián al fondo.
+// extra = enemigos complicados que se suman a cada sala (más cuanto más adentro), con su peso.
+G.DUNGEON = { rooms: [6, 8], trapDmg: 9, trapOn: 0.8, trapEvery: 2.4,
+  extra: [['escudero', 3], ['mecha', 3], ['nigromante', 2], ['sombra', 2], ['chaman', 2], ['escupidor', 1]] };
+G.DUN_PAL = { ground: ['#4a4a58', '#4a4a58', '#2a3a5a', '#5a5466', '#3a3a48', '#44404e', '#22283a', '#4a4450', '#c0401a', '#5a5466', '#16141e', '#6e6e7c'],
+  leaves: ['#3a3a48'], pine: ['#3a3a48'], fruit: null, trunk: '#2a2630', dead: '#4a4450', crystal: ['#3a2a4a', '#1a1024', '#8a6ac0', '#ff6a2a'] };
+G.dun = null;   // calabozo en curso: { parent, x, y, lvl, cleared }
+// En qué mundo "cuenta" lo que pasa: dentro de un calabozo, el mundo desde donde entraste.
+G.tier = function () { return G.wi === 2 && G.dun ? G.dun.parent : G.wi; };
+
+// ---------- Desafíos del tablero ----------
+// Cada uno se genera según hasta dónde has llegado. n = cuántos, a escala del nivel de la zona.
+// Premios: oro, experiencia y un objeto con rareza mínima (más alta en los difíciles).
+G.CH_KINDS = ['kill', 'zone', 'elite', 'chest', 'rare', 'fuse', 'tame', 'gather', 'ruin', 'dungeon'];
+G.PITY_RARE = 30;    // si salen 30 objetos seguidos sin un Raro o mejor, el siguiente es Raro
+G.PITY_EPIC = 200;   // y si salen 200 sin un Épico, el siguiente es Épico
+
+// ---------- Niveles del campamento ----------
+// Se sube de nivel con oro en el ayuntamiento. Cada nivel puede cambiar:
+// stash (espacios del baúl), bag (espacios de la mochila), filter (activa el filtro de botín),
+// sell (multiplica lo que paga el mercader), potion (precio de la poción),
+// forge (multiplica lo que cobra la herrera), fuseUp (probabilidad de subir la rareza al fusionar).
+// Lo que un nivel no menciona se hereda del nivel anterior.
+G.CAMP = [
+  { name: 'Campamento', cost: 0, stash: 60, bag: 40, potion: 30,
+    perks: ['Baúl de 60 espacios junto a tu casa', 'La herrera fusiona 3 objetos iguales en 1 del siguiente nivel'] },
+  { name: 'Aldea', cost: 250, stash: 100, filter: true,
+    perks: ['Baúl de 100 espacios', 'Filtro de botín: lo que elijas se vende solo al recogerlo', 'El ayuntamiento pasa de carpa a casa de madera'] },
+  { name: 'Poblado', cost: 900, stash: 140, sell: 1.2, potion: 25,
+    perks: ['Baúl de 140 espacios', 'El mercader paga 20% más por tus objetos', 'Pociones a 25 de oro'] },
+  { name: 'Villa', cost: 3000, mats: { madera: 30, piedra: 30 }, stash: 180, bag: 48, forge: 0.8,
+    perks: ['Baúl de 180 espacios', 'Mochila de 48 espacios', 'La herrera cobra 20% menos', 'Ayuntamiento de piedra con torre'] },
+  { name: 'Ciudadela', cost: 9000, mats: { madera: 60, piedra: 60, cristal: 10 }, stash: 220, bag: 56, fuseUp: 0.2,
+    perks: ['Baúl de 220 espacios', 'Mochila de 56 espacios', 'Al fusionar, 20% de probabilidad de que el objeto suba de rareza'] }
+];
+// Estado del campamento, el baúl y las opciones del jugador (se guardan con la partida).
+G.camp = { lvl: 1 };
+G.stash = [];
+G.opts = { autoSell: -1 }; // rareza más alta que se vende sola al recogerla (-1 = nada)
+G.campStat = function (key, def) {
+  let v = def;
+  for (let i = 0; i < G.camp.lvl && i < G.CAMP.length; i++) if (G.CAMP[i][key] !== undefined) v = G.CAMP[i][key];
+  return v;
+};
+G.bagMax = function () { return G.campStat('bag', 40); };
+G.stashMax = function () { return G.campStat('stash', 60) + G.homeStat('casa', 'stash', 0); };
+G.hallTier = function () { return G.camp.lvl >= 4 ? 2 : G.camp.lvl >= 2 ? 1 : 0; };
+
+// ---------- Reliquias ----------
+// odds: 1 entre N por enemigo de esa zona (los élite cuentan x15). No se equipan: dan un bono permanente.
+G.RELICS = {
+  trebol:   { name: 'Trébol de Cuatro Vetas', zone: 1, odds: 800, stat: 'luck', v: 15, desc: '+15% de suerte' },
+  colmillo: { name: 'Colmillo del Primer Lobo', zone: 2, odds: 1200, stat: 'mov', v: 8, desc: '+8% de velocidad de movimiento' },
+  corazon:  { name: 'Corazón de Ciénaga', zone: 3, odds: 1500, stat: 'regen', v: 2, desc: '+2 de vida por segundo' },
+  ojo:      { name: 'Ojo del Brujo', zone: 3, odds: 2500, stat: 'crit', v: 10, desc: '+10% de probabilidad de crítico' },
+  brasa:    { name: 'Brasa Eterna', zone: 4, odds: 3000, stat: 'dmg', v: 12, desc: '+12% de daño' },
+  corona:   { name: 'Corona del Yermo', boss: true, odds: 40, stat: 'maxHp', v: 100, desc: '+100 de vida' },
+  // El Reverso (w: 1)
+  espejo:   { name: 'Espejo Roto', w: 1, zone: 1, odds: 1500, stat: 'power', v: 20, desc: '+20% al poder de los materiales' },
+  raiz:     { name: 'Raíz Carmesí', w: 1, zone: 2, odds: 2000, stat: 'leech', v: 3, desc: '+3% de robo de vida' },
+  lagrima:  { name: 'Lágrima del Glaciar', w: 1, zone: 4, odds: 3500, stat: 'spd', v: 12, desc: '+12% de velocidad de ataque' },
+  diadema:  { name: 'Diadema de la Reina', w: 1, boss: true, odds: 40, stat: 'dmg', v: 20, desc: '+20% de daño' }
+};
+
+// Frases de los aldeanos.
+G.TIPS = [
+  'Junto a los caminos hay fogatas de viajero. Enciéndelas y podrás volver a ellas desde cualquier fogata.',
+  'A un animal débil se le puede dar de comer. Si acepta, es tuyo.',
+  'Apunta a un árbol o una roca y presiona E: la madera y la piedra sirven en tu casa.',
+  'En el tablero junto al ayuntamiento hay encargos con premio.',
+  'Entre más lejos del campamento, más peligro… y mejor botín.',
+  'Dicen que la obsidiana prende fuego a lo que toca. Casi nadie ha visto una.',
+  'Cuando veas un signo rojo sobre un enemigo, muévete: está por pegar.',
+  'Los bandidos acampan junto a un cofre. Su capitán siempre trae algo bueno.',
+  'El oro no solo brilla: cada golpe revienta alrededor.',
+  'La herrera sube de nivel cualquier objeto, si traes con qué pagar.',
+  'Junta tres objetos iguales y la herrera los funde en uno mejor.',
+  'Guarda lo que no uses en el baúl de tu casa. En el ayuntamiento se mejora el campamento.',
+  'En el Yermo vive algo grande. Sigue el borde del mapa.',
+  'Un arma de hierro no hace nada raro, pero pega más duro que ninguna.',
+  'Hay reliquias que salen una vez entre miles. Revisa el Códice.',
+  'De noche se ve menos, pero el botín es el mismo. Quédate cerca de la luz.'
+];
+G.GUARD_TIPS = [
+  'Fuera de la empalizada no respondemos por ti.',
+  'Sigue el camino y llegarás a la siguiente zona.',
+  'Si te va mal, vuelve: aquí adentro nadie te toca.'
+];

@@ -1,0 +1,38 @@
+# Ocho Vetas
+
+RPG de exploración y botín para un jugador, en 2D con pixel art visto desde arriba. Todo el arte y el sonido se generan por código: no usa imágenes ni archivos de audio.
+
+## Cómo jugar
+
+Descarga la carpeta y abre `index.html` con doble clic. No necesita instalar nada.
+
+| Tecla | Acción |
+|---|---|
+| W A S D | Moverte |
+| Mouse | Apuntar |
+| Clic | Atacar |
+| Espacio | Esquivar |
+| Q | Poción |
+| E | Abrir, hablar, recolectar, domar y viajar |
+| F | Montar y desmontar |
+| Tab | Inventario |
+| C | Códice |
+| M | Mapa del mundo |
+| H | Manual |
+| N | Sonido |
+
+En celular aparecen controles táctiles: el lado izquierdo mueve y el derecho apunta y ataca.
+
+El manual completo está dentro del juego (tecla H) y se arma con los números reales, así que siempre está al día.
+
+## Qué tiene
+
+- 100 objetos base, cada uno en 8 materiales con poder propio, 8 niveles y 5 rarezas.
+- Dos mundos de 480 × 480 casillas, con 4 zonas cada uno, calabozos, ruinas, altares y guaridas.
+- 36 enemigos, con versiones élite, y tres jefes.
+- Bestias domables que sirven de montura o compañero, y compañeros que se contratan.
+- Campamento que sube de nivel, baúl, fusión de objetos, recetas, granja y desafíos.
+
+## Para quien toque el código
+
+`CLAUDE.md` explica cómo está armado y `IDEAS.md` guarda la visión, lo que trae cada versión y lo pendiente.
