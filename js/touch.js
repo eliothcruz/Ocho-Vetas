@@ -9,6 +9,8 @@
 (function () {
   const T = G.touch = { on: false, using: false, move: null, aim: null, last: 0, lastTouch: -9999 };
   const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0 || /[?&]touch\b/.test(location.search);
+  // Teléfonos y tabletas: no tienen mouse ni nada parecido, así que nunca se regresa al modo de mouse.
+  const onlyTouch = isTouch && window.matchMedia && !matchMedia('(any-pointer: fine)').matches;
   const R = 46; // radio de las palancas, en pixeles de pantalla
 
   // Hacia dónde apunta el personaje. mx, my = hacia dónde se mueve.
@@ -51,8 +53,11 @@
     const free = function (el) { return el === G.cv || el === document.body || el === sl || el === sr; }; // toques sobre el juego, no sobre un botón
     const setUsing = function (v) { if (T.using !== v) { T.using = v; document.body.classList.toggle('touch', v); if (!v) { T.move = null; T.aim = null; sync(); G.$('tip').classList.remove('sheet'); } } };
     document.addEventListener('touchstart', function () { T.lastTouch = performance.now(); setUsing(true); }, true);
+    // el navegador inventa un movimiento de mouse al soltar el dedo: se cuenta el tiempo desde ahí, no desde que empezó el toque
+    for (const ev of ['touchmove', 'touchend', 'touchcancel']) document.addEventListener(ev, function () { T.lastTouch = performance.now(); }, true);
+    if (onlyTouch) setUsing(true);
     // un movimiento de mouse de verdad (no el que el navegador inventa tras un toque) regresa al modo de mouse
-    addEventListener('mousemove', function () { if (T.using && performance.now() - T.lastTouch > 1200) setUsing(false); });
+    addEventListener('mousemove', function () { if (!onlyTouch && T.using && performance.now() - T.lastTouch > 1200) setUsing(false); });
     document.addEventListener('touchstart', function (ev) {
       if (!free(ev.target)) return;
       ev.preventDefault();

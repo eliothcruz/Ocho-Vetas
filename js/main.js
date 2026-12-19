@@ -37,12 +37,17 @@
   }
 
   function resize() {
-    cv.width = innerWidth; cv.height = innerHeight;
-    G.zoom = Math.max(2, Math.round(innerHeight / 250));
-    // en pantallas chicas la interfaz y los paneles se encogen para caber
+    // Perfil de celular: cualquier pantalla chica. Cambia la distribución de la interfaz (ver body.movil en index.html).
+    const small = Math.min(innerWidth, innerHeight) < 600;
+    document.body.classList.toggle('movil', small);
+    // El lienzo usa los pixeles reales de la pantalla (hasta 2x), así el pixel art queda nítido y cabe más mundo.
+    const dpr = G.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr);
+    G.zoom = small ? Math.max(2, Math.round(cv.height / 280)) : Math.max(2, Math.floor(Math.max(2, Math.round(innerHeight / 250)) * dpr));
+    // --us encoge los elementos fijos; --ps encoge los paneles (en celular no: ahí van a pantalla completa)
     const st = document.documentElement.style;
-    st.setProperty('--us', G.clamp(Math.min(innerWidth / 900, innerHeight / 520), 0.55, 1));
-    st.setProperty('--ps', Math.min(1, innerWidth / 900, innerHeight / 640));
+    st.setProperty('--us', small ? G.clamp(innerHeight / 620, 0.5, 1) : G.clamp(Math.min(innerWidth / 900, innerHeight / 520), 0.55, 1));
+    st.setProperty('--ps', small ? 1 : Math.min(1, innerWidth / 900, innerHeight / 640));
     G.activeR = Math.max(340, Math.hypot(cv.width, cv.height) / G.zoom / 2 + 60);
     ctx.imageSmoothingEnabled = false;
     LM = G.mk(Math.ceil(cv.width / G.zoom) + 2, Math.ceil(cv.height / G.zoom) + 2); lctx = LM.getContext('2d');
@@ -173,7 +178,7 @@
   });
   addEventListener('keyup', function (e) { I.keys[e.key.toLowerCase()] = false; });
   addEventListener('blur', function () { I.keys = {}; I.mouseDown = false; });
-  addEventListener('mousemove', function (e) { I.mx = e.clientX; I.my = e.clientY; });
+  addEventListener('mousemove', function (e) { I.mx = e.clientX * G.dpr; I.my = e.clientY * G.dpr; });
   cv.addEventListener('mousedown', function (e) { if (e.button === 0) I.mouseDown = true; });
   addEventListener('mouseup', function (e) { if (e.button === 0) I.mouseDown = false; });
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -392,6 +397,31 @@
     }
   }
 
+  // Fila del lomo de un animal: la parte de arriba de su cuerpo a media espalda (sin contar cabeza ni cuernos).
+  function seatRow(img) {
+    const w = img.width, h = img.height, d = img.getContext('2d').getImageData(0, 0, w, h).data, tops = [];
+    for (let x = Math.floor(w * 0.3); x <= Math.floor(w * 0.6); x++) {
+      let t = h;
+      for (let y = 0; y < h; y++) if (d[(y * w + x) * 4 + 3] > 40) { t = y; break; }
+      tops.push(t);
+    }
+    tops.sort(function (a, b) { return a - b; });
+    return tops[tops.length >> 1];
+  }
+  // Colores del pantalón y la bota del jugador, tomados de su propio dibujo.
+  function legColors() {
+    const sp = G.spr.player;
+    if (!sp._leg) {
+      const im = sp.side.f[0], w = im.width, h = im.height, d = im.getContext('2d').getImageData(0, 0, w, h).data;
+      const at = function (y) {
+        for (let x = (w >> 1) - 1; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 130) return 'rgb(' + d[i] + ',' + d[i + 1] + ',' + d[i + 2] + ')'; }
+        return '#5a3a2a';
+      };
+      sp._leg = [at(h - 4), at(h - 2)];
+    }
+    return sp._leg;
+  }
+
   function drawPlayer() {
     const P = G.P;
     if (P.dead) return;
@@ -406,11 +436,22 @@
       for (let i = 1; i <= 3; i++) ctx.drawImage(img, Math.round(P.x - P.dashDx * i * 7 - img.width / 2), Math.round(P.y - P.dashDy * i * 7 + 6 - img.height));
       ctx.globalAlpha = 1;
     }
-    if (mb) { // montado: el animal abajo y el jinete encima
-      if (mb.mythic) light(P.x, P.y - 4, 44, 6, 0.8, 0.6);
-      drawChar(G.beastSprite(mb), P.x, P.y + 2, face, 1, P.walkT * 1.4, P.moving, false, 1);
-      const img = face < 0 ? G.spr.player.side.ff[0] : G.spr.player.side.f[0];
-      ctx.drawImage(img, Math.round(P.x - img.width / 2 - face * 2), Math.round(P.y - 1 - img.height + (P.moving ? Math.sin(P.walkT * 22) * 0.8 : 0)), img.width, img.height - 4);
+    if (mb) { // montado: el animal crece a tamaño de montura y el jinete va sentado en su lomo
+      const set = G.beastSprite(mb), MS = 1.5, b0 = set.f[0];
+      if (set._seat === undefined) set._seat = seatRow(b0);
+      if (mb.mythic) light(P.x, P.y - 6, 50, 6, 0.8, 0.6);
+      const wt = P.walkT * 1.4, bob = P.moving && (((wt * 8) | 0) & 1) ? 1 : 0;
+      drawChar(set, P.x, P.y + 2, face, MS, wt, P.moving, false, 1);
+      // lomo del animal, en coordenadas del mundo
+      const backY = Math.round(P.y + 8 - b0.height * MS + set._seat * MS) + bob;
+      const src = face < 0 ? G.spr.player.side.ff[0] : G.spr.player.side.f[0], TOP = src.height - 5; // sin las piernas
+      const rx = Math.round(P.x - src.width / 2 - face * 2), ry = backY + 2 - TOP;
+      ctx.drawImage(src, 0, 0, src.width, TOP, rx, ry, src.width, TOP);
+      // la pierna de este lado, doblada sobre el costado del animal
+      const lc = legColors(), hx = Math.round(P.x - face * 2), hy = backY + 1;
+      ctx.fillStyle = '#1a1420'; ctx.fillRect(hx - 2, hy - 1, 5, 4); ctx.fillRect(hx + (face > 0 ? 0 : -3), hy + 2, 4, 5);
+      ctx.fillStyle = lc[0]; ctx.fillRect(hx - 1, hy, 3, 2); ctx.fillRect(hx + (face > 0 ? 1 : -2), hy + 2, 2, 2);
+      ctx.fillStyle = lc[1]; ctx.fillRect(hx + (face > 0 ? 1 : -2), hy + 4, 2, 2);
       return;
     }
     const sh = P.equip.mano ? G.shieldSprite(P.equip.mano.base, P.equip.mano.mat) : null;

@@ -132,10 +132,60 @@
   #rot { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); z-index: 50; background: rgba(13, 11, 18, 0.9); border: 2px solid #f2c230; border-radius: 10px; padding: 12px 16px; font-weight: 700; text-align: center; pointer-events: none; }
   body:not(.touch) .tbtn, body:not(.touch) #tb-bar, body:not(.touch) .stick, body:not(.touch) #rot { display: none !important; }
   body.touch #hotbar, body.touch #mini { pointer-events: auto; }
-  body.touch .slot kbd, body.touch .ptitle .keys { display: none; }
+  body.touch .slot kbd, body.touch .keys { display: none; }
   #tip.sheet { pointer-events: auto; left: 50% !important; top: auto !important; bottom: 8px; transform: translateX(-50%) scale(var(--ps, 1)); transform-origin: bottom center; z-index: 30; width: 320px; }
   .panel { max-width: calc(97vw / var(--ps, 1)) !important; }
   .sheetb { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .sheetb button { flex: 1; padding: 9px 8px; } .sheetb button.primary { font-size: 14px; padding: 9px 8px; }
+
+  /* ===== PERFIL DE CELULAR (body.movil lo pone main.js en pantallas chicas) =====
+     Misma lógica de juego, otra distribución: paneles a pantalla completa con letra de tamaño normal,
+     botín arriba al centro y translúcido, botones más chicos y menos cosas fijas en pantalla. */
+  body.movil .panel { left: 0; top: 0; transform: none; width: 100vw !important; max-width: none !important; height: 100vh; height: 100dvh; max-height: none !important; border: 0; border-radius: 0; box-sizing: border-box; }
+  body.movil .ptitle { font-size: 16px; margin-bottom: 8px; padding-right: 100px; }
+  body.movil .invwrap { gap: 14px; } body.movil .invwrap .left { width: 236px; }
+  body.movil .cell { width: 40px; height: 40px; background-size: 28px 28px; }
+  body.movil #equip { grid-template-columns: 44px 1fr 1fr 44px; grid-template-rows: repeat(4, 44px) 50px; gap: 5px; padding: 6px 4px 4px; }
+  body.movil #equip .cell { width: 44px; height: 44px; background-size: 32px 32px; }
+  body.movil #equip .cell[data-k="arma"], body.movil #equip .cell[data-k="mano"] { width: 50px; height: 50px; background-size: 40px 40px; }
+  body.movil #doll { width: 114px; height: 126px; }
+  body.movil #bag, body.movil #stgrid, body.movil #stbaggrid { grid-template-columns: repeat(auto-fill, 40px); gap: 5px; max-height: none; }
+  body.movil .stwrap, body.movil .hwrap, body.movil .twrap { flex-wrap: wrap; }
+  body.movil .stwrap > div { flex: 1 1 300px; min-width: 0; }
+  body.movil .tright, body.movil .flist, body.movil .blist { max-height: none; }
+  body.movil .mscroll, body.movil .cscroll { overflow-x: auto; }
+  body.movil #help .logo { font-size: 20px; letter-spacing: 3px; text-shadow: 0 2px 0 #7a4a10; } body.movil #help .sub { margin-bottom: 4px; font-size: 11px; }
+  body.movil .mtabs { gap: 4px; margin-bottom: 6px; padding-right: 96px; justify-content: flex-start; } body.movil .mtabs button { padding: 5px 9px; font-size: 12px; }
+  body.movil .hbtns { margin-top: 8px; flex-wrap: wrap; gap: 6px; } body.movil button.primary { font-size: 14px; padding: 7px 18px; }
+  body.movil .chlist { gap: 6px; } body.movil .tleft { width: 170px; } body.movil .thall { width: 120px; height: 100px; }
+  body.movil #track { display: none; }
+  body.movil #zone b { font-size: 20px; } body.movil #banner b { font-size: 24px; } body.movil #zone span, body.movil #banner span { font-size: 12px; }
+  /* botín: arriba al centro, compacto y translúcido, para que no lo tape el pulgar */
+  body.movil #cards { left: 50%; bottom: auto; top: 32px; transform: translateX(-50%); align-items: center; gap: 3px; }
+  body.movil .card { width: auto; max-width: 320px; padding: 3px 9px 3px 3px; gap: 6px; opacity: 0.85; border-width: 1px; border-left-width: 3px; background: rgba(23, 19, 31, 0.7); box-shadow: none; animation: none; }
+  body.movil .card.out { transform: none; }
+  body.movil .card .ci { width: 28px; height: 28px; background-size: 24px 24px; border-width: 1px; } body.movil .card .ci .lv { display: none; }
+  body.movil .card .ct { line-height: 1.15; } body.movil .card .ct b { font-size: 12px; } body.movil .card .ct span { display: inline; font-size: 10.5px; margin-right: 5px; }
+  body.movil .card .tag { display: none; } body.movil .card .tag.up { display: inline-block; font-size: 8.5px; padding: 0 4px; margin: 0; }
+  body.movil #toasts { bottom: 60px; } body.movil .toast { font-size: 11px; padding: 3px 9px; background: rgba(20, 17, 28, 0.75); }
+  /* botones táctiles más discretos */
+  body.movil .tbtn { font-size: 12px; padding: 7px 10px; border-width: 1px; background: rgba(23, 19, 31, 0.55); }
+  body.movil #tb-dash { bottom: calc(96px + var(--sb)); }
+  body.movil #tb-e { background: rgba(23, 19, 31, 0.8); }
+  body.movil #tb-close { background: rgba(23, 19, 31, 0.9); top: 6px; padding: 8px 12px; font-size: 13px; }
+  body.movil #tb-bar { top: 3px; gap: 4px; } body.movil #tb-bar div { padding: 4px 8px; font-size: 11px; background: rgba(23, 19, 31, 0.5); }
+  body.movil .stick { opacity: 0.75; }
+  body.movil #tip.sheet { top: 50% !important; bottom: auto; transform: translate(-50%, -50%); width: min(380px, 92vw); max-height: 92vh; overflow-y: auto; touch-action: pan-y; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55); }
+  body.movil .sheetb { position: sticky; bottom: 0; background: #100d17; padding: 8px 0 2px; margin-top: 4px; } body.movil .sheetb button, body.movil .sheetb button.primary { padding: 11px 8px; font-size: 14px; }
+  /* márgenes seguros: la muesca a los lados y la barra de inicio abajo */
+  body.movil { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+  body.movil #hud { left: calc(8px + var(--sl)); top: 6px; }
+  body.movil #mini:not(.big) { right: calc(8px + var(--sr)); top: 6px; }
+  body.movil #zonelabel { right: calc(8px + var(--sr)); top: calc(6px + 156px * var(--us, 1)); }
+  body.movil #hotbar { bottom: calc(6px + var(--sb)); }
+  body.movil #tb-dash, body.movil #tb-close { right: calc(8px + var(--sr)); }
+  body.movil #tb-e { bottom: calc(10px + var(--sb) + 62px * var(--us, 1)); }
+  body.movil .panel { padding: 10px calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl)); touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+  body.movil .mscroll, body.movil .cscroll { touch-action: pan-x pan-y; }
 
   /* paneles */
   .panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(var(--ps, 1)); overflow-y: auto; background: #17131f; border: 2px solid #3a3250; border-radius: 8px; box-shadow: 0 20px 80px rgba(0, 0, 0, 0.8); padding: 18px 20px; z-index: 10; max-height: calc(92vh / var(--ps, 1)); box-sizing: border-box; }
@@ -385,7 +435,7 @@
 <div id="town" class="panel hidden"></div>
 <div id="codex" class="panel hidden"></div>
 <div id="help" class="panel hidden"></div>
-<div id="death" class="hidden"><b>HAS CAÍDO</b><span id="deathmsg"></span><button id="btnrespawn" class="primary">Volver al campamento (R)</button></div>
+<div id="death" class="hidden"><b>HAS CAÍDO</b><span id="deathmsg"></span><button id="btnrespawn" class="primary">Volver al campamento<span class="keys"> (R)</span></button></div>
 <div id="tip" class="hidden"></div>
 
 <script src="js/util.js"></script>

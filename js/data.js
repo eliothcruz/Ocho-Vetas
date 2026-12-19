@@ -288,7 +288,7 @@ G.TAME_HP = 0.35;      // hay que bajarla a menos de 35% de vida para poder doma
 
 // ---------- Recursos que se recolectan ----------
 G.MATL = {
-  madera:  { name: 'Madera', from: 'Árboles (apunta a uno y presiona E)' },
+  madera:  { name: 'Madera', from: 'Árboles' },
   piedra:  { name: 'Piedra', from: 'Rocas' },
   bayas:   { name: 'Bayas', from: 'Arbustos y las parcelas de tu granja' },
   carne:   { name: 'Carne', from: 'La sueltan los animales, y la da tu corral' },

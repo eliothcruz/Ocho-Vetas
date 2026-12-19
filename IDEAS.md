@@ -208,6 +208,17 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.4 (2026-12-18)
+
+Salió de probarlo en un iPhone.
+
+- **Perfil de celular:** el mismo juego con otra distribución en pantallas chicas. Los paneles ocupan toda la pantalla con letra de tamaño normal, se ve más mapa y los botones táctiles son más chicos y translúcidos.
+- **Botín en celular:** las tarjetas salen arriba al centro, compactas y translúcidas, máximo dos a la vez, para que no las tape el pulgar.
+- **Ficha del objeto:** al tocar un objeto sale al centro con botones grandes (Equipar, Vender, Subir nivel). Antes en iPhone los botones no respondían.
+- **Sin teclas en celular:** el manual explica los controles táctiles y ningún texto nombra teclas cuando se juega con los dedos.
+- **Monturas:** el animal crece a tamaño de montura y el jinete va sentado en el lomo, con la pierna sobre el costado.
+- **Se instala como app** desde la dirección web (icono, pantalla completa, sin conexión).
+
 ## Qué cambió en la versión 1.3 (18 de diciembre de 2026)
 
 - **Respaldo:** el proyecto vive en un repositorio de GitHub, y en el manual hay botones para exportar la partida a un archivo e importarla.

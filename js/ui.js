@@ -30,8 +30,9 @@
       '<div class="ct"><b style="color:' + r.c + '">' + G.itemName(it) + '</b><span>' + G.itemShort(it) + '</span>' +
       (tag ? '<i class="tag fz">' + tag + '</i>' : '') + (isNew ? '<i class="tag">NUEVO</i>' : '') + (equipped ? '<i class="tag eq">EQUIPADO</i>' : '') + (sold ? '<i class="tag sold">VENDIDO</i>' : '') + (better ? '<i class="tag up">▲ MEJOR</i>' : '') + '</div>';
     box.appendChild(d);
-    while (box.children.length > 4) box.removeChild(box.firstChild);
-    setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 400); }, 3800 + it.rar * 1300);
+    const movil = document.body.classList.contains('movil');
+    while (box.children.length > (movil ? 2 : 4)) box.removeChild(box.firstChild);
+    setTimeout(function () { d.classList.add('out'); setTimeout(function () { d.remove(); }, 400); }, movil ? 2400 + it.rar * 800 : 3800 + it.rar * 1300);
   };
 
   // --- letrero grande al centro (subir de nivel, reliquias, jefe) ---
@@ -470,7 +471,7 @@
       h += '<div class="uprow">' + cell(it) + (max ? '<span class="dim">nivel máximo</span>'
         : '<button data-act="up" data-k="' + s + '"' + (P.gold < cost ? ' class="off"' : '') + '>' + it.lvl + ' ➜ ' + (it.lvl + 1) + '<br><i class="ic coin"></i>' + G.fmt(cost) + '</button>') + '</div>';
     }
-    h += '</div><p class="dim">Aquí salen los objetos que traes puestos. Los de la mochila se suben con Shift + clic en el inventario.</p>';
+    h += '</div><p class="dim">Aquí salen los objetos que traes puestos. Los de la mochila se suben ' + K('con Shift + clic en el inventario', 'tocándolos en la mochila, con el botón Subir nivel') + '.</p>';
     $('forge').innerHTML = h;
   };
   function doFuse(g) {
@@ -577,7 +578,7 @@
   ui.renderStable = function () {
     const P = G.P;
     let h = '<div class="ptitle"><span>Establo <small class="dim">' + G.beasts.length + ' / ' + G.stableMax() + '</small></span><span class="keys">Esc para cerrar</span></div>';
-    h += '<p class="dim">Solo se doman las bestias de <b>guarida</b>: las de nombre en rosa, custodiadas por su manada. Bájale la vida a menos de ' + Math.round(G.TAME_HP * 100) + '% (le sale un corazón y se pone lenta), acércate y presiona E con su comida. Con <b>F</b> montas y desmontas.</p>';
+    h += '<p class="dim">Solo se doman las bestias de <b>guarida</b>: las de nombre en rosa, custodiadas por su manada. Bájale la vida a menos de ' + Math.round(G.TAME_HP * 100) + '% (le sale un corazón y se pone lenta), acércate y ' + K('presiona E', 'toca el botón dorado') + ' con su comida. ' + K('Con <b>F</b> montas y desmontas.', 'Montas y desmontas tocando la casilla de la bestia, abajo.') + '</p>';
     if (!G.beasts.length) h += '<p class="fnone">Todavía no has domado ninguna bestia.</p>';
     h += '<div class="blist">';
     G.beasts.forEach(function (b, i) {
@@ -750,15 +751,21 @@
   function pct(w, list) { let t = 0; for (const x of list) t += x; const p = 100 * w / t; return (p < 1 ? p.toFixed(1) : Math.round(p)) + '%'; }
   ui.helpTab = 'jugar';
 
+  // Texto según cómo se esté jugando: con teclado o con los dedos.
+  function K(teclado, dedos) { return G.touch.using ? dedos : teclado; }
   function tabJugar() {
     return '<p>Explora, pelea y junta botín. Cada objeto combina un tipo, uno de <b>8 materiales</b> (cada material tiene su propio poder), <b>8 niveles</b> y <b>5 rarezas</b>. Entre más lejos del campamento, más peligro y mejor botín.</p>' +
-      '<div class="keysgrid">' +
+      '<div class="keysgrid">' + (G.touch.using ?
+      '<div><kbd>Lado izquierdo</kbd><span>Palanca para moverte</span></div><div><kbd>Lado derecho</kbd><span>Palanca para apuntar; mientras la tocas, atacas</span></div>' +
+      '<div><kbd>Toque corto</kbd><span>A la derecha: apunta solo al enemigo más cercano</span></div><div><kbd>Esquivar</kbd><span>Un instante no te pueden pegar</span></div>' +
+      '<div><kbd>Botón dorado</kbd><span>Abrir, hablar, recolectar, domar y viajar; sale cuando hay algo cerca</span></div><div><kbd>Casillas de abajo</kbd><span>Toca la poción para curarte y la bestia para montar</span></div>' +
+      '<div><kbd>Minimapa</kbd><span>Tócalo para ver el mundo entero</span></div><div><kbd>Arriba</kbd><span>Mochila, Códice y Manual</span></div>' :
       '<div><kbd>W A S D</kbd><span>Moverte</span></div><div><kbd>Mouse</kbd><span>Apuntar</span></div>' +
       '<div><kbd>Clic</kbd><span>Atacar (se puede dejar presionado)</span></div><div><kbd>Espacio</kbd><span>Esquivar: un instante no te pueden pegar</span></div>' +
       '<div><kbd>Q</kbd><span>Tomar poción</span></div><div><kbd>E</kbd><span>Abrir, hablar, recolectar, domar y viajar</span></div>' +
       '<div><kbd>Tab</kbd><span>Inventario</span></div><div><kbd>C</kbd><span>Códice (tu colección)</span></div>' +
       '<div><kbd>M</kbd><span>Mapa del mundo entero</span></div><div><kbd>H</kbd><span>Este manual</span></div>' +
-      '<div><kbd>F</kbd><span>Montar y desmontar tu bestia</span></div><div><kbd>N</kbd><span>Apagar o encender el sonido</span></div>' +
+      '<div><kbd>F</kbd><span>Montar y desmontar tu bestia</span></div><div><kbd>N</kbd><span>Apagar o encender el sonido</span></div>') +
       '</div>' +
       '<h3>Los números que salen al pegar</h3><div class="legend">' +
       '<span><b style="color:#fff">12</b> golpe normal</span><span><b style="color:#ffe14a;font-size:17px">✦ 24</b> crítico (más grande, con destello)</span>' +
@@ -860,7 +867,7 @@
   function tabMundo() {
     const denURL = function (k) { return G.spr.en[k + '_d'].f[0].toDataURL(); };
     let h = '<h3>El mapa</h3><ul>' +
-      '<li>Cada mundo mide ' + G.W + ' × ' + G.W + ' casillas. El minimapa muestra tus alrededores; con <b>M</b> ves el mundo entero. El punto dorado es el centro y el rojo es el jefe: aunque queden fuera de vista, se pegan al borde para indicar hacia dónde están.</li>' +
+      '<li>Cada mundo mide ' + G.W + ' × ' + G.W + ' casillas. El minimapa muestra tus alrededores; ' + K('con <b>M</b>', 'tocándolo') + ' ves el mundo entero. El punto dorado es el centro y el rojo es el jefe: aunque queden fuera de vista, se pegan al borde para indicar hacia dónde están.</li>' +
       '<li><b>Fogatas de viajero</b> (llama azul): hay una junto a cada camino al entrar a las zonas 2, 3 y 4, doce por mundo. Se encienden al pasar. Desde la fogata del campamento o desde cualquiera encendida puedes viajar a las demás con E.</li>' +
       '<li><b>Ruinas:</b> piso de piedra con pilares, un guardián élite con su grupo y un cofre mejor que los normales.</li>' +
       '<li><b>Altares:</b> al tocarlos te curan y dan Bendición (+15% de daño y 2% de vida por segundo) durante 2 minutos y medio. Se recargan en 5 minutos.</li>' +
@@ -873,14 +880,14 @@
       '<li><b>Los que pegan de cerca:</b> golpean dos veces seguidas.</li><li><b>Los que embisten:</b> embisten dos veces.</li>' +
       '<li><b>Los que disparan:</b> lanzan un abanico más ancho y, cada tres disparos, un anillo completo de proyectiles.</li><li><b>Los brutos:</b> su golpe en área además lanza esquirlas en todas direcciones.</li>' +
       '<li><b>Todos menos los que disparan</b> dan un grito cada 9 segundos que acelera 30% a los que tengan cerca, y se mueven 25% más rápido cuando les queda poca vida.</li></ul>';
-    h += '<h3>Bestias</h3><p>' + img(G.ui_icons.den, 'big') + ' Los animales normales no se doman. Las bestias que sí se doman viven en <b>guaridas</b> (un montículo con una cueva y huesos), custodiadas por una manada de su especie; llevan su nombre en rosa. Hay que bajarles la vida a menos de ' + Math.round(G.TAME_HP * 100) + '%: les sale un corazón, se ponen lentas y dejan de atacar. Entonces te acercas y presionas E con su comida. Ya domada sirve de <b>montura</b> (tecla F; te bajas al atacar o al recibir un golpe) o de <b>compañero</b> que pelea contigo y no puede morir. Se eligen en el establo, que guarda ' + G.stableMax() + ' ahora mismo (4, más 2 por cada nivel del campamento). Otra bestia ocupa la guarida a los 5 minutos.</p><p><b>Quién la custodia:</b> tres o cuatro animales de su especie y un alfa élite. Desde la segunda zona también hay un <b>chamán</b> que los va curando (a la bestia también, así que conviene matarlo antes de intentar domarla). Al ciervo blanco no lo cuida una manada sino dos cazadores furtivos y un escudero.</p>';
+    h += '<h3>Bestias</h3><p>' + img(G.ui_icons.den, 'big') + ' Los animales normales no se doman. Las bestias que sí se doman viven en <b>guaridas</b> (un montículo con una cueva y huesos), custodiadas por una manada de su especie; llevan su nombre en rosa. Hay que bajarles la vida a menos de ' + Math.round(G.TAME_HP * 100) + '%: les sale un corazón, se ponen lentas y dejan de atacar. Entonces te acercas y ' + K('presionas E', 'tocas el botón dorado') + ' con su comida. Ya domada sirve de <b>montura</b> (' + K('tecla F', 'tocas su casilla, abajo') + '; te bajas al atacar o al recibir un golpe) o de <b>compañero</b> que pelea contigo y no puede morir. Se eligen en el establo, que guarda ' + G.stableMax() + ' ahora mismo (4, más 2 por cada nivel del campamento). Otra bestia ocupa la guarida a los 5 minutos.</p><p><b>Quién la custodia:</b> tres o cuatro animales de su especie y un alfa élite. Desde la segunda zona también hay un <b>chamán</b> que los va curando (a la bestia también, así que conviene matarlo antes de intentar domarla). Al ciervo blanco no lo cuida una manada sino dos cazadores furtivos y un escudero.</p>';
     h += '<table class="mt"><tr><th></th><th>Bestia de guarida</th><th>Come</th><th>Probabilidad por intento</th><th>Como montura</th><th>Como compañero</th></tr>';
     for (const k in G.BEASTS) { const d = G.BEASTS[k]; h += '<tr><td>' + img(denURL(k), 'en') + '</td><td><b>' + d.den + '</b></td><td>' + img(G.ui_icons.mat[d.food]) + ' ' + G.MATL[d.food].name + '</td><td>' + Math.round(d.chance * 100) + '%</td><td>+' + d.mount + '% de velocidad</td><td>' + num(9 * d.atk) + ' de daño cada ' + d.cd + ' s</td></tr>'; }
     h += '</table><p class="dim">Las bestias de guarida tienen ' + G.DEN_HP + ' veces la vida de un animal normal. El daño del compañero se multiplica por el nivel de la zona donde la domaste y sube 2% por cada nivel tuyo. Una de cada ' + G.MYTHIC_ODDS + ' bestias de guarida aparece <b style="color:#ffd84a">mítica</b>: brilla, tiene el triple de vida, solo acepta manjar, y ya domada da +15% más de velocidad y 60% más de daño. El manjar duplica la probabilidad con las bestias normales.</p>';
     h += '<h3>Compañeros de la taberna</h3><table class="mt"><tr><th></th><th>Compañero</th><th>Qué hace</th><th>Contratarlo cuesta</th></tr>';
     for (const k in G.ALLIES) { const A = G.ALLIES[k]; h += '<tr><td>' + img(G.spr.ally[k].f[0].toDataURL(), 'en') + '</td><td><b>' + A.name + '</b></td><td>' + A.role + '. Base: ' + num(10 * A.atk) + ' de daño cada ' + A.cd + ' s' + (A.heal ? ', y cura ' + Math.round(A.heal * 100) + '% de tu vida' : '') + '</td><td>' + G.fmt(A.cost) + ' de oro</td></tr>'; }
     h += '</table><p class="dim">Te acompaña uno a la vez, además de tu bestia. Suben hasta nivel ' + G.ALLY_MAX + ' pagando 250 × nivel² de oro; cada nivel da 25% más. Su daño se multiplica por el nivel de la zona más lejana a la que hayas llegado.</p>';
-    h += '<h3>Recursos</h3><p>Apunta con el mouse a lo que tienes enfrente y presiona E (se puede dejar presionada). No ocupan mochila. Lo recolectado vuelve a crecer en ' + Math.round(G.REGROW / 60) + ' minutos, cuando estás lejos.</p><table class="mt"><tr><th></th><th>Recurso</th><th>De dónde sale</th></tr>';
+    h += '<h3>Recursos</h3><p>' + K('Apunta con el mouse a lo que tienes enfrente y presiona E (se puede dejar presionada).', 'Acércate a un árbol, roca o arbusto y deja presionado el botón dorado.') + ' No ocupan mochila. Lo recolectado vuelve a crecer en ' + Math.round(G.REGROW / 60) + ' minutos, cuando estás lejos.</p><table class="mt"><tr><th></th><th>Recurso</th><th>De dónde sale</th></tr>';
     for (const k of G.MATL_KEYS) h += '<tr><td>' + img(G.ui_icons.mat[k]) + '</td><td><b>' + G.MATL[k].name + '</b></td><td>' + G.MATL[k].from + '</td></tr>';
     h += '</table><h3>Recetas (en tu casa)</h3><table class="mt"><tr><th>Receta</th><th>Cuesta</th><th>Qué hace</th></tr>';
     for (const r of G.RECIPES) { let c = ''; for (const k in r.cost) c += img(G.ui_icons.mat[k]) + r.cost[k] + ' '; h += '<tr><td><b>' + r.name + '</b></td><td>' + c + '</td><td>' + r.desc + '</td></tr>'; }
@@ -898,7 +905,7 @@
   function tabCamp() {
     const P = G.P;
     let h = '<h3>La gente y los lugares del campamento</h3><table class="mt">' +
-      '<tr><td>' + img(G.spr.npc.mercader.f[0].toDataURL(), 'en') + '</td><td><b>Mercader</b></td><td>Vende pociones a ' + G.campStat('potion', 30) + ' de oro (cada una cura el 40% de tu vida). Compra lo que no quieras: clic derecho sobre un objeto de la mochila, o los botones para vender todos los Comunes o Poco comunes.</td></tr>' +
+      '<tr><td>' + img(G.spr.npc.mercader.f[0].toDataURL(), 'en') + '</td><td><b>Mercader</b></td><td>Vende pociones a ' + G.campStat('potion', 30) + ' de oro (cada una cura el 40% de tu vida). Compra lo que no quieras: ' + K('clic derecho sobre un objeto de la mochila', 'toca un objeto de la mochila y luego Vender') + ', o los botones para vender todos los Comunes o Poco comunes.</td></tr>' +
       '<tr><td>' + img(G.spr.npc.herrera.f[0].toDataURL(), 'en') + '</td><td><b>Herrera</b></td><td><b>Fusiona:</b> 3 objetos del mismo tipo, material y nivel se vuelven 1 del siguiente nivel; se conserva el mejor de los tres y se consumen los otros dos. Cuenta la mochila y el baúl, no lo que traes puesto. <b>Sube de nivel con oro</b> cualquier objeto, hasta el 8.</td></tr>' +
       '<tr><td>' + img(G.ui_icons.baul) + '</td><td><b>Baúl</b></td><td>Está junto a tu casa. Guarda ' + G.stashMax() + ' objetos ahora mismo. Clic para pasar un objeto entre el baúl y la mochila; también puedes guardar todo de un jalón y ordenarlo.</td></tr>' +
       '<tr><td>' + img(G.ui_icons.hall[G.hallTier()], 'big') + '</td><td><b>Ayuntamiento</b></td><td>Aquí se sube de nivel el campamento con oro. Cada nivel desbloquea o mejora algo (tabla de abajo) y cambia cómo se ve.</td></tr>' +
@@ -923,7 +930,7 @@
 
   ui.renderHelp = function () {
     const first = !G.started;
-    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.3 · manual</div><div class="mtabs">';
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.4 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
       '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') + '<button id="btnexp">Exportar partida</button><button id="btnimp">Importar partida</button><button id="btnreset">Borrar partida</button><input type="file" id="impfile" accept=".json,application/json" class="hidden"></div>';
@@ -950,10 +957,10 @@
     inv.addEventListener('click', onInvClick);
     inv.addEventListener('contextmenu', onInvContext);
     inv.addEventListener('mousemove', onInvMove);
-    inv.addEventListener('mouseleave', function () { $('tip').classList.add('hidden'); });
+    inv.addEventListener('mouseleave', function () { if (!G.touch.using) $('tip').classList.add('hidden'); });
     for (const id of ['stash', 'forge']) {
       $(id).addEventListener('mousemove', onInvMove);
-      $(id).addEventListener('mouseleave', function () { $('tip').classList.add('hidden'); });
+      $(id).addEventListener('mouseleave', function () { if (!G.touch.using) $('tip').classList.add('hidden'); });
     }
     $('stash').addEventListener('click', onStashClick);
     $('stash').addEventListener('contextmenu', onStashContext);
@@ -963,12 +970,22 @@
     $('home').addEventListener('click', onHomeClick);
     $('travel').addEventListener('click', onTravelClick);
     $('tavern').addEventListener('click', onTavernClick);
-    $('tip').addEventListener('click', function (ev) {
+    // Los botones de la ficha responden al soltar el dedo: el iPhone a veces no manda el "clic" que sigue al toque.
+    let tipT = null;
+    const tipAct = function (ev) {
       const b = ev.target.closest('button');
       if (!b) return;
+      if (ev.type === 'touchend') {
+        const c = ev.changedTouches[0];
+        if (!tipT || Math.hypot(c.clientX - tipT.x, c.clientY - tipT.y) > 12) return; // estaba deslizando, no tocando
+        ev.preventDefault();
+      }
       if (b.dataset.act !== 'x') invAct(b.dataset.act, b.dataset.src, b.dataset.k);
       $('tip').className = 'hidden';
-    });
+    };
+    $('tip').addEventListener('touchstart', function (ev) { const c = ev.changedTouches[0]; tipT = { x: c.clientX, y: c.clientY }; }, { passive: true });
+    $('tip').addEventListener('touchend', tipAct, { passive: false });
+    $('tip').addEventListener('click', tipAct);
     $('town').addEventListener('click', onTownClick);
     root.setProperty('--baul', 'url(' + I.baul + ')');
     $('btnrespawn').onclick = function () { G.respawn(); };
