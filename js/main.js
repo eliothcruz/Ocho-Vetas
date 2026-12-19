@@ -101,7 +101,7 @@
     location.reload();
   };
   function validItem(it) {
-    return it && G.BASES[it.base] && G.MATS[it.mat] && it.lvl >= 1 && it.lvl <= 8 && G.RARS[it.rar] && Array.isArray(it.aff) && it.aff.every(function (a) { return G.AFFIXES[a.k]; });
+    return it && G.BASES[it.base] && G.MATS[it.mat] && it.lvl >= 1 && it.lvl <= 8 && G.RARS[it.rar] && (!it.q || G.QM[it.q]) && (!it.u || G.UNIQUES[it.u]) && Array.isArray(it.aff) && it.aff.every(function (a) { return G.AFFIXES[a.k]; });
   }
   // Todo lo que no venga en la partida guardada (por ser de una versión anterior) arranca en su valor inicial.
   function load() {

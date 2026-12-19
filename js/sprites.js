@@ -855,6 +855,20 @@
     }
     return outline(c, OUT);
   }
+  // La Grieta: un desgarro que brilla, entre piedras.
+  function riftSprite(frame) {
+    const c = mk(24, 34), x = c.getContext('2d');
+    for (let j = 0; j < 29; j++) {
+      const half = Math.max(1, Math.round(Math.sin(j / 28 * Math.PI) * 6 + Math.sin(j * 1.7) * 1.3)), cx = 12 + Math.round(Math.sin(j * 0.9) * 1.6), y = 2 + j;
+      px(x, '#1a0820', [[cx - half - 1, y, half * 2 + 2, 1]]);
+      for (let i = -half; i < half; i++) {
+        const v = Math.sin(i * 1.1 + j * 0.6 + frame * 2.1) + Math.cos(j * 0.45 - i * 0.4 + frame * 1.3);
+        px(x, v > 0.9 ? '#ffd0f0' : v > 0.2 ? '#ff5ab8' : v > -0.5 ? '#a0206a' : '#3a0a30', [[cx + i, y]]);
+      }
+    }
+    px(x, '#5a5466', [[2, 29, 7, 4], [15, 30, 7, 3]]); px(x, '#7a7488', [[3, 29, 4, 1], [16, 30, 4, 1]]); px(x, '#3a3444', [[2, 32, 7, 1], [15, 32, 7, 1]]);
+    return outline(c, OUT);
+  }
   function portal(frame) {
     const c = mk(26, 34), x = c.getContext('2d'), st = '#7a7a88';
     for (let j = 0; j < 30; j++) { // arco de piedra
@@ -1135,6 +1149,7 @@
     S.prop.baul = tpl(BAUL, { b: '#3a5a9a', n: '#c8c8d0', y: '#f2c230' });
     S.prop.stable = building({ w: 36, h: 34, top: 2, roofH: 14, wall: '#a8502e', roof: '#5a4030', door: 14, win: [] });
     S.prop.portal = frames(3, portal);
+    S.prop.rift = frames(3, riftSprite);
     const BLUE = ['#2a6ac8', '#4aa8ff', '#9fe0ff', '#ffffff'];
     S.prop.wayfire = frames(3, function (i) { return bonfire(i, BLUE); });
     S.prop.wayfireOff = bonfire(0, null);
@@ -1200,6 +1215,7 @@
     G.ui_icons.chest = S.chest.toDataURL();
     G.ui_icons.wayfire = S.prop.wayfire[0].toDataURL();
     G.ui_icons.portal = S.prop.portal[0].toDataURL();
+    G.ui_icons.rift = S.prop.rift[0].toDataURL();
     G.ui_icons.den = S.prop.den.toDataURL();
     G.ui_icons.cave = S.prop.cave.toDataURL();
     G.ui_icons.hall = S.prop.hall.map(function (c) { return c.toDataURL(); });

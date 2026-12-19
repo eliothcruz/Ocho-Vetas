@@ -205,6 +205,8 @@ G.genWorld = function (Wd) {
     props.push({ k: 'portal', x: ct * 16 + 8, y: (ct - 2) * 16 + 16, tx: ct, ty: ct - 2, act: 'portal', label: 'Volver por el portal', light: { r: 70, c: 3, a: 1, dy: -12 } });
     o[(ct + 2) * W + ct + 2] = 6;
     props.push({ k: 'wayfire', x: (ct + 2) * 16 + 8, y: (ct + 2) * 16 + 17, tx: ct + 2, ty: ct + 2, act: 'travel', id: 'home' + Wd.seed, label: 'Viajar', home: true });
+    o[(ct + 2) * W + ct - 3] = 6; // La Grieta: el calabozo sin fondo
+    props.push({ k: 'rift', x: (ct - 3) * 16 + 8, y: (ct + 2) * 16 + 16, tx: ct - 3, ty: ct + 2, act: 'rift', label: 'La Grieta', light: { r: 80, c: 3, a: 1, dy: -12 } });
   }
 
   // 5) Qué casillas se pueden alcanzar caminando desde el campamento.
@@ -360,7 +362,7 @@ G.setWorld = function (wi) {
 G.genDungeon = function (Wd) {
   const W = G.W, N = W * W, T = G.GT, c = (W / 2) | 0, L = Wd.lvl, rnd = G.rngFrom(Wd.seed);
   const g = new Uint8Array(N).fill(T.MOUNT), o = new Uint8Array(N), lv = new Uint8Array(N).fill(L), v = new Uint8Array(N), dc = new Uint8Array(N), reach = new Uint8Array(N);
-  const props = [], zone = Wd.zones[Math.ceil(L / 2)];
+  const props = [], zone = Wd.zones[Math.ceil(L / 2)], RD = Wd.rift || 0, more = Math.min(3, Math.floor(RD / 8)); // RD = profundidad en La Grieta
   G.enemies = []; G.chests = []; G.npcs = [];
   const floor = function (x, y, gt) { const i = y * W + x; g[i] = gt; o[i] = 0; reach[i] = 1; v[i] = (rnd() * 12) | 0; };
   const CW = 24, CH = 20, GXN = 5, GYN = 5, ox = c - ((GXN * CW) >> 1), oy = c - ((GYN * CH) >> 1), used = {}, chain = [], DIRS = [[1, 0], [-1, 0], [0, -1], [0, 1]];
@@ -432,15 +434,19 @@ G.genDungeon = function (Wd) {
       torch(r.x0 + 1, r.y0 + 1); torch(r.x0 + r.w - 2, r.y0 + 1);
       for (let y = r.y0; y < r.y0 + r.h; y++) for (let x = r.x0; x < r.x0 + r.w; x++) lv[y * W + x] = 0;
       o[(r.y0 + 1) * W + r.cx] = 6;
-      props.push({ k: 'stairs', x: r.cx * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx, ty: r.y0 + 1, act: 'exit', label: 'Salir del calabozo', light: { r: 70, c: 1, a: 1, dy: -10 } });
+      props.push({ k: 'stairs', x: r.cx * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx, ty: r.y0 + 1, act: 'exit', label: RD ? 'Salir de La Grieta' : 'Salir del calabozo', light: { r: 70, c: 1, a: 1, dy: -10 } });
     } else if (r === last) { // el guardián, su tesoro y una salida que se abre al vencerlo
       torch(r.x0 + 1, r.y0 + 1); torch(r.x0 + r.w - 2, r.y0 + 1); torch(r.x0 + 1, r.y0 + r.h - 2); torch(r.x0 + r.w - 2, r.y0 + r.h - 2);
-      G.enemies.push(G.mkEnemy('guardian', r.cx * 16 + 8, r.cy * 16 + 8, L, false));
+      G.enemies.push(G.mkEnemy(Wd.boss || 'guardian', r.cx * 16 + 8, r.cy * 16 + 8, L, false));
       for (const dx2 of [-3, 3]) G.enemies.push(G.mkEnemy('escudero', (r.cx + dx2) * 16 + 8, (r.cy + 1) * 16 + 8, L, false)); // dos escuderos lo acompañan
       G.chests.push({ x: (r.cx - 2) * 16 + 8, y: (r.y0 + 2) * 16 + 8, lv: L, open: false, respawn: 0, rich: true, ruin: true });
       o[(r.y0 + 1) * W + r.cx + 2] = 6;
-      props.push({ k: 'stairs', x: (r.cx + 2) * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx + 2, ty: r.y0 + 1, act: 'exit', label: 'Salir del calabozo', req: 'boss', light: { r: 70, c: 1, a: 1, dy: -10 } });
-    } else fill(r, 3 + ((rnd() * 3) | 0), rnd() < 0.45 + idx * 0.06, rnd() < 0.4 ? 1 : 0, idx / (chain.length - 1));
+      props.push({ k: 'stairs', x: (r.cx + 2) * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx + 2, ty: r.y0 + 1, act: 'exit', label: RD ? 'Salir de La Grieta' : 'Salir del calabozo', req: 'boss', light: { r: 70, c: 1, a: 1, dy: -10 } });
+      if (RD) { // en La Grieta, al caer el guardián también se abre la bajada
+        o[(r.y0 + 1) * W + r.cx] = 6;
+        props.push({ k: 'rift', x: r.cx * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx, ty: r.y0 + 1, act: 'deeper', label: 'Bajar', req: 'boss', light: { r: 80, c: 3, a: 1, dy: -12 } });
+      }
+    } else fill(r, 3 + more + ((rnd() * 3) | 0), rnd() < 0.45 + idx * 0.06 + RD * 0.01, rnd() < 0.4 ? 1 : 0, idx / (chain.length - 1));
   });
   for (const r of sides) fill(r, 4, true, 2, 1);
   G.world = { seed: Wd.seed, wd: Wd, g: g, o: o, lv: lv, v: v, dc: dc, reach: reach, props: props, a0: 0, dens: [],

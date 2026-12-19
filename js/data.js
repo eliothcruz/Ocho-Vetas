@@ -9,7 +9,10 @@ G.LV = [1, 1.35, 1.8, 2.4, 3.2, 4.2, 5.5, 7.2];
 G.SLOTS = ['arma', 'mano', 'cabeza', 'pecho', 'guantes', 'pies', 'capa', 'anillo', 'amuleto', 'talisman'];
 G.SLOT_NAMES = { arma: 'Arma', mano: 'Mano izquierda', cabeza: 'Cabeza', pecho: 'Pecho', guantes: 'Guantes', pies: 'Pies', capa: 'Capa', anillo: 'Anillo', amuleto: 'Amuleto', talisman: 'Talismán' };
 // Calidad: los objetos de la segunda dimensión pueden salir Ascendidos (★), con números 50% más altos.
-G.QM = [1, 1.5];
+G.QM = [1, 1.5, 2, 2.6];                                   // cuánto multiplica cada calidad
+G.QN = ['', 'Ascendido', 'Abisal', 'Primordial'];          // 1 estrella, 2 y 3
+G.QC = ['', '#7fd8f0', '#b78cff', '#ff5a7a'];
+G.UCOL = '#ff4d6d';                                         // color de los objetos únicos
 
 // ---------- Materiales ----------
 // c = [color base, brillo, sombra]. w(p) = texto del poder en armas (p = potencia según rareza).
@@ -266,7 +269,11 @@ G.WORLDS = [
 G.wi = 0;                       // mundo en el que estás (0 y 1 = los de G.WORLDS; 2 = dentro de un calabozo)
 G.ZONES = G.WORLDS[0].zones;    // zonas del mundo actual
 // Cuánto multiplica el nivel de un enemigo su vida y su daño. En El Reverso todo arranca más fuerte.
-G.enemyMult = function (lvl) { return G.tier() === 0 ? G.LV[lvl - 1] : 5 * Math.pow(1.17, lvl - 1); };
+G.enemyMult = function (lvl) {
+  const d = G.riftDepth();
+  if (d) return G.riftMult(d); // en La Grieta manda la profundidad, no la zona
+  return G.tier() === 0 ? G.LV[lvl - 1] : 5 * Math.pow(1.17, lvl - 1);
+};
 
 // ---------- Bestias que se pueden domar ----------
 // food = lo que comen. chance = probabilidad de domarlas cuando están débiles.
@@ -382,7 +389,70 @@ G.DUN_PALS = [
   Object.assign({}, DUN_BASE, { name: 'Mina abandonada', pillar: '#7a5230', ground: ['#5a4a3a', '#5a4a3a', '#3a2a1a', '#6a5038', '#4a3a2a', '#4a3a2a', '#2a1c12', '#4a4450', '#c0401a', '#6a5038', '#1c120c', '#8a6a48'] }),
   Object.assign({}, DUN_BASE, { name: 'Templo hundido', pillar: '#9ad0c0', ground: ['#3a5a58', '#3a5a58', '#1a4a5a', '#3f6a68', '#2a4a48', '#2a4a48', '#12303a', '#4a4450', '#3ad0e0', '#3f6a68', '#0c1e22', '#5a8a84'] })
 ];
-G.dun = null;   // calabozo en curso: { parent, x, y, lvl, cleared }
+G.dun = null;   // calabozo en curso: { parent, x, y, lvl, cleared, rift (profundidad, solo en La Grieta) }
+
+// ---------- La Grieta: calabozo sin fondo ----------
+// Está en el centro de El Reverso. Cada profundidad es un calabozo nuevo y más fuerte que el anterior; no tiene tope.
+// base y grow = fuerza de los enemigos (base x grow^(profundidad-1)). Cada bossEvery profundidades te espera un jefe.
+// q2From / q3From = desde qué profundidad puede salir botín de dos y de tres estrellas.
+G.RIFT = { base: 6, grow: 1.09, bossEvery: 5, q2From: 10, q3From: 25, gold: 120, mats: [5, 8, 10, 10, 10, 10, 10, 10] };
+G.RIFT_PAL = Object.assign({}, DUN_BASE, { name: 'La Grieta', pillar: '#c05aa0', ground: ['#3a2a4a', '#3a2a4a', '#2a1a5a', '#4a3460', '#2a2038', '#30243e', '#1a1030', '#4a4450', '#e03aa0', '#4a3460', '#120a1c', '#5e4478'] });
+G.riftDepth = function () { return G.wi === 2 && G.dun && G.dun.rift ? G.dun.rift : 0; };
+G.riftMult = function (d) { return G.RIFT.base * Math.pow(G.RIFT.grow, d - 1); };
+// Probabilidad de que un objeto de la profundidad d salga con 1, 2 o 3 estrellas.
+G.riftQ = function (d) {
+  const R = G.RIFT;
+  const q3 = d >= R.q3From ? Math.min(0.25, 0.01 * (d - R.q3From + 5)) : 0;
+  const q2 = d >= R.q2From ? Math.min(0.45, 0.04 * (d - R.q2From + 2)) : 0;
+  const q1 = Math.min(0.85, 0.35 + 0.02 * d);
+  return [q1, q2, q3];
+};
+
+// ---------- Resonancia de vetas ----------
+// Llevar puestas varias piezas del mismo material da un bono. need = cuántas piezas pide cada grado.
+// El segundo grado sustituye al primero. armPct y hpPct son porcentajes sobre el total; lo demás se suma a la estadística.
+G.RESON = { need: [3, 6], mats: [
+  [{ armPct: 15 }, { armPct: 40, dmg: 10 }],        // Hierro
+  [{ hpPct: 10 }, { hpPct: 25, block: 8 }],          // Bronce
+  [{ leech: 1.5 }, { leech: 4, regen: 3 }],          // Plata
+  [{ power: 15 }, { power: 40, crit: 5 }],           // Jade
+  [{ luck: 20 }, { luck: 50, crit: 8 }],             // Oro
+  [{ mov: 6, spd: 8 }, { mov: 12, spd: 22 }],        // Fulgurita
+  [{ block: 6 }, { block: 14, hpPct: 10 }],          // Escarcha
+  [{ dmg: 12 }, { dmg: 30, crit: 10 }]               // Obsidiana
+] };
+// Cómo se escribe cada estadística en un bono.
+G.STAT_TXT = { dmg: '% de daño', spd: '% de velocidad de ataque', crit: '% de crítico', maxHp: ' de vida', arm: ' de armadura', mov: '% de velocidad', luck: '% de suerte',
+  leech: '% de robo de vida', regen: ' de vida por segundo', power: '% al poder del material', block: '% de bloqueo', armPct: '% de armadura', hpPct: '% de vida' };
+G.bonusTxt = function (b) { const out = []; for (const k in b) out.push('+' + b[k] + G.STAT_TXT[k]); return out.join(' · '); };
+
+// ---------- Objetos únicos ----------
+// Tienen nombre propio y DOS vetas: el poder de sus dos materiales a la vez (mat y mat2).
+// ov = lo que cambia respecto al objeto base (mismos campos que G.BASES). bonus = estadísticas que suma al llevarlo puesto.
+// wild = cuenta como una pieza de todos los materiales para la resonancia.
+// Siempre son Legendarios de nivel 8, 20% más fuertes; sus atributos y sus estrellas sí varían de una copia a otra.
+G.UNIQUES = {
+  alba:      { name: 'Filo del Alba', base: 'espada', mat: 4, mat2: 7, ov: { arc: 2.6, range: 34 }, bonus: { crit: 10 }, desc: 'Tajo amplio: cada golpe suelta una onda y prende fuego.' },
+  susurro:   { name: 'Susurro', base: 'daga', mat: 3, mat2: 2, ov: { exec: 2.5, crit: 25 }, bonus: { spd: 15 }, desc: 'Remata: 2.5 veces más daño a quien tiene menos de 30% de vida.' },
+  tormenta:  { name: 'Juicio de la Tormenta', base: 'martillo', mat: 5, mat2: 1, ov: { arc: 6.3, range: 36, stun: 0.9 }, bonus: { power: 30 }, desc: 'Golpea en círculo a todo lo que te rodea y lo deja aturdido.' },
+  colmillo:  { name: 'Colmillos del Reverso', base: 'gemelas', mat: 2, mat2: 6, ov: { hits: 3 }, bonus: { leech: 3 }, desc: 'Tres golpes por ataque.' },
+  ocaso:     { name: 'Arco del Ocaso', base: 'arcolargo', mat: 7, mat2: 5, ov: { n: 3, spread: 0.22, pierce: 2, dmg: 13 }, bonus: { crit: 12 }, desc: 'Dispara tres flechas que atraviesan a dos enemigos.' },
+  estrella:  { name: 'Estrella Errante', base: 'varita', mat: 6, mat2: 4, ov: { n: 2, spread: 0.4, pierce: 1, dmg: 4.5 }, bonus: { spd: 20 }, desc: 'Dos chispas que persiguen y atraviesan.' },
+  clamor:    { name: 'Clamor del Abismo', base: 'canon', mat: 7, mat2: 4, ov: { explode: 80, cd: 1.2 }, bonus: { dmg: 20 }, desc: 'Una explosión enorme, y recarga más rápido.' },
+  veredicto: { name: 'Último Veredicto', base: 'verdugo', mat: 0, mat2: 3, ov: { exec: 3, first: 1.5, arc: 2.6 }, bonus: { maxHp: 80 }, desc: 'Triple daño al que está por caer y 50% más al que está entero.' },
+  corona:    { name: 'Corona de las Ocho Vetas', base: 'corona', mat: 4, mat2: 2, wild: true, bonus: { luck: 25 }, desc: 'Cuenta como una pieza de cada material para la resonancia.' },
+  corazon:   { name: 'Corazón de la Montaña', base: 'placas', mat: 0, mat2: 1, bonus: { maxHp: 150, regen: 3 }, desc: 'La coraza de quien no piensa retroceder.' },
+  paso:      { name: 'Paso del Relámpago', base: 'espuelas', mat: 5, mat2: 6, bonus: { mov: 12, spd: 12 }, desc: 'Nadie te alcanza y nadie se te escapa.' },
+  ojo:       { name: 'Ojo del Abismo', base: 'ojo', mat: 7, mat2: 3, bonus: { power: 40, crit: 8 }, desc: 'Vuelve más fuerte el poder de todos tus materiales.' }
+};
+G.UNIQ_KEYS = Object.keys(G.UNIQUES);
+// Probabilidad de que un enemigo suelte un único (se multiplica por tu suerte). d = profundidad de La Grieta, 0 fuera de ella.
+G.UNIQ_ODDS = {
+  riftBoss: function (d) { return Math.min(0.3, 0.06 + 0.006 * d); },   // jefe de La Grieta (cada 5 profundidades)
+  riftGuard: function (d) { return Math.min(0.15, 0.025 + 0.003 * d); }, // guardián de una profundidad
+  riftElite: function (d) { return 0.004 + 0.0004 * d; },
+  rift: 1 / 3000, boss: 1 / 25, guard: 1 / 150, elite1: 1 / 1500, mob1: 1 / 15000, elite0: 1 / 6000, mob0: 1 / 60000
+};
 // En qué mundo "cuenta" lo que pasa: dentro de un calabozo, el mundo desde donde entraste.
 G.tier = function () { return G.wi === 2 && G.dun ? G.dun.parent : G.wi; };
 

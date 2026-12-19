@@ -38,6 +38,7 @@ El manual completo está dentro del juego (tecla H) y se arma con los números r
 - 36 enemigos, con versiones élite, y tres jefes.
 - Bestias domables que sirven de montura o compañero, y compañeros que se contratan.
 - Campamento que sube de nivel, baúl, fusión de objetos, recetas, granja y desafíos.
+- Para el final: La Grieta (un calabozo sin fondo), 12 objetos únicos de doble material, objetos de hasta tres estrellas y bonos por juntar piezas del mismo material.
 
 ## Para quien toque el código
 

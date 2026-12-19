@@ -208,6 +208,16 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.5 — La meta del final (2026-12-19)
+
+Lo que queda por perseguir después de vencer a los dos jefes.
+
+- **La Grieta:** un calabozo sin fondo en el centro de El Reverso. Cada profundidad es un calabozo nuevo, 9% más fuerte que el anterior, con los enemigos de una zona distinta. Al vencer al guardián se puede bajar sin salir. Cada 5 profundidades hay un jefe. Se guarda el récord y se puede entrar directo a la que sigue.
+- **Estrellas:** además de ★ Ascendido, en La Grieta salen objetos ★★ Abisal (desde la profundidad 10) y ★★★ Primordial (desde la 25).
+- **Objetos únicos:** 12 con nombre propio. Tienen dos vetas (el poder de dos materiales a la vez), se comportan distinto al objeto base y dan un bono propio. Salen sobre todo en La Grieta; fuera de ella, una vez entre miles.
+- **Resonancia de vetas:** llevar 3 o 6 piezas del mismo material da un bono, distinto para cada material.
+- **Códice:** récord de La Grieta y la colección de únicos, con las estrellas de la mejor copia.
+
 ## Qué cambió en la versión 1.4 (2026-12-18)
 
 Salió de probarlo en un iPhone.
@@ -235,7 +245,9 @@ Salió de probarlo en un iPhone.
 Materia prima para el plan de trabajo. Las marcadas con (2ª prueba) salieron después de jugar el prototipo 0.2.
 
 - Llegar a ~100 objetos base (más armas, escudos, capas, guantes, herramientas).
-- Calidades tipo "maestro artesano" además de la rareza.
+- Calidades tipo "maestro artesano" además de la rareza. (hecho en la 1.5: estrellas)
+- Conjuntos de equipo con nombre propio (hoy la resonancia va por material, no por conjunto).
+- Más objetos únicos, y únicos que solo suelte un jefe en particular.
 - Recolección de recursos (minar, talar) y crafteo con recetas. (2ª prueba: recetas)
 - Habilidades activas ligadas al arma (una tecla extra por arma).
 - Más mundos o dimensiones, calabozos, más jefes. (2ª prueba: dimensiones)

@@ -22,24 +22,34 @@ G.newPlayer = function () {
 };
 G.xpNeed = function (lvl) { return Math.round(50 * Math.pow(1.27, lvl - 1)); };
 
-// Suma todo lo que da el equipo, las reliquias y el nivel.
+// Efecto pasivo de un material en una pieza que no es arma.
+function matPassive(s, mat, L) {
+  switch (mat) {
+    case 1: s.maxHp += 10 * L; break;
+    case 2: s.regen += 0.4 * Math.sqrt(L); break;
+    case 3: s.thPoison += 3 * L; break;
+    case 4: s.luck += 8; break;
+    case 5: s.mov += 4; break;
+    case 6: s.thSlow += 1; break;
+    case 7: s.thBurn += 4 * L; break;
+  }
+}
+// Suma todo lo que da el equipo, las reliquias, la resonancia y el nivel.
 G.calcStats = function () {
   const P = G.P;
+  const cnt = [0, 0, 0, 0, 0, 0, 0, 0]; // piezas puestas de cada material, para la resonancia
   const s = { maxHp: 100 + 12 * (P.lvl - 1), arm: 0, mov: 0, dmg: 3 * (P.lvl - 1), spd: 0, crit: 5, luck: 0, leech: 0, regen: 0.5, power: 0, block: 0, thPoison: 0, thBurn: 0, thSlow: 0 };
   for (const slot of G.SLOTS) {
     const it = P.equip[slot];
     if (!it) continue;
-    const b = G.BASES[it.base], L = G.LV[it.lvl - 1], R = G.itemMult(it);
+    const b = G.BASES[it.base], L = G.LV[it.lvl - 1], R = G.itemMult(it), m2 = G.mat2(it), U = it.u ? G.UNIQUES[it.u] : null;
+    cnt[it.mat]++;
+    if (m2 >= 0) cnt[m2]++;
+    if (U && U.wild) for (let m = 0; m < 8; m++) if (m !== it.mat && m !== m2) cnt[m]++;
+    if (U && U.bonus) for (const k in U.bonus) s[k] += U.bonus[k];
     if (b.slot !== 'arma') {
-      switch (it.mat) { // efecto pasivo del material
-        case 1: s.maxHp += 10 * L; break;
-        case 2: s.regen += 0.4 * Math.sqrt(L); break;
-        case 3: s.thPoison += 3 * L; break;
-        case 4: s.luck += 8; break;
-        case 5: s.mov += 4; break;
-        case 6: s.thSlow += 1; break;
-        case 7: s.thBurn += 4 * L; break;
-      }
+      matPassive(s, it.mat, L);
+      if (m2 >= 0) matPassive(s, m2, L);
       s.arm += G.itemArmor(it);
       s.maxHp += (b.hp || 0) * L * R;
       s.mov += b.mov || 0;
@@ -55,6 +65,17 @@ G.calcStats = function () {
     for (const a of it.aff) s[G.AFFIXES[a.k].stat] += G.affixVal(a, it);
   }
   for (const k of G.codex.relics) { const r = G.RELICS[k]; if (r) s[r.stat] += r.v; }
+  // resonancia: varias piezas del mismo material
+  let armPct = 0, hpPct = 0;
+  s.reson = [];
+  for (let m = 0; m < 8; m++) {
+    const n = cnt[m], tier = n >= G.RESON.need[1] ? 2 : n >= G.RESON.need[0] ? 1 : 0;
+    if (n) s.reson.push({ mat: m, n: n, tier: tier });
+    if (!tier) continue;
+    const bn = G.RESON.mats[m][tier - 1];
+    for (const k in bn) { if (k === 'armPct') armPct += bn[k]; else if (k === 'hpPct') hpPct += bn[k]; else s[k] += bn[k]; }
+  }
+  s.arm *= 1 + armPct / 100; s.maxHp *= 1 + hpPct / 100;
   s.maxHp = Math.round(s.maxHp);
   s.block = Math.min(60, s.block);
   P.stats = s;
@@ -119,14 +140,14 @@ G.updatePlayer = function (dt) {
 };
 
 G.playerAttack = function () {
-  const P = G.P, S = P.stats, it = P.equip.arma, b = it ? G.BASES[it.base] : G.FIST, mat = it ? it.mat : -1;
+  const P = G.P, S = P.stats, it = P.equip.arma, b = G.baseOf(it), mat = it ? it.mat : -1, mat2 = G.mat2(it);
   let cd = b.cd / (1 + S.spd / 100);
-  if (mat === 7) cd /= 1.25;
+  if (mat === 7 || mat2 === 7) cd /= 1.25;
   P.atkT = cd;
   const dmg = G.weaponDmg(it) * (1 + S.dmg / 100) * G.dmgMult();
   const power = it ? G.itemPower(it) * (1 + S.power / 100) : 1;
   if (G.sfx) G.sfx(b.kind === 'melee' ? 'swing' : 'shoot');
-  const o = { base: b, mat: mat, power: power, canCrit: true, proc: true, kb: b.kb || 40, stun: b.stun || 0 };
+  const o = { base: b, mat: mat, mat2: mat2, power: power, canCrit: true, proc: true, kb: b.kb || 40, stun: b.stun || 0 };
   const col = mat > 0 ? G.MATS[mat].c[1] : '#ffffff';
   if (b.kind === 'melee') {
     P.swing = 0.15; P.swingArc = b.arc; P.swingDir = -(P.swingDir || 1); P.swingAim = P.aim;
@@ -256,12 +277,13 @@ G.hitEnemy = function (e, dmg, o) {
   } else G.text(e.x, ty, Math.round(dmg), o.c || '#ffffff');
   const res = e.def.boss ? 0 : (e.elite ? 0.5 : 1);
   if (o.kb && res) {
-    const k = o.kb * res * (o.proc && o.mat === 1 ? 2.2 : 1);
+    const k = o.kb * res * (o.proc && (o.mat === 1 || o.mat2 === 1) ? 2.2 : 1);
     e.kx += Math.cos(o.ang) * k; e.ky += Math.sin(o.ang) * k;
   }
   if (o.stun) G.stun(e, o.stun);
   if (S.leech > 0) G.heal(dmg * S.leech / 100);
   if (o.proc && o.mat > 0) G.matProc(e, dmg, o);
+  if (o.proc && o.mat2 > 0) G.matProc(e, dmg, Object.assign({}, o, { mat: o.mat2 })); // segunda veta de un objeto único
   if (e.hp <= 0) G.killEnemy(e);
 };
 
@@ -333,16 +355,35 @@ G.killEnemy = function (e) {
     for (let i = 0; i < 3; i++) G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 1.5, minRar: i === 0 ? 3 : 1 }));
   } else if (d.boss) {
     for (let i = 0; i < 4; i++) G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 2, minRar: i === 0 ? 3 : 1 }));
-    G.banner(d.name.toUpperCase(), 'derrotado', 'gold');
-    C.boss = C.boss || {}; C.boss[e.key] = (C.boss[e.key] || 0) + 1;
+    if (!G.riftDepth()) { // los jefes que salen en La Grieta no cuentan como vencer al del mundo
+      G.banner(d.name.toUpperCase(), 'derrotado', 'gold');
+      C.boss = C.boss || {}; C.boss[e.key] = (C.boss[e.key] || 0) + 1;
+    }
   } else if (e.elite) { // un élite siempre suelta algo Raro o mejor
     for (let i = 0; i < 2; i++) G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 0.8, minRar: i === 0 ? 2 : 0 }));
   } else if (Math.random() < 0.3) G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck }));
   if (Math.random() < 0.04) { P.potions++; G.text(e.x, e.y - 20, '+1 poción', '#5aff8a'); }
   if (d.beast && d.beast !== 'arana' && Math.random() < 0.35) G.gainMat('carne', 1, e.x, e.y - 12);
   G.rollRelics(e);
+  G.rollUniqueDrop(e);
   G.gainXp(Math.round(d.xp * L * (e.elite ? 4 : 1)));
   G.onKill(e);
+};
+
+// ¿Suelta un objeto único? Lo más probable es en La Grieta, y más cuanto más hondo.
+G.uniqueChance = function (e) {
+  const O = G.UNIQ_ODDS, d = G.riftDepth(), def = e.def;
+  if (d) return def.boss ? O.riftBoss(d) : def.mini ? O.riftGuard(d) : e.elite ? O.riftElite(d) : O.rift;
+  if (def.boss && !def.mini) return O.boss;
+  if (def.mini) return O.guard;
+  return G.tier() > 0 ? (e.elite ? O.elite1 : O.mob1) : (e.elite ? O.elite0 : O.mob0);
+};
+G.rollUniqueDrop = function (e) {
+  if (Math.random() >= G.uniqueChance(e) * (1 + G.P.stats.luck / 100)) return;
+  G.dropItem(e.x, e.y, G.rollUnique());
+  G.fx.push({ type: 'ring', x: e.x, y: e.y, r: 70, t: 0, dur: 0.8, c: G.UCOL });
+  G.burst(e.x, e.y, G.UCOL, 40, 120);
+  if (G.sfx) G.sfx('rare');
 };
 
 G.rollRelics = function (e) {
@@ -775,7 +816,10 @@ G.dropItem = function (x, y, it) {
 G.registerItem = function (it) {
   const C = G.codex, key = it.base + '|' + it.mat, prev = C.found[key];
   C.items++; C.rar[it.rar]++;
+  let newU = false;
+  if (it.u) { C.uniq = C.uniq || {}; newU = !C.uniq[it.u]; C.uniq[it.u] = Math.max(C.uniq[it.u] || 0, (it.q || 0) + 1); } // guarda las estrellas de la mejor copia
   if (prev === undefined) { C.found[key] = it.rar; return true; }
+  if (newU) { if (it.rar > prev) C.found[key] = it.rar; return true; }
   if (it.rar > prev) C.found[key] = it.rar;
   return false;
 };
@@ -783,14 +827,15 @@ G.registerItem = function (it) {
 // Filtro de botín: ¿este objeto se vendería solo al recogerlo?
 // Nunca se vende algo que sea mejor que lo que traes puesto ni algo para un espacio vacío.
 G.wouldAutoSell = function (it) {
-  if (!G.campStat('filter') || G.opts.autoSell < it.rar) return false;
+  if (it.u || !G.campStat('filter') || G.opts.autoSell < it.rar) return false;
   const cur = G.P.equip[G.BASES[it.base].slot];
   return !!cur && G.itemScore(it) <= G.itemScore(cur) * 1.01;
 };
 
 G.acquire = function (it) {
-  const P = G.P, r = G.RARS[it.rar], slot = G.BASES[it.base].slot;
+  const P = G.P, r = { c: G.itemColor(it) }, slot = G.BASES[it.base].slot;
   const isNew = G.registerItem(it);
+  if (it.u) G.banner('✦ ' + G.itemName(it), 'Objeto único · ' + G.UNIQUES[it.u].desc, 'uniq');
   G.track('item', it);
   if (G.sfx) G.sfx(it.rar >= 3 ? 'rare' : 'pickup');
   if (G.wouldAutoSell(it)) { // se vende al instante; solo avisa con tarjeta si es un descubrimiento

@@ -90,7 +90,7 @@ G.findNearExtra = function () {
       if (G.sfx) G.sfx('level');
       G.save();
     }
-    if (d < bd) { bd = d; G.near = { type: 'prop', ref: p, x: p.x, y: p.y - (p.act === 'town' || p.act === 'home' || p.act === 'stable' || p.act === 'portal' || p.act === 'dungeon' || p.act === 'exit' ? 30 : 18), label: p.act === 'travel' ? 'Viajar' : p.label }; }
+    if (d < bd) { bd = d; G.near = { type: 'prop', ref: p, x: p.x, y: p.y - (p.act === 'town' || p.act === 'home' || p.act === 'stable' || p.act === 'portal' || p.act === 'dungeon' || p.act === 'exit' || p.act === 'rift' || p.act === 'deeper' ? 30 : 18), label: p.act === 'travel' ? 'Viajar' : p.act === 'deeper' ? 'Bajar a la profundidad ' + (G.riftDepth() + 1) : p.label }; }
   }
   if (G.near) return;
   // una bestia de guarida débil: se puede intentar domar
@@ -119,6 +119,7 @@ G.interactExtra = function (n) {
   if (p.act === 'portal') G.goWorld(G.wi === 0 ? 1 : 0);
   else if (p.act === 'dungeon') G.enterDungeon(p);
   else if (p.act === 'exit') G.leaveDungeon();
+  else if (p.act === 'deeper') G.enterRift(G.riftDepth() + 1);
   else if (p.act === 'altar') {
     p.ready = G.time + 300;
     G.heal(G.P.stats.maxHp);
@@ -195,6 +196,46 @@ G.leaveDungeon = function () {
   if (G.sfx) G.sfx('travel');
   G.save();
 };
+// ---------- La Grieta ----------
+// Hasta qué profundidad puedes entrar directo: una más que tu récord.
+G.riftMax = function () { return (G.codex.rift || 0) + 1; };
+// Entra a una profundidad (desde la entrada de El Reverso, o bajando desde la profundidad anterior).
+G.enterRift = function (depth, p) {
+  const C = G.codex, prev = G.dun && G.dun.rift ? G.dun : null;
+  depth = G.clamp(depth | 0, 1, G.riftMax());
+  const src = prev || { parent: G.wi, x: p.x, y: p.y };
+  G.dun = { parent: src.parent, x: src.x, y: src.y, lvl: 8, cleared: false, rift: depth };
+  // cada profundidad trae los enemigos de una zona distinta, alternando los dos mundos
+  const idx = depth - 1, Z = G.WORLDS[idx % 2].zones[(Math.floor(idx / 2) % 4) + 1];
+  const isBoss = depth % G.RIFT.bossEvery === 0, bossKey = isBoss ? G.WORLDS[(depth / G.RIFT.bossEvery) % 2 ? 0 : 1].boss : 'guardian';
+  const pal = isBoss ? G.RIFT_PAL : [G.RIFT_PAL].concat(G.DUN_PALS)[idx % 4];
+  const zone = Object.assign({}, Z, { name: 'La Grieta', sub: 'Profundidad ' + depth, mats: G.RIFT.mats });
+  C.riftRuns = (C.riftRuns || 0) + 1;
+  G.dunWd = { name: 'La Grieta', seed: depth * 7919 + C.riftRuns * 131 + 17, lvl: 8, dungeon: true, boss: bossKey, rift: depth, pal: pal,
+    zones: [{ name: 'La Grieta', sub: 'Profundidad ' + depth + ' · entrada' }, zone, zone, zone, zone] };
+  G.ui.close();
+  G.setWorld(2);
+  G.P.mounted = false;
+  G.placePlayer(G.world.spawn.x, G.world.spawn.y - 14);
+  G.ui.lastZone = -1;
+  G.banner('PROFUNDIDAD ' + depth, isBoss ? 'Aquí te espera ' + G.ENEMIES[bossKey].name : 'Enemigos ×' + Math.round(G.riftMult(depth) * 10) / 10 + ' de fuerza', 'uniq');
+  if (G.sfx) G.sfx('travel');
+};
+// Cayó el guardián de esta profundidad: premio, y si es récord se abre la siguiente.
+G.riftCleared = function (e) {
+  const C = G.codex, P = G.P, d = G.dun.rift, luck = P.stats.luck / 100;
+  G.dun.cleared = true;
+  const record = d > (C.rift || 0);
+  if (record) {
+    C.rift = d;
+    const gold = G.RIFT.gold * d;
+    P.gold += gold;
+    G.dropItem(e.x, e.y, G.rollItem({ lvl: 8, luck: luck + 2, minRar: d % G.RIFT.bossEvery === 0 ? 4 : 3 }));
+    G.banner('PROFUNDIDAD ' + d + ' SUPERADA', 'Nuevo récord · +' + G.fmt(gold) + ' de oro', 'gold');
+  } else G.banner('PROFUNDIDAD ' + d + ' SUPERADA', 'Puedes bajar más o salir', 'gold');
+  G.track('dungeon');
+};
+
 G.trapOn = function () { return (G.time % G.DUNGEON.trapEvery) < G.DUNGEON.trapOn; };
 
 // ---------- compañeros humanos (se contratan en la taberna) ----------
@@ -526,9 +567,10 @@ G.onKill = function (e) {
     G.toast('<b style="color:#ffd84a">Primera vez:</b> ' + d.name + ' · +' + xp + ' de experiencia y +' + gold + ' de oro', 4000);
   }
   if (e.elite && !C.firsts.elite) { C.firsts.elite = 1; G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 1, minRar: 3 })); G.toast('<b style="color:#ffd84a">Tu primer élite:</b> soltó un objeto Épico.', 4000); }
-  if (d.boss && !C.firsts['b_' + e.key]) { C.firsts['b_' + e.key] = 1; G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 2, minRar: 4 })); G.toast('<b style="color:#ffa530">Primera victoria:</b> un objeto Legendario.', 5000); }
+  if (d.boss && !G.riftDepth() && !C.firsts['b_' + e.key]) { C.firsts['b_' + e.key] = 1; G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 2, minRar: 4 })); G.toast('<b style="color:#ffa530">Primera victoria:</b> un objeto Legendario.', 5000); }
   if (d.boss && !d.mini && G.wi === 0) G.toast('Se abrió un <b style="color:#c070ff">portal</b> en la arena del jefe.', 6000);
-  if (d.mini && G.dun) { // cayó el guardián: se abre la salida junto al tesoro
+  if (G.dun && G.dun.rift) { if (e.key === G.dunWd.boss && !G.dun.cleared) G.riftCleared(e); }
+  else if (d.mini && G.dun) { // cayó el guardián: se abre la salida junto al tesoro
     G.dun.cleared = true;
     C.dungeons = (C.dungeons || 0) + 1;
     G.banner('CALABOZO SUPERADO', 'Se abrió una salida junto al tesoro', 'gold');

@@ -6,7 +6,7 @@
   const $ = function (id) { return document.getElementById(id); };
   G.$ = $;
   const ui = G.ui = { open: null, lastZone: -1, bigMap: false, zoneT: 0 };
-  const PANELS = ['inv', 'codex', 'help', 'stash', 'forge', 'town', 'board', 'stable', 'home', 'travel', 'tavern'];
+  const PANELS = ['inv', 'codex', 'help', 'stash', 'forge', 'town', 'board', 'stable', 'home', 'travel', 'tavern', 'rift'];
 
   function setTxt(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
 
@@ -25,9 +25,9 @@
   G.lootCard = function (it, isNew, equipped, sold, tag) {
     const P = G.P, r = G.RARS[it.rar], box = $('cards'), d = document.createElement('div');
     const cur = P.equip[G.BASES[it.base].slot], better = !equipped && !sold && cur && G.itemScore(it) > G.itemScore(cur) * 1.01;
-    d.className = 'card r' + it.rar;
+    d.className = 'card r' + it.rar + (it.u ? ' uq' : '');
     d.innerHTML = '<div class="ci" style="background-image:url(' + G.iconURL(it.base, it.mat) + ')"><span class="lv">' + it.lvl + '</span></div>' +
-      '<div class="ct"><b style="color:' + r.c + '">' + G.itemName(it) + '</b><span>' + G.itemShort(it) + '</span>' +
+      '<div class="ct"><b style="color:' + G.itemColor(it) + '">' + G.itemName(it) + '</b><span>' + G.itemShort(it) + '</span>' +
       (tag ? '<i class="tag fz">' + tag + '</i>' : '') + (isNew ? '<i class="tag">NUEVO</i>' : '') + (equipped ? '<i class="tag eq">EQUIPADO</i>' : '') + (sold ? '<i class="tag sold">VENDIDO</i>' : '') + (better ? '<i class="tag up">▲ MEJOR</i>' : '') + '</div>';
     box.appendChild(d);
     const movil = document.body.classList.contains('movil');
@@ -68,6 +68,7 @@
     if (name === 'home') ui.renderHome();
     if (name === 'travel') ui.renderTravel();
     if (name === 'tavern') ui.renderTavern();
+    if (name === 'rift') ui.renderRift();
     if (G.sfx) G.sfx('ui');
   };
   ui.close = function () {
@@ -190,6 +191,7 @@
     for (const p of w.acts) {
       if (p.act === 'travel' && p.zone) { if (C.ways && C.ways[p.id]) dot(p.x, p.y, '#7fd8f0', R - 1); }
       else if (p.act === 'portal' && (!p.req || G.bossDown())) dot(p.x, p.y, '#c070ff', R, true);
+      else if ((p.act === 'rift' || p.act === 'deeper') && (!p.req || G.bossDown())) dot(p.x, p.y, '#ff5ab8', R, true);
     }
     const bi = Math.floor(w.boss.y / 16) * W + Math.floor(w.boss.x / 16);
     const seen = function (q) { return G.explored[Math.floor(q.y / 16) * W + Math.floor(q.x / 16)]; };
@@ -209,9 +211,10 @@
   };
 
   // --- inventario ---
+  function starHTML(it) { return it.q ? '<span class="st" style="color:' + G.QC[it.q] + '">' + G.stars(it) + '</span>' : ''; }
   function cellHTML(it, src, key, up) {
     if (!it) return '<div class="cell empty" data-src="' + src + '" data-k="' + key + '"></div>';
-    return '<div class="cell r' + it.rar + '" data-src="' + src + '" data-k="' + key + '" style="background-image:url(' + G.iconURL(it.base, it.mat) + ')"><span class="lv">' + it.lvl + '</span>' + (up ? '<span class="up">▲</span>' : '') + '</div>';
+    return '<div class="cell r' + it.rar + (it.u ? ' uq' : '') + '" data-src="' + src + '" data-k="' + key + '" style="background-image:url(' + G.iconURL(it.base, it.mat) + ')"><span class="lv">' + it.lvl + '</span>' + starHTML(it) + (up ? '<span class="up">▲</span>' : '') + '</div>';
   }
   function getItem(cell) {
     const P = G.P;
@@ -236,13 +239,13 @@
     let h = '<canvas id="doll" width="38" height="42"></canvas>';
     for (const s of G.SLOTS) {
       const it = P.equip[s];
-      if (it) h += '<div class="cell r' + it.rar + '" data-src="eq" data-k="' + s + '" style="grid-area:' + s + ';background-image:url(' + G.iconURL(it.base, it.mat) + ')"><span class="lv">' + it.lvl + '</span></div>';
+      if (it) h += '<div class="cell r' + it.rar + (it.u ? ' uq' : '') + '" data-src="eq" data-k="' + s + '" style="grid-area:' + s + ';background-image:url(' + G.iconURL(it.base, it.mat) + ')"><span class="lv">' + it.lvl + '</span>' + starHTML(it) + '</div>';
       else h += '<div class="cell empty sil" data-src="eq" data-k="' + s + '" title="' + G.SLOT_NAMES[s] + '" style="grid-area:' + s + ';background-image:url(' + G.silURL(SLOT_SIL[s]) + ')"></div>';
     }
     $('equip').innerHTML = h;
     drawDoll();
-    const wpn = P.equip.arma, wb = wpn ? G.BASES[wpn.base] : G.FIST;
-    const dps = G.weaponDmg(wpn) * (1 + S.dmg / 100) * (wb.n || wb.hits || 1) / (wb.cd / (1 + S.spd / 100)) * (wpn && wpn.mat === 7 ? 1.25 : 1);
+    const wpn = P.equip.arma, wb = G.baseOf(wpn);
+    const dps = G.weaponDmg(wpn) * (1 + S.dmg / 100) * (wb.n || wb.hits || 1) / (wb.cd / (1 + S.spd / 100)) * (G.hasMat(wpn, 7) ? 1.25 : 1);
     const lv = Math.max(1, G.levelAt(P.x, P.y)), red = S.arm / (S.arm + 40 * G.enemyMult(lv));
     const tile = function (icon, val, label, title) { return '<div title="' + title + '"><i style="background-image:url(' + icon + ')"></i><b>' + val + '</b><span>' + label + '</span></div>'; };
     $('stats').innerHTML =
@@ -255,6 +258,14 @@
       tile(G.iconURL('talisman', 3), '+' + Math.round(S.luck) + '%', 'suerte', 'Suerte: mejora la rareza del botín') +
       tile(G.iconURL('baston', 7), '+' + Math.round(S.power) + '%', 'poder', 'Fuerza del poder de tus materiales') +
       (S.block > 0 ? tile(G.iconURL('escudo', 0), Math.round(S.block) + '%', 'bloqueo', 'Probabilidad de que el escudo detenga un golpe por completo') : '');
+    // resonancia: cuántas piezas llevas de cada material y qué bono dan
+    const N = G.RESON.need, rs = (S.reson || []).filter(function (r) { return r.n >= 2; }).sort(function (a, b) { return b.n - a.n; });
+    let rh = '';
+    for (const r of rs) {
+      const m = G.MATS[r.mat], next = r.tier < 2 ? N[r.tier] : N[1], bn = r.tier ? G.RESON.mats[r.mat][r.tier - 1] : null;
+      rh += '<div class="rchip' + (r.tier ? ' on' : '') + '" style="--c:' + m.c[1] + '" title="' + m.name + ': ' + N[0] + ' piezas dan ' + G.bonusTxt(G.RESON.mats[r.mat][0]) + '; ' + N[1] + ' piezas dan ' + G.bonusTxt(G.RESON.mats[r.mat][1]) + '"><i></i><b>' + r.n + '/' + next + '</b>' + (bn ? '<span>' + G.bonusTxt(bn) + '</span>' : '<span>' + m.name + '</span>') + '</div>';
+    }
+    $('reson').innerHTML = rh || '<span class="dim">Resonancia: ' + N[0] + ' o ' + N[1] + ' piezas del mismo material dan un bono.</span>';
     h = '';
     for (let i = 0; i < G.bagMax(); i++) {
       const it = P.bag[i];
@@ -657,6 +668,28 @@
     if (d) G.travelTo(d.p);
   }
 
+  // --- La Grieta: elegir a qué profundidad entrar ---
+  ui.renderRift = function () {
+    const C = G.codex, R = G.RIFT, rec = C.rift || 0, max = G.riftMax(), opts = [];
+    for (let d = 1; d <= max; d += R.bossEvery) opts.push(d); // 1, 6, 11...: justo después de cada jefe
+    if (opts[opts.length - 1] !== max) opts.push(max);
+    let h = '<div class="ptitle"><span>' + img(G.ui_icons.rift, 'big') + ' La Grieta</span><span class="keys">Esc para cerrar</span></div>' +
+      '<div class="rhead"><div><b>' + rec + '</b><span>tu récord</span></div><div><b>× ' + num(G.riftMult(max)) + '</b><span>fuerza en la ' + max + '</span></div><div><b>' + Object.keys(C.uniq || {}).length + ' / ' + G.UNIQ_KEYS.length + '</b><span>únicos</span></div></div>' +
+      '<p class="dim">Un calabozo sin fondo. Cada profundidad es más fuerte que la anterior y al vencer a su guardián puedes bajar a la siguiente sin salir. Cada ' + R.bossEvery + ' te espera un jefe. Entre más hondo, mejor botín y más probable un objeto único.</p><div class="rlist">';
+    for (const d of opts.slice(-8).reverse()) {
+      const q = G.riftQ(d), boss = d % R.bossEvery === 0;
+      h += '<button data-d="' + d + '"' + (d === max ? ' class="primary"' : '') + '><b>Profundidad ' + d + '</b><span>enemigos × ' + num(G.riftMult(d)) + (boss ? ' · jefe' : '') + '</span><span>' +
+        '<i style="color:' + G.QC[1] + '">★ ' + Math.round((q[0] - q[1]) * 100) + '%</i>' + (q[1] ? ' <i style="color:' + G.QC[2] + '">★★ ' + Math.round((q[1] - q[2]) * 100) + '%</i>' : '') + (q[2] ? ' <i style="color:' + G.QC[3] + '">★★★ ' + Math.round(q[2] * 100) + '%</i>' : '') + '</span></button>';
+    }
+    $('rift').innerHTML = h + '</div>';
+  };
+  function onRiftClick(ev) {
+    const btn = ev.target.closest('button');
+    if (!btn || btn.dataset.d === undefined) return;
+    const p = G.world.acts.find(function (q) { return q.act === 'rift'; });
+    if (p) G.enterRift(+btn.dataset.d, p);
+  }
+
   // --- taberna: compañeros humanos ---
   const allyURLs = {};
   function allyURL(k) { if (!allyURLs[k]) allyURLs[k] = G.spr.ally[k].f[0].toDataURL(); return allyURLs[k]; }
@@ -719,9 +752,15 @@
     const C = G.codex, total = G.BASE_KEYS.length * 8, found = Object.keys(C.found).length;
     let h = '<div class="ptitle">Códice <span class="keys">C para cerrar</span></div>';
     h += '<div class="cstats"><div><b>' + found + ' / ' + total + '</b><span>objetos descubiertos</span></div><div><b>' + C.relics.length + ' / ' + Object.keys(G.RELICS).length + '</b><span>reliquias</span></div><div><b>' + G.fmt(C.kills) + '</b><span>enemigos derrotados</span></div><div><b>' + G.fmt(C.items) + '</b><span>objetos encontrados</span></div><div><b>' + C.chests + '</b><span>cofres abiertos</span></div><div><b>' + C.deaths + '</b><span>caídas</span></div></div>';
+    h = h.replace('</div></div>', '</div><div><b>' + (C.rift || 0) + '</b><span>récord en La Grieta</span></div></div>');
     h += '<div class="crar">';
     G.RARS.forEach(function (r, i) { h += '<span style="color:' + r.c + '">' + r.name + ': <b>' + G.fmt(C.rar[i]) + '</b></span>'; });
-    h += '</div><div class="cscroll"><h3>Reliquias</h3><div class="relics">';
+    h += '</div><div class="cscroll"><h3>Objetos únicos <small>' + Object.keys(C.uniq || {}).length + ' de ' + G.UNIQ_KEYS.length + ' · salen sobre todo en La Grieta</small></h3><div class="relics">';
+    for (const k of G.UNIQ_KEYS) {
+      const U = G.UNIQUES[k], best = (C.uniq || {})[k];
+      h += '<div class="relic uq ' + (best ? 'has' : '') + '"><i class="mi" style="background-image:url(' + (best ? G.iconURL(U.base, U.mat) : G.silURL(U.base)) + ')"></i><b>' + (best ? U.name + (best > 1 ? ' <em style="color:' + G.QC[best - 1] + '">' + '★'.repeat(best - 1) + '</em>' : '') : '???') + '</b><span>' + (best ? U.desc : 'Sin descubrir') + '</span><small>' + G.BASES[U.base].name + ' · ' + G.MATS[U.mat].name + ' y ' + G.MATS[U.mat2].name + '</small></div>';
+    }
+    h += '</div><h3>Reliquias</h3><div class="relics">';
     for (const k in G.RELICS) {
       const r = G.RELICS[k], has = C.relics.indexOf(k) >= 0;
       const RW = G.WORLDS[r.w || 0], where = r.boss ? 'la suelta ' + G.ENEMIES[RW.boss].name : RW.zones[r.zone].name;
@@ -819,6 +858,11 @@
       h += '<tr><td><b style="color:' + r.c + '">' + r.name + '</b></td><td>× ' + r.mult + '</td><td>' + r.aff + '</td><td>× ' + num(G.itemPower({ rar: i })) + '</td><td>' + pct(G.RAR_W[i], G.RAR_W) + '</td><td>' + G.itemValue({ lvl: 1, rar: i }) + ' de oro</td><td>' + G.upgradeCost({ lvl: 1, rar: i }) + ' de oro</td></tr>';
     });
     h += '</table><p class="dim">La suerte empuja las probabilidades hacia las rarezas altas. Los precios son de un objeto nivel 1 y crecen con el nivel.</p>';
+    h += '<h3>Estrellas</h3><p class="dim">Además de su rareza, un objeto puede salir con estrellas, que multiplican todos sus números. Una estrella sale en El Reverso; dos y tres, solo en La Grieta.</p><table class="mt"><tr><th>Calidad</th><th>Números</th><th>Dónde sale</th></tr>';
+    for (let q = 1; q < G.QM.length; q++) h += '<tr><td><b style="color:' + G.QC[q] + '">' + '★'.repeat(q) + ' ' + G.QN[q] + '</b></td><td>× ' + G.QM[q] + '</td><td>' + (q === 1 ? 'El Reverso (30% de los objetos) y La Grieta' : 'La Grieta, desde la profundidad ' + (q === 2 ? G.RIFT.q2From : G.RIFT.q3From)) + '</td></tr>';
+    h += '</table><h3>Resonancia de vetas</h3><p class="dim">Llevar puestas varias piezas del mismo material da un bono; cuentan las 10 piezas, también el arma. El bono de ' + G.RESON.need[1] + ' sustituye al de ' + G.RESON.need[0] + '. En el inventario se ve cuántas llevas de cada uno.</p><table class="mt"><tr><th>Material</th><th>' + G.RESON.need[0] + ' piezas</th><th>' + G.RESON.need[1] + ' piezas</th></tr>';
+    G.MATS.forEach(function (m, i) { h += '<tr><td><b style="color:' + m.c[1] + '">◆ ' + m.name + '</b></td><td>' + G.bonusTxt(G.RESON.mats[i][0]) + '</td><td>' + G.bonusTxt(G.RESON.mats[i][1]) + '</td></tr>'; });
+    h += '</table>';
     h += '<h3>Los 8 niveles</h3><table class="mt"><tr><th>Nivel</th>';
     for (let i = 1; i <= 8; i++) h += '<td><b>' + i + '</b></td>';
     h += '</tr><tr><th>Multiplica por</th>';
@@ -876,6 +920,23 @@
     h += '<p>Además de los enemigos de la zona, cada sala trae <b>enemigos complicados</b> (dos en las salas del fondo), y al guardián lo acompañan dos escuderos:</p><table class="mt">';
     for (const x of G.DUNGEON.extra) { const d = G.ENEMIES[x[0]]; h += '<tr><td>' + img(enemyURL(x[0]), 'en') + '</td><td><b>' + d.name + '</b></td><td>' + AI_TXT[d.ai] + (d.guard ? '. Su escudo detiene casi todo de frente: pégale mientras ataca o está aturdido' : '') + (d.pool ? '. Sus disparos dejan charcos de veneno' : '') + '</td></tr>'; }
     h += '</table><p class="dim">Estos mismos también cuidan las ruinas y, en menor número, andan sueltos por las zonas.</p>';
+    const R = G.RIFT, O = G.UNIQ_ODDS, pc = function (v) { return (v * 100 < 1 ? (v * 100).toFixed(2) : num(v * 100)) + '%'; };
+    h += '<h3>La Grieta</h3><p>' + img(G.ui_icons.rift, 'big') + ' Está en el Claro del Portal, el centro de El Reverso. Es un calabozo <b>sin fondo</b>: cada profundidad es un calabozo nuevo, y al vencer a su guardián se abre la bajada a la siguiente. Puedes entrar directo a la profundidad que sigue a tu récord, o a la que va después de cada jefe.</p><ul>' +
+      '<li><b>Fuerza de los enemigos:</b> × ' + R.base + ' en la profundidad 1 y ' + Math.round((R.grow - 1) * 100) + '% más en cada una (× ' + num(G.riftMult(10)) + ' en la 10, × ' + num(G.riftMult(20)) + ' en la 20, × ' + num(G.riftMult(30)) + ' en la 30). No tiene tope.</li>' +
+      '<li><b>Enemigos:</b> cada profundidad trae los de una zona distinta, alternando los dos mundos, y más élites cuanto más hondo.</li>' +
+      '<li><b>Jefes:</b> cada ' + R.bossEvery + ' profundidades te espera el Señor del Yermo o la Reina del Reverso en lugar del guardián.</li>' +
+      '<li><b>Botín:</b> todo sale de nivel 7 u 8, con más suerte por profundidad, y con estrellas: dos desde la ' + R.q2From + ' y tres desde la ' + R.q3From + '.</li>' +
+      '<li><b>Récord:</b> la primera vez que superas una profundidad ganas ' + R.gold + ' de oro por profundidad y un objeto Épico (Legendario si era de jefe).</li></ul>';
+    h += '<h3>Objetos únicos</h3><p>Tienen nombre propio, <b>dos vetas</b> (el poder de dos materiales a la vez), un comportamiento distinto al del objeto normal y un bono que solo dan ellos. Siempre son Legendarios de nivel 8 y 20% más fuertes; sus atributos y sus estrellas cambian de una copia a otra. Hay ' + G.UNIQ_KEYS.length + ':</p><table class="mt"><tr><th></th><th>Único</th><th>Es</th><th>Vetas</th><th>Qué hace</th><th>Bono</th></tr>';
+    for (const k of G.UNIQ_KEYS) { const U = G.UNIQUES[k]; h += '<tr><td>' + img(G.iconURL(U.base, U.mat)) + '</td><td><b style="color:' + G.UCOL + '">' + U.name + '</b></td><td>' + G.BASES[U.base].name + '</td><td><b style="color:' + G.MATS[U.mat].c[1] + '">' + G.MATS[U.mat].name + '</b> y <b style="color:' + G.MATS[U.mat2].c[1] + '">' + G.MATS[U.mat2].name + '</b></td><td>' + U.desc + '</td><td>' + G.bonusTxt(U.bonus) + '</td></tr>'; }
+    h += '</table><table class="mt"><tr><th>Quién lo suelta</th><th>Probabilidad</th></tr>' +
+      '<tr><td>Jefe de La Grieta</td><td>' + pc(O.riftBoss(5)) + ' en la 5, ' + pc(O.riftBoss(20)) + ' en la 20 (tope ' + pc(O.riftBoss(999)) + ')</td></tr>' +
+      '<tr><td>Guardián de una profundidad</td><td>' + pc(O.riftGuard(1)) + ' en la 1, ' + pc(O.riftGuard(20)) + ' en la 20 (tope ' + pc(O.riftGuard(999)) + ')</td></tr>' +
+      '<tr><td>Élite de La Grieta</td><td>' + pc(O.riftElite(1)) + ' en la 1, ' + pc(O.riftElite(20)) + ' en la 20</td></tr>' +
+      '<tr><td>Jefe de un mundo</td><td>1 entre ' + Math.round(1 / O.boss) + '</td></tr><tr><td>Guardián de un calabozo</td><td>1 entre ' + Math.round(1 / O.guard) + '</td></tr>' +
+      '<tr><td>Cualquier enemigo de La Grieta</td><td>1 entre ' + G.fmt(Math.round(1 / O.rift)) + '</td></tr>' +
+      '<tr><td>El Reverso: élite / enemigo común</td><td>1 entre ' + G.fmt(Math.round(1 / O.elite1)) + ' / 1 entre ' + G.fmt(Math.round(1 / O.mob1)) + '</td></tr>' +
+      '<tr><td>Las Ocho Vetas: élite / enemigo común</td><td>1 entre ' + G.fmt(Math.round(1 / O.elite0)) + ' / 1 entre ' + G.fmt(Math.round(1 / O.mob0)) + '</td></tr></table><p class="dim">La suerte multiplica todas estas probabilidades.</p>';
     h += '<h3>Élites</h3><p>Se reconocen de lejos: los humanos llevan penacho rojo, hombreras doradas y un arma mejor; los animales y criaturas son más oscuros, con ojos rojos y púas. Tienen 4 veces la vida y 40% más daño, y cada clase hace algo propio:</p><ul>' +
       '<li><b>Los que pegan de cerca:</b> golpean dos veces seguidas.</li><li><b>Los que embisten:</b> embisten dos veces.</li>' +
       '<li><b>Los que disparan:</b> lanzan un abanico más ancho y, cada tres disparos, un anillo completo de proyectiles.</li><li><b>Los brutos:</b> su golpe en área además lanza esquirlas en todas direcciones.</li>' +
@@ -930,7 +991,7 @@
 
   ui.renderHelp = function () {
     const first = !G.started;
-    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.4 · manual</div><div class="mtabs">';
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.5 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
       '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') + '<button id="btnexp">Exportar partida</button><button id="btnimp">Importar partida</button><button id="btnreset">Borrar partida</button><input type="file" id="impfile" accept=".json,application/json" class="hidden"></div>';
@@ -969,6 +1030,7 @@
     $('stable').addEventListener('click', onStableClick);
     $('home').addEventListener('click', onHomeClick);
     $('travel').addEventListener('click', onTravelClick);
+    $('rift').addEventListener('click', onRiftClick);
     $('tavern').addEventListener('click', onTavernClick);
     // Los botones de la ficha responden al soltar el dedo: el iPhone a veces no manda el "clic" que sigue al toque.
     let tipT = null;

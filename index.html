@@ -84,7 +84,7 @@
   @keyframes zonein { 0% { opacity: 0; transform: translate(-50%, 10px); } 12% { opacity: 1; transform: translate(-50%, 0); } 75% { opacity: 1; } 100% { opacity: 0; } }
   #banner { top: 31%; }
   #banner b { font-size: 42px; }
-  #banner.gold b { color: #ffd84a; } #banner.relic b { color: #ff7ae0; }
+  #banner.gold b { color: #ffd84a; } #banner.relic b { color: #ff7ae0; } #banner.uniq b { color: #ff4d6d; }
   #banner.show { animation: bannerin 2.8s ease-out forwards; }
   @keyframes bannerin { 0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 18% { transform: translate(-50%, 0) scale(1); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -14px) scale(1); } }
 
@@ -186,6 +186,25 @@
   body.movil #tb-e { bottom: calc(10px + var(--sb) + 62px * var(--us, 1)); }
   body.movil .panel { padding: 10px calc(14px + var(--sr)) calc(14px + var(--sb)) calc(14px + var(--sl)); touch-action: pan-y; -webkit-overflow-scrolling: touch; }
   body.movil .mscroll, body.movil .cscroll { touch-action: pan-x pan-y; }
+
+  /* objetos únicos, estrellas y resonancia */
+  div.cell.uq, div.cc.uq { border-color: #ff4d6d; background-color: #3a1620; box-shadow: 0 0 9px rgba(255, 77, 109, 0.65); }
+  .card.uq { border-color: #ff4d6d; box-shadow: 0 0 16px rgba(255, 77, 109, 0.6); } .card.uq .ci { border-color: #ff4d6d; background-color: #3a1620; }
+  .cell .st { position: absolute; left: 2px; bottom: -1px; font-size: 8px; letter-spacing: -1px; text-shadow: 0 0 2px #000, 0 0 2px #000; pointer-events: none; }
+  #tip .tu { color: #ff8aa0; margin-top: 3px; font-weight: 600; }
+  #reson { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; font-size: 11px; line-height: 1.3; }
+  .rchip { display: flex; align-items: center; gap: 4px; padding: 2px 7px 2px 5px; border-radius: 10px; background: #1b1724; border: 1px solid #2e2840; color: #8f88a3; }
+  .rchip i { width: 8px; height: 8px; transform: rotate(45deg); background: var(--c); border: 1px solid #1a1420; flex: none; }
+  .rchip b { color: #c9c2dc; } .rchip.on { border-color: var(--c); color: #e8e4f0; box-shadow: 0 0 6px -1px var(--c); } .rchip.on b { color: var(--c); }
+  #rift { width: 560px; max-width: 96vw; } #rift p { font-size: 12.5px; line-height: 1.45; margin: 8px 0; }
+  .rhead { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .rhead > div { background: #211c2c; border-radius: 5px; padding: 6px 4px; text-align: center; }
+  .rhead b { display: block; font-size: 18px; color: #ff8aa0; } .rhead span { font-size: 10.5px; color: #a9a2bd; }
+  .rlist { display: flex; flex-direction: column; gap: 5px; } .rlist button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 12px; text-align: left; }
+  .rlist button b { font-size: 14px; } .rlist button span { font-size: 11.5px; font-weight: 400; } .rlist button i { font-style: normal; font-weight: 700; margin-left: 6px; }
+  .rlist button.primary span { color: #3a2408; } .rlist button.primary i { color: #3a2408 !important; }
+  .relic.uq { position: relative; padding-left: 40px; min-height: 38px; } .relic.uq .mi { position: absolute; left: 6px; top: 7px; width: 28px; height: 28px; background-size: contain; background-repeat: no-repeat; background-position: center; image-rendering: pixelated; }
+  .relic.uq.has { border-color: #ff4d6d; } .relic.uq.has b { color: #ff4d6d; } .relic.uq em { font-style: normal; }
+  body.movil .relics { grid-template-columns: repeat(2, 1fr); } body.movil #rift .rlist button { padding: 11px 12px; }
 
   /* paneles */
   .panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(var(--ps, 1)); overflow-y: auto; background: #17131f; border: 2px solid #3a3250; border-radius: 8px; box-shadow: 0 20px 80px rgba(0, 0, 0, 0.8); padding: 18px 20px; z-index: 10; max-height: calc(92vh / var(--ps, 1)); box-sizing: border-box; }
@@ -332,7 +351,7 @@
 
   /* códice */
   #codex { width: 620px; max-width: 96vw; display: flex; flex-direction: column; }
-  .cstats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 8px; }
+  .cstats { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-bottom: 8px; }
   .cstats > div { background: #211c2c; border-radius: 5px; padding: 6px 4px; text-align: center; }
   .cstats b { display: block; font-size: 16px; } .cstats span { font-size: 10.5px; color: #a9a2bd; }
   .crar { display: flex; gap: 14px; font-size: 12px; margin-bottom: 4px; flex-wrap: wrap; }
@@ -409,6 +428,7 @@
     <div class="left">
       <div id="equip"></div>
       <div id="stats"></div>
+      <div id="reson"></div>
       <div id="matsrow"></div>
     </div>
     <div class="right">
@@ -432,6 +452,7 @@
 <div id="home" class="panel hidden"></div>
 <div id="travel" class="panel hidden"></div>
 <div id="tavern" class="panel hidden"></div>
+<div id="rift" class="panel hidden"></div>
 <div id="town" class="panel hidden"></div>
 <div id="codex" class="panel hidden"></div>
 <div id="help" class="panel hidden"></div>
