@@ -83,7 +83,8 @@ G.findNearExtra = function () {
     if (p.req === 'boss' && !G.bossDown()) continue;
     if (p.act === 'altar' && G.time < p.ready) continue;
     if (G.propHidden(p)) continue;
-    const d = Math.hypot(p.x - P.x, p.y - 4 - P.y);
+    let d = Math.hypot(p.x - P.x, p.y - 4 - P.y);
+    if (p.act === 'huerto') d = 10 + Math.hypot(Math.max(0, Math.abs(P.x - p.x) - 24), Math.max(0, Math.abs(P.y - (p.y - 15)) - 15)); // es ancho: cuenta desde su orilla (y cede ante el baúl, que le queda pegado)
     if (p.act === 'travel' && p.zone && !C.ways[p.id] && d < 38) { // encender una fogata de viajero al pasar
       C.ways[p.id] = 1;
       G.banner('FOGATA ENCENDIDA', 'Ya puedes viajar aquí desde cualquier fogata', 'gold');
@@ -97,7 +98,7 @@ G.findNearExtra = function () {
       if (G.sfx) G.sfx('level');
       G.save();
     }
-    if (d < bd) { bd = d; G.near = { type: 'prop', ref: p, x: p.x, y: p.y - (p.act === 'town' || p.act === 'home' || p.act === 'stable' || p.act === 'portal' || p.act === 'dungeon' || p.act === 'exit' || p.act === 'rift' || p.act === 'deeper' || p.act === 'cave' || p.act === 'invoc' ? 30 : 18), label: p.act === 'travel' ? 'Viajar' : p.act === 'deeper' ? 'Bajar a la profundidad ' + (G.riftDepth() + 1) : p.label }; }
+    if (d < bd) { bd = d; G.near = { type: 'prop', ref: p, x: p.x, y: p.y - (p.act === 'town' || p.act === 'home' || p.act === 'stable' || p.act === 'portal' || p.act === 'dungeon' || p.act === 'exit' || p.act === 'rift' || p.act === 'deeper' || p.act === 'cave' || p.act === 'invoc' ? 30 : 18), label: p.act === 'huerto' ? (G.plotsReady() ? 'Cosechar' : 'Huerto') : p.act === 'travel' ? 'Viajar' : p.act === 'deeper' ? 'Bajar a la profundidad ' + (G.riftDepth() + 1) : p.label }; }
   }
   if (G.near) return;
   // una bestia de guarida débil: se puede intentar domar
@@ -128,6 +129,7 @@ G.interactExtra = function (n) {
   else if (p.act === 'cave') G.enterCave(p);
   else if (p.act === 'invoc') G.ui.showAltar(p);
   else if (p.act === 'exit') G.leaveDungeon();
+  else if (p.act === 'huerto') G.useHuerto(p);
   else if (p.act === 'deeper') G.enterRift(G.riftDepth() + 1);
   else if (p.act === 'altar') {
     p.ready = G.time + 300;
@@ -455,8 +457,10 @@ G.rest = function () {
 // Granja: en cada parcela eliges qué sembrar; crece con el tiempo de juego y al cosechar se vuelve a sembrar lo mismo.
 G.plotCount = function () { return G.homeStat('huerto', 'plots', 0); };
 G.plotReady = function (pl) { return !!pl && !!G.CROPS[pl.c] && pl.t >= G.CROPS[pl.c].secs; };
+G.plotsReady = function () { let n = 0; for (let i = 0; i < G.plotCount(); i++) if (G.plotReady(G.home.plots[i])) n++; return n; };
 G.plant = function (i, c) {
   if (i >= G.plotCount() || !G.CROPS[c]) return;
+  if ((G.CROPS[c].need || 1) > G.home.huerto) { G.toast(G.CROPS[c].name + ' pide el ' + G.HOME.huerto[G.CROPS[c].need].name.toLowerCase() + '.', 2200); return; }
   G.home.plots[i] = { c: c, t: 0 };
   if (G.sfx) G.sfx('chop');
 };
@@ -475,6 +479,21 @@ G.harvestAll = function () {
   for (const k in s) if (s[k] > 0 && G.MATL[k]) { G.gainMat(k, s[k]); s[k] = 0; n++; }
   if (n && G.sfx) G.sfx('pickup');
   return n;
+};
+// El huerto del campamento: cosecha lo que esté listo; si no hay nada listo, abre tu casa para sembrar.
+G.useHuerto = function (p) {
+  let n = 0;
+  for (let i = 0; i < G.plotCount(); i++) {
+    const pl = G.home.plots[i];
+    if (!G.plotReady(pl)) continue;
+    const C = G.CROPS[pl.c];
+    G.text(p.x, p.y - 26 - n * 9, '+' + C.n + ' ' + G.MATL[C.gives || pl.c].name, '#c8f0a8');
+    G.harvestPlot(i); n++;
+  }
+  if (!n) { G.ui.show('home'); return; }
+  G.burst(p.x, p.y - 12, '#c8f0a8', 14, 60);
+  if (G.sfx) G.sfx('pickup');
+  G.save();
 };
 function farmTick(dt) {
   const H = G.home;

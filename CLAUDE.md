@@ -30,6 +30,7 @@ RPG de exploración y botín para un jugador, 2D pixel art visto desde arriba. P
 - Hay dos mundos (`G.WORLDS`); `G.setWorld(i)` regenera el mapa, cambia `G.ZONES` y vuelve a construir los dibujos con la paleta de ese mundo. La fuerza de los enemigos sale de `G.enemyMult(nivel)`, no de `G.LV` directo.
 - Todo el arte se dibuja por código en `js/sprites.js`. Las plantillas se sombrean solas (luz arriba a la izquierda).
 - Los humanos tienen tres vistas (frente, espalda, perfil). El arma se dibuja aparte, en la mano: postura de descanso a un lado del cuerpo y golpes girando alrededor del torso (`G.restPose`, `G.drawHeld` en `js/main.js`).
+- El huerto se dibuja en el campamento con lo sembrado encima (`S.prop.huerto[nivel]`, `S.crop[cultivo][etapa]`, en `G.render`); `G.useHuerto` cosecha desde ahí. Un cultivo nuevo necesita su entrada en `G.CROPS`, su recurso en `G.MATL`, su icono en `MATICON` y su dibujo en `cropSprite`. Los efectos de las pociones (`G.BUFFS`) se aplican con `G.hasBuff` donde corresponda (daño recibido, crítico, curación, `G.playerDie`).
 - El manual del juego (tecla H) se arma en `js/ui.js` leyendo `js/data.js`; si se agrega un campo nuevo a los datos, mostrarlo ahí.
 - La luz, el día y la noche y las partículas de ambiente están en `js/main.js` (mapa de luz que se multiplica sobre la escena).
 - Preferencia del usuario para la interfaz: más imagen y menos texto (corazones, iconos, tarjetas de botín).

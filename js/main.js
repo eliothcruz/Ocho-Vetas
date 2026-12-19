@@ -713,7 +713,7 @@
     const campLvl = G.camp.lvl, ways = G.codex.ways || {}, bossDown = G.bossDown();
     for (const p of w.props) {
       if (!inView(p, 60) || (p.min && p.min > campLvl)) continue;
-      if ((p.req === 'boss' && !bossDown) || (p.cond === 'huerto' && G.home.huerto < 1) || G.propHidden(p)) continue;
+      if ((p.req === 'boss' && !bossDown) || G.propHidden(p)) continue;
       drawList.push({ y: p.k === 'huerto' ? p.y - 22 : p.y, k: 1, ref: p });
       if (p.k === 'hall' && campLvl >= 2) light(p.x, p.y - 10, 50, 0, 0.75, 0.5);
       else if (p.k === 'torre' && G.build.torres >= 3) light(p.x, p.y - (G.build.torres >= 4 ? 46 : 30), 60, G.build.torres >= 4 ? 0 : 6, 0.9, 0.7);
@@ -742,9 +742,20 @@
           if (p.k === 'forge') s = s[G.build.fragua]; else if (p.k === 'stall') s = s[G.build.mercado]; else if (p.k === 'taberna') s = s[G.build.taberna][cpal];
           else if (p.k === 'house') s = s[G.clamp(G.home.casa, 1, 3) - 1][cpal]; else if (p.k === 'torre') s = s[G.build.torres - 1];
           else if (p.k === 'puesto2' || p.k === 'puesto3') s = s[G.build.mercado];
+          else if (p.k === 'huerto') s = s[G.clamp(G.home.huerto, 1, 3) - 1];
           else if (p.cp && S.campT[p.k]) s = S.campT[p.k][cpal];
           const img = p.k === 'hall' ? s[G.hallTier()] : p.k === 'wayfire' && p.zone && !(G.codex.ways || {})[p.id] ? S.prop.wayfireOff : p.k === 'altar' && G.time < p.ready ? S.prop.altarOff : Array.isArray(s) ? s[((G.time * 7 + p.x) | 0) % s.length] : s;
           if (p.k !== 'bench' && p.k !== 'banner' && p.k !== 'bannerB' && p.k !== 'torch' && p.k !== 'huerto') ctx.drawImage(S.shadow, Math.round(p.x - img.width * 0.55), Math.round(p.y - 5), Math.round(img.width * 1.1), 8); ctx.drawImage(img, Math.round(p.x - img.width / 2), Math.round(p.y - img.height));
+          if (p.k === 'huerto') { // lo sembrado en cada parcela, según cuánto ha crecido
+            const x0 = Math.round(p.x - img.width / 2), y0 = Math.round(p.y - img.height);
+            for (let i = 0; i < G.plotCount(); i++) {
+              const pl = G.home.plots[i];
+              if (!pl || !G.CROPS[pl.c]) continue;
+              const f = pl.t / G.CROPS[pl.c].secs, cx = x0 + 2 + (i % img.cols) * 15, cy = y0 + 2 + ((i / img.cols) | 0) * 13;
+              ctx.drawImage(S.crop[pl.c][f >= 1 ? 2 : f >= 0.4 ? 1 : 0], cx + 1, cy);
+              if (f >= 1 && ((G.time * 3 + i * 1.7) | 0) % 3 === 0) { ctx.fillStyle = '#ffffff'; ctx.fillRect(cx + 2 + (i * 5) % 10, cy + 1 + ((i * 3) % 5), 1, 1); } // un brillo: ya se puede cosechar
+            }
+          }
           if (p.k === 'trofeos') { // las cabezas de los jefes que has vencido, con el color de la mejor dificultad
             const ch = G.CHAINS[p.chain || 0], ids = ch.bosses.concat([ch.final]);
             ids.forEach(function (id, n) { const t = G.headTier(id); if (t >= 0) ctx.drawImage(S.head[id][t], Math.round(p.x - 29 + 4 + n * 12), Math.round(p.y - 19), 14, 14); });

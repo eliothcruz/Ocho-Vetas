@@ -208,6 +208,16 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.10 — Cultivos y pociones (2026-12-19)
+
+Pedido del usuario: "ya cuando vamos a tener los cultivos, para hacer pociones y todo eso". El huerto y las recetas ya existían; faltaba variedad y que se viera.
+
+- **Cuatro cultivos nuevos** que solo se dan en las parcelas: trigo, flor de brasa y menta de escarcha (desde el Huerto) y loto lunar (Huerto grande). `need` en `G.CROPS` = nivel del huerto que pide.
+- **Cinco recetas nuevas:** lote de tres pociones, estofado de roble (25% menos daño), brebaje de brasa (+20% de crítico), infusión de escarcha (cura 2.5% por segundo) y elixir lunar (segunda vida: te levantas una vez al caer).
+- **El huerto se ve crecer** en el campamento, junto a tu casa: la cama de tierra crece con su nivel y cada parcela muestra lo sembrado en tres momentos (brote, creciendo, listo con brillo). Al acercarte cuando hay algo listo, se cosecha de una vez; si no, abre tu casa para sembrar.
+- El modo de prueba (`?prueba`) trae la granja construida con una parcela de cada cosa.
+- Ideas que quedaron fuera: regar o abonar para acelerar, plagas, vender cosechas, pociones que se guardan para tomarlas después (hoy los tónicos se toman al hacerlos).
+
 ## Qué cambió en la versión 1.9 — Cada jefe distinto y el campamento entero cambia (2026-12-19)
 
 Pedido del usuario al ver la 1.8: "no quiero que todo se vea tan igual" (todos los jefes eran "rompe lo que tiene al lado y luego pégale") y más cambio visible en el campamento, "hasta la forma de las banderas, las sillas, el fuego".

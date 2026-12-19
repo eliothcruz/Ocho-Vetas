@@ -142,7 +142,7 @@ G.updatePlayer = function (dt) {
   I.dash = false;
   G.inCamp = G.levelAt(P.x, P.y) === 0;
   G.atHome = G.inCamp && G.wi === 0;
-  G.heal((S.regen + (G.inCamp ? S.maxHp * 0.1 : 0) + (G.hasBuff('bendicion') ? S.maxHp * 0.02 : 0)) * dt);
+  G.heal((S.regen + (G.inCamp ? S.maxHp * 0.1 : 0) + (G.hasBuff('bendicion') ? S.maxHp * 0.02 : 0) + (G.hasBuff('savia') ? S.maxHp * 0.025 : 0)) * dt);
   P.gatherT -= dt;
   if (I.mouseDown && P.mounted) G.dismount();
   if (I.mouseDown && P.atkT <= 0) G.playerAttack();
@@ -192,7 +192,7 @@ G.hurtPlayer = function (dmg, src) {
     return true;
   }
   const L = src && src.mult ? src.mult : 1;
-  dmg = Math.max(1, Math.round(dmg * (1 - S.arm / (S.arm + 40 * L))));
+  dmg = Math.max(1, Math.round(dmg * (1 - S.arm / (S.arm + 40 * L)) * (G.hasBuff('roble') ? 0.75 : 1)));
   P.hp -= dmg; P.inv = 0.3; P.hurtT = 0.25; G.shake = Math.max(G.shake, 0.2);
   if (P.mounted) G.dismount();
   if (G.sfx) G.sfx('hurt');
@@ -207,6 +207,14 @@ G.hurtPlayer = function (dmg, src) {
 };
 G.playerDie = function () {
   const P = G.P;
+  if (G.hasBuff('fenix')) { // el elixir lunar: te levantas una vez
+    P.buffs.fenix = 0; P.hp = Math.round(P.stats.maxHp * 0.5); P.inv = 2;
+    G.banner('SEGUNDA VIDA', 'El elixir lunar te levanta', 'relic');
+    G.fx.push({ type: 'ring', x: P.x, y: P.y - 6, r: 60, t: 0, dur: 0.6, c: '#c8b0ff' });
+    G.burst(P.x, P.y - 8, '#c8b0ff', 30, 90);
+    if (G.sfx) G.sfx('level');
+    return;
+  }
   P.dead = true; P.hp = 0;
   const lost = Math.floor(P.gold * 0.1);
   P.gold -= lost; G.codex.deaths++;
@@ -284,7 +292,7 @@ G.hitEnemy = function (e, dmg, o) {
     dmg *= 0.2;
     if (G.time - (e.blkT || 0) > 0.5) { e.blkT = G.time; G.text(e.x, e.y - 24, 'Escudo', '#cfd8e8'); if (G.sfx) G.sfx('block'); }
   }
-  if (o.canCrit && Math.random() * 100 < S.crit + (o.base.crit || 0)) { crit = true; dmg *= o.base.critMul || 2; }
+  if (o.canCrit && Math.random() * 100 < S.crit + (o.base.crit || 0) + (G.hasBuff('brasa') ? 20 : 0)) { crit = true; dmg *= o.base.critMul || 2; }
   if (e.ar && e.def.arena) dmg = G.bossHit(e, dmg, o); // canalización, armadura por partes o coraza frontal
   if (e.floor > 0 && e.hp - dmg < e.floor) dmg = Math.max(0, e.hp - e.floor); // un jefe de arena no baja de su corte hasta la siguiente ronda
   e.hp -= dmg; e.flash = 0.1;

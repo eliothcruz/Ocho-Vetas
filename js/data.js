@@ -302,7 +302,12 @@ G.MATL = {
   carne:   { name: 'Carne', from: 'La sueltan los animales, y la da tu corral' },
   hongos:  { name: 'Hongos', from: 'Hongos del bosque y la ciénaga, y las parcelas de tu granja' },
   cristal: { name: 'Cristal', from: 'Cristales del Yermo y del Reverso' },
-  manjar:  { name: 'Manjar', from: 'Se cocina en tu casa o se cosecha de la raíz dorada. Sirve para domar bestias míticas' }
+  manjar:  { name: 'Manjar', from: 'Se cocina en tu casa o se cosecha de la raíz dorada. Sirve para domar bestias míticas' },
+  // lo que solo se da en las parcelas de tu granja
+  trigo:   { name: 'Trigo', from: 'Solo en las parcelas de tu granja' },
+  flor:    { name: 'Flor de brasa', from: 'Solo en las parcelas, desde el Huerto' },
+  menta:   { name: 'Menta de escarcha', from: 'Solo en las parcelas, desde el Huerto' },
+  loto:    { name: 'Loto lunar', from: 'Solo en las parcelas, con el Huerto grande' }
 };
 G.MATL_KEYS = Object.keys(G.MATL);
 // Qué da cada cosa del mapa: [recurso, golpes necesarios, mínimo, máximo, verbo]
@@ -314,9 +319,14 @@ G.REGROW = 300; // segundos para que vuelva a crecer lo recolectado
 // give: potions, mat (recurso), buff (efecto temporal) o item (objeto al azar de esa clase).
 G.RECIPES = [
   { id: 'pocion', name: 'Poción', desc: 'Cura el 40% de tu vida.', cost: { hongos: 3, bayas: 2 }, give: { potions: 1 } },
+  { id: 'lote', name: 'Lote de pociones', desc: 'Tres pociones de una vez.', cost: { trigo: 3, hongos: 3, bayas: 2 }, give: { potions: 3 } },
   { id: 'manjar', name: 'Manjar', desc: 'Comida irresistible: duplica la probabilidad de domar y es lo único que aceptan las bestias míticas.', cost: { bayas: 3, carne: 2, hongos: 2 }, give: { mat: 'manjar' } },
   { id: 'tonico', name: 'Tónico de furia', desc: '+25% de daño durante 3 minutos.', cost: { hongos: 2, cristal: 1 }, give: { buff: 'furia', t: 180 } },
   { id: 'caldo', name: 'Caldo del viajero', desc: '+20% de velocidad durante 3 minutos.', cost: { carne: 2, bayas: 2 }, give: { buff: 'viento', t: 180 } },
+  { id: 'estofado', name: 'Estofado de roble', desc: 'Recibes 25% menos daño durante 3 minutos.', cost: { trigo: 3, carne: 2 }, give: { buff: 'roble', t: 180 } },
+  { id: 'brebaje', name: 'Brebaje de brasa', desc: '+20% de probabilidad de crítico durante 3 minutos.', cost: { flor: 2, hongos: 2 }, give: { buff: 'brasa', t: 180 } },
+  { id: 'infusion', name: 'Infusión de escarcha', desc: 'Te curas 2.5% de tu vida por segundo durante 2 minutos.', cost: { menta: 2, bayas: 3 }, give: { buff: 'savia', t: 120 } },
+  { id: 'elixir', name: 'Elixir lunar', desc: 'Segunda vida: si caes en los próximos 10 minutos, te levantas una vez con la mitad de la vida.', cost: { loto: 1, cristal: 3, manjar: 1 }, give: { buff: 'fenix', t: 600 } },
   { id: 'arma', name: 'Forjar un arma', desc: 'Un arma al azar del nivel de la zona más lejana a la que has llegado.', cost: { madera: 8, piedra: 8 }, give: { item: 'wpn' } },
   { id: 'armadura', name: 'Forjar una armadura', desc: 'Una pieza de armadura al azar de ese mismo nivel.', cost: { madera: 4, piedra: 12 }, give: { item: 'arm' } },
   { id: 'joya', name: 'Tallar una joya', desc: 'Un anillo, amuleto o talismán, al menos Poco común.', cost: { cristal: 6, piedra: 6 }, give: { item: 'acc', minRar: 1 } }
@@ -326,7 +336,11 @@ G.BUFFS = {
   furia:     { name: 'Furia', desc: '+25% de daño', c: '#ff6a4a' },
   viento:    { name: 'Viento', desc: '+20% de velocidad', c: '#7fd8f0' },
   bendicion: { name: 'Bendición', desc: '+15% de daño y te curas 2% por segundo', c: '#ffd84a' },
-  descanso:  { name: 'Descansado', desc: '+20% de experiencia', c: '#7be07b' }
+  descanso:  { name: 'Descansado', desc: '+20% de experiencia', c: '#7be07b' },
+  roble:     { name: 'Piel de roble', desc: 'recibes 25% menos daño', c: '#c8a070' },
+  brasa:     { name: 'Brasa', desc: '+20% de probabilidad de crítico', c: '#ff8a3a' },
+  savia:     { name: 'Savia', desc: 'te curas 2.5% por segundo', c: '#7fe0d0' },
+  fenix:     { name: 'Segunda vida', desc: 'si caes, te levantas una vez con la mitad de la vida', c: '#c8b0ff' }
 };
 
 // ---------- Tu casa y tu huerto (se mejoran con recursos) ----------
@@ -340,8 +354,8 @@ G.HOME = {
   huerto: [
     { name: 'Sin huerto', cost: {}, perks: [] },
     { name: 'Huerto chico', cost: { madera: 10 }, plots: 2, perks: ['2 parcelas para sembrar lo que elijas'] },
-    { name: 'Huerto', cost: { madera: 30, piedra: 15 }, plots: 4, perks: ['4 parcelas'] },
-    { name: 'Huerto grande', cost: { madera: 80, piedra: 40 }, plots: 6, perks: ['6 parcelas'] }
+    { name: 'Huerto', cost: { madera: 30, piedra: 15 }, plots: 4, perks: ['4 parcelas', 'Se pueden sembrar flor de brasa y menta de escarcha'] },
+    { name: 'Huerto grande', cost: { madera: 80, piedra: 40 }, plots: 6, perks: ['6 parcelas', 'Se puede sembrar loto lunar'] }
   ],
   // el corral da carne con el tiempo
   corral: [
@@ -351,10 +365,15 @@ G.HOME = {
   ]
 };
 // Lo que se puede sembrar: cuánto tarda (segundos de juego) y cuánto da. gives = recurso que entrega, si no es el mismo.
+// need = nivel del huerto que pide (1 huerto chico, 2 huerto, 3 huerto grande).
 G.CROPS = {
   bayas:  { name: 'Bayas', secs: 120, n: 4 },
   hongos: { name: 'Hongos', secs: 180, n: 3 },
-  raiz:   { name: 'Raíz dorada', gives: 'manjar', secs: 600, n: 1 }
+  trigo:  { name: 'Trigo', secs: 240, n: 4 },
+  flor:   { name: 'Flor de brasa', secs: 300, n: 2, need: 2 },
+  menta:  { name: 'Menta de escarcha', secs: 300, n: 2, need: 2 },
+  raiz:   { name: 'Raíz dorada', gives: 'manjar', secs: 600, n: 1 },
+  loto:   { name: 'Loto lunar', secs: 480, n: 1, need: 3 }
 };
 G.home = { casa: 1, huerto: 0, corral: 0, plots: [], stock: { bayas: 0, hongos: 0, carne: 0 } };
 G.mats = {};            // recursos que traes (no ocupan mochila)
@@ -530,6 +549,7 @@ G.build = { muralla: 0, torres: 0, fragua: 0, mercado: 0, taberna: 0 };
 // ¿Esta pieza del campamento todavía no se ve? (torres sin construir, cosas que llegan con un edificio, la percha del Reverso sin cabezas)
 G.propHidden = function (p) {
   if (p.cond === 'torres' && G.build.torres < 1) return true;
+  if (p.cond === 'huerto' && G.home.huerto < 1) return true;
   if (p.need && G.build[p.need[0]] < p.need[1]) return true;
   if (p.hideIf && G.build[p.hideIf] >= 1) return true;
   if (p.chain) { const ch = G.CHAINS[p.chain]; return !ch.bosses.concat([ch.final]).some(function (id) { return G.headTier(id) >= 0; }); }

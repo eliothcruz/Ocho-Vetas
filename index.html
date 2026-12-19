@@ -387,7 +387,7 @@
   .plots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
   .plot { background: #3a2a1c; border: 2px solid #5a3a20; border-radius: 6px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; cursor: pointer; min-height: 86px; box-sizing: border-box; }
   .plot.ready { border-color: #5aff8a; box-shadow: 0 0 8px rgba(90, 255, 138, 0.4); } .plot.empty { cursor: default; justify-content: center; }
-  .plot .tbar { flex: none; width: 90%; } .plot button { padding: 1px 6px; font-size: 10.5px; } .plot.empty button { padding: 3px 5px; margin: 0 1px; }
+  .plot .tbar { flex: none; width: 90%; } .plot button { padding: 1px 6px; font-size: 10.5px; } .plot.empty button { padding: 3px 4px; margin: 1px; display: inline-flex; flex-direction: column; align-items: center; min-width: 34px; } .plot.empty button small { font-size: 9.5px; font-weight: 400; } .plot.empty > div { display: flex; flex-wrap: wrap; justify-content: center; }
   .upg .costrow { margin-top: 5px; } .upg .costrow button { margin: 0 0 0 auto; }
   #travel { max-width: 97vw; }
   #travel .twrap { align-items: flex-start; }

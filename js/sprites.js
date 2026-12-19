@@ -1579,22 +1579,40 @@
     for (let k = 0; k < 2; k++) px(x, tint(st, -0.45), [[4 + ((r() * 4) | 0), top + 3 + ((r() * (16 - top)) | 0), 1, 2]]);
     return outline(c, OUT);
   }
-  function huerto() {
-    const c = mk(34, 20), x = c.getContext('2d');
-    px(x, '#5a3a20', [[1, 3, 32, 16]]); px(x, '#6e4a2a', [[2, 4, 30, 14]]);
-    for (let row = 0; row < 3; row++) {
-      px(x, '#4a3020', [[3, 6 + row * 4, 28, 1]]);
-      for (let i = 0; i < 6; i++) {
-        const fx = 5 + i * 5, fy = 4 + row * 4;
-        px(x, '#3a8040', [[fx, fy, 1, 3], [fx - 1, fy + 1, 3, 1]]);
-        if ((i + row) % 3 === 0) px(x, '#d84a8a', [[fx, fy - 1, 2, 2]]); else if ((i + row) % 3 === 1) px(x, '#d84a3a', [[fx - 1, fy]]);
-      }
+  // El huerto: una cama de tierra que crece con su nivel. Cada parcela mide 15x13 y encima se dibuja lo sembrado (G.render).
+  function huertoBed(cols, rows) {
+    const w = cols * 15 + 3, h = rows * 13 + 4, c = mk(w, h), x = c.getContext('2d');
+    px(x, OUT, [[0, 0, w, h]]); px(x, '#8a5a34', [[1, 1, w - 2, h - 2]]); px(x, '#b07a44', [[1, 1, w - 2, 1], [1, 1, 1, h - 2]]); px(x, '#6a4426', [[1, h - 2, w - 2, 1]]);
+    for (let r = 0; r < rows; r++) for (let i = 0; i < cols; i++) {
+      const ox = 2 + i * 15, oy = 2 + r * 13;
+      px(x, '#4a3020', [[ox, oy, 14, 12]]); px(x, '#6e4a2a', [[ox, oy + 1, 14, 10]]); px(x, '#5a3a20', [[ox, oy + 4, 14, 1], [ox, oy + 8, 14, 1]]);
     }
-    px(x, '#8a5a34', [[0, 2, 34, 1], [0, 2, 1, 18], [33, 2, 1, 18], [0, 19, 34, 1]]);
-    return outline(c, OUT);
+    c.cols = cols;
+    return c;
+  }
+  // Lo sembrado, en tres momentos: brote, creciendo y listo (13x12, el suelo queda abajo).
+  const CROPCOL = { bayas: '#3a8040', hongos: '#8a7a5a', trigo: '#a8b84a', flor: '#4a9a40', menta: '#3ab090', raiz: '#5aa040', loto: '#5a7ac0' };
+  function cropSprite(k, st) {
+    const c = mk(13, 12), x = c.getContext('2d'), g = CROPCOL[k], X = [1, 5, 9];
+    if (st === 0) { for (const i of X) px(x, '#6ac05a', [[i + 1, 9, 1, 2], [i, 8, 1, 1], [i + 2, 8, 1, 1]]); return c; }
+    if (st === 1) { for (const i of X) { px(x, g, [[i + 1, 5, 1, 6]]); px(x, tint(g, 0.3), [[i, 6, 1, 2], [i + 2, 8, 1, 2]]); } return c; }
+    for (const i of X) {
+      if (k === 'bayas') { disc(x, i + 1.5, 7.5, 2.6, '#2e6a34'); px(x, '#3a8040', [[i, 5, 2, 1]]); px(x, '#f05a9a', [[i, 7, 1, 1], [i + 2, 6, 1, 1], [i + 1, 9, 1, 1]]); }
+      else if (k === 'hongos') { px(x, '#e8e0d0', [[i + 1, 7, 1, 4]]); px(x, '#d84a3a', [[i, 4, 3, 3]]); px(x, '#a82a22', [[i, 6, 3, 1]]); px(x, '#ffffff', [[i + 1, 4, 1, 1]]); }
+      else if (k === 'trigo') { px(x, '#c8a040', [[i + 1, 5, 1, 6]]); px(x, '#f2d060', [[i + 1, 0, 1, 5], [i, 1, 1, 3], [i + 2, 1, 1, 3]]); px(x, '#fff0a0', [[i + 1, 1, 1, 1]]); }
+      else if (k === 'flor') { px(x, g, [[i + 1, 5, 1, 6], [i + 2, 8, 1, 1], [i, 9, 1, 1]]); px(x, '#ff5a2a', [[i, 2, 3, 3], [i + 1, 1, 1, 1]]); px(x, '#ffd84a', [[i + 1, 3, 1, 1]]); }
+      else if (k === 'menta') { px(x, g, [[i + 1, 3, 1, 8], [i, 4, 1, 2], [i + 2, 6, 1, 2], [i, 8, 1, 2]]); px(x, '#c8f8ff', [[i + 1, 2, 1, 1], [i, 4, 1, 1], [i + 2, 6, 1, 1]]); }
+      else if (k === 'raiz') { px(x, g, [[i + 1, 4, 1, 4], [i, 3, 1, 3], [i + 2, 4, 1, 3]]); px(x, '#f2c230', [[i + 1, 8, 1, 3], [i, 8, 3, 1]]); px(x, '#fff0a0', [[i + 1, 8, 1, 1]]); }
+    }
+    if (k === 'loto') { px(x, '#3a5a90', [[1, 10, 11, 1], [3, 9, 7, 1]]); px(x, '#b090e0', [[3, 5, 7, 4], [4, 3, 5, 2]]); px(x, '#8a6ac0', [[3, 8, 7, 1]]); px(x, '#e8d8ff', [[4, 5, 2, 3], [7, 5, 2, 3], [5, 3, 3, 3]]); px(x, '#fff6c0', [[6, 6, 1, 2]]); }
+    return c;
   }
   // Iconos de los recursos (16x16).
   const MATICON = {
+    trigo: function (x) { for (const i of [4, 8, 12]) { px(x, '#c8a040', [[i, 6, 1, 8]]); px(x, '#f2d060', [[i, 1, 1, 6], [i - 1, 2, 1, 4], [i + 1, 2, 1, 4]]); px(x, '#fff0a0', [[i, 2, 1, 2]]); } px(x, '#8a5a34', [[3, 11, 11, 1]]); },
+    flor: function (x) { px(x, '#4a9a40', [[7, 8, 2, 6], [9, 10, 3, 1], [4, 11, 3, 1]]); disc(x, 8, 5, 4.2, '#e0421a'); disc(x, 8, 5, 3, '#ff7a2a'); disc(x, 8, 5, 1.5, '#ffd84a'); px(x, '#fff6c0', [[7, 4, 1, 1]]); },
+    menta: function (x) { px(x, '#2a8a70', [[7, 5, 2, 9]]); disc(x, 5, 8, 2.8, '#3ab090'); disc(x, 11, 6.5, 2.8, '#3ab090'); disc(x, 8, 3.5, 2.6, '#4ac8a8'); px(x, '#c8f8ff', [[4, 7, 2, 1], [10, 5, 2, 1], [7, 2, 2, 1], [12, 9, 1, 1], [3, 4, 1, 1]]); },
+    loto: function (x) { oval(x, 8, 12, 6, 2, '#3a5a90'); px(x, '#b090e0', [[3, 7, 10, 4], [5, 5, 6, 2]]); px(x, '#8a6ac0', [[3, 10, 10, 1]]); px(x, '#e8d8ff', [[5, 6, 2, 4], [9, 6, 2, 4], [7, 4, 2, 5]]); px(x, '#fff6c0', [[7, 8, 2, 2]]); },
     madera: function (x) { px(x, '#6a4426', [[2, 9, 12, 4], [3, 4, 11, 4]]); px(x, '#8a5a34', [[2, 9, 12, 1], [3, 4, 11, 1]]); px(x, '#c8a070', [[12, 9, 2, 4], [12, 4, 2, 4]]); px(x, '#8a5a34', [[13, 10, 1, 2], [13, 5, 1, 2]]); px(x, '#4a3020', [[4, 11, 5, 1], [5, 6, 4, 1]]); },
     piedra: function (x) { disc(x, 6, 10, 4, '#6e6e7a'); disc(x, 5.5, 9.3, 3, '#9a9aa6'); disc(x, 11, 8.5, 3.2, '#6e6e7a'); disc(x, 10.6, 8, 2.3, '#8a8a96'); px(x, '#c8c8d0', [[4, 7, 2, 1], [10, 6, 1, 1]]); },
     bayas: function (x) { px(x, '#3a8040', [[7, 2, 1, 4], [8, 3, 3, 1], [4, 4, 3, 1]]); disc(x, 5.5, 9.5, 2.6, '#c83a6a'); disc(x, 10.5, 9, 2.6, '#c83a6a'); disc(x, 8, 12, 2.4, '#a82a5a'); px(x, '#ffb0c8', [[4, 8], [9, 8], [7, 11]]); },
@@ -1758,7 +1776,9 @@
     S.prop.wayfire = frames(3, function (i) { return bonfire(i, BLUE); });
     S.prop.wayfireOff = bonfire(0, null);
     S.prop.altar = altar(true); S.prop.altarOff = altar(false);
-    S.prop.huerto = huerto();
+    S.prop.huerto = [huertoBed(2, 1), huertoBed(2, 2), huertoBed(3, 2)];
+    S.crop = {};
+    for (const k in CROPCOL) S.crop[k] = [0, 1, 2].map(function (st) { return cropSprite(k, st); });
     S.prop.den = denSprite();
     S.prop.cave = caveSprite(false);
     S.prop.stairs = caveSprite(true);

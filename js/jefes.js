@@ -777,7 +777,10 @@ G.setupTest = function (n) {
   for (const p of G.world.acts) if (p.act === 'travel' && p.zone) C.ways[p.id] = 1;
   C.test = n;
   C.boss = { jefe: 1 };
-  G.mats = { madera: 3000, piedra: 3000, bayas: 50, carne: 50, hongos: 50, cristal: 900, manjar: 10 };
+  G.mats = { madera: 3000, piedra: 3000, bayas: 50, carne: 50, hongos: 50, cristal: 900, manjar: 10, trigo: 20, flor: 10, menta: 10, loto: 3 };
+  // la granja ya construida, con una parcela de cada cosa en distinto punto de crecimiento
+  G.home.huerto = 3; G.home.corral = 2;
+  G.home.plots = ['trigo', 'flor', 'menta', 'loto', 'bayas', 'raiz'].map(function (c, i) { return { c: c, t: G.CROPS[c].secs * [1, 1, 0.6, 0.97, 0.1, 0.5][i] }; });
   G.calcStats();
   P.hp = P.stats.maxHp;
   G.started = true;

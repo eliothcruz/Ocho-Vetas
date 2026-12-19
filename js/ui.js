@@ -891,7 +891,7 @@
         const pl = H.plots[i];
         if (!pl || !G.CROPS[pl.c]) {
           h += '<div class="plot empty"><small>¿Qué sembrar?</small><div>';
-          for (const c in G.CROPS) { const C = G.CROPS[c]; h += '<button data-act="plant" data-i="' + i + '" data-c="' + c + '" title="' + C.name + ': tarda ' + Math.round(C.secs / 60) + ' min y da ' + C.n + '"><i class="mi16" style="background-image:url(' + G.ui_icons.mat[C.gives || c] + ')"></i></button>'; }
+          for (const c in G.CROPS) { const C = G.CROPS[c], lock = (C.need || 1) > H.huerto; h += '<button data-act="plant" data-i="' + i + '" data-c="' + c + '"' + (lock ? ' class="off"' : '') + ' title="' + C.name + ': tarda ' + Math.round(C.secs / 60) + ' min y da ' + C.n + (lock ? ' · pide ' + G.HOME.huerto[C.need].name.toLowerCase() : '') + '"><i class="mi16" style="background-image:url(' + G.ui_icons.mat[C.gives || c] + ')"></i><small>' + (lock ? '🔒' : Math.round(C.secs / 60) + ' min') + '</small></button>'; }
           h += '</div></div>';
         } else {
           const C = G.CROPS[pl.c], ready = pl.t >= C.secs;
@@ -1117,9 +1117,9 @@
     for (const r of G.RECIPES) { let c = ''; for (const k in r.cost) c += img(G.ui_icons.mat[k]) + r.cost[k] + ' '; h += '<tr><td><b>' + r.name + '</b></td><td>' + c + '</td><td>' + r.desc + '</td></tr>'; }
     h += '</table><h3>Tu casa y tu granja</h3><table class="mt"><tr><th>Mejora</th><th>Cuesta</th><th>Qué da</th></tr>';
     for (const kind of ['casa', 'huerto', 'corral']) G.HOME[kind].forEach(function (L) { if (!L.perks.length) return; let c = ''; for (const k in L.cost) c += img(G.ui_icons.mat[k]) + L.cost[k] + ' '; h += '<tr><td><b>' + L.name + '</b></td><td>' + (c || '—') + '</td><td>' + L.perks.join('. ') + '.</td></tr>'; });
-    h += '</table><table class="mt"><tr><th></th><th>Se siembra</th><th>Tarda</th><th>Da</th></tr>';
-    for (const c in G.CROPS) { const C = G.CROPS[c]; h += '<tr><td>' + img(G.ui_icons.mat[C.gives || c]) + '</td><td><b>' + C.name + '</b></td><td>' + Math.round(C.secs / 60) + ' minutos</td><td>' + C.n + ' de ' + G.MATL[C.gives || c].name.toLowerCase() + '</td></tr>'; }
-    h += '</table><p class="dim">Las parcelas y el corral avanzan aunque andes lejos, mientras el juego esté abierto. Al cosechar se vuelve a sembrar lo mismo.</p>';
+    h += '</table><table class="mt"><tr><th></th><th>Se siembra</th><th>Tarda</th><th>Da</th><th>Pide</th></tr>';
+    for (const c in G.CROPS) { const C = G.CROPS[c]; h += '<tr><td>' + img(G.ui_icons.mat[C.gives || c]) + '</td><td><b>' + C.name + '</b></td><td>' + Math.round(C.secs / 60) + ' minutos</td><td>' + C.n + ' de ' + G.MATL[C.gives || c].name.toLowerCase() + '</td><td>' + G.HOME.huerto[C.need || 1].name + '</td></tr>'; }
+    h += '</table><p class="dim">Las parcelas y el corral avanzan aunque andes lejos, mientras el juego esté abierto. Al cosechar se vuelve a sembrar lo mismo. El huerto se ve en el campamento, junto a tu casa: ahí se nota cómo crece cada parcela, y al acercarte cuando algo brilla lo cosechas de una vez.</p>';
     h += '<h3>Desafíos</h3><p>En el tablero junto al ayuntamiento hay siempre tres: uno fácil, uno medio y uno difícil. Al cumplir uno se cobra ahí y sale otro. Dan oro, experiencia y un objeto con rareza mínima asegurada (Poco común, Raro o Épico según la dificultad). Cada 5 cumplidos hay un Épico extra. Cambiar uno que no te guste cuesta oro.</p>';
     h += '<h3>Efectos temporales</h3><ul>';
     for (const k in G.BUFFS) h += '<li><b style="color:' + G.BUFFS[k].c + '">' + G.BUFFS[k].name + ':</b> ' + G.BUFFS[k].desc + '.</li>';
@@ -1193,7 +1193,7 @@
 
   ui.renderHelp = function () {
     const first = !G.started;
-    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.9 · manual</div><div class="mtabs">';
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.10 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'jefes' ? tabJefes() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
       '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') +

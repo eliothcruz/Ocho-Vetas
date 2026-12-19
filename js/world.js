@@ -175,7 +175,8 @@ G.genWorld = function (Wd) {
   const stable = place('stable', SH - 0.36, 7.5, { block: [0, 1], half: true });
   stable.act = 'stable'; stable.label = 'Establo';
   house.act = 'home'; house.label = 'Tu casa';
-  place('huerto', SH - 0.05, 5.4, { half: true }).cond = 'huerto';
+  const hu = place('huerto', SH - 0.05, 5.4, { half: true });
+  hu.cond = 'huerto'; hu.act = 'huerto'; hu.label = 'Huerto';
   // sector del mercader: él se para junto a su puesto
   const stall = place('stall', SM, 7.2, { block: [0, 1], half: true });
   mTile = freeBeside(stall, 2);
