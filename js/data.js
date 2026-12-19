@@ -527,8 +527,14 @@ G.BUILD = {
 };
 G.BUILD_KEYS = Object.keys(G.BUILD);
 G.build = { muralla: 0, torres: 0, fragua: 0, mercado: 0, taberna: 0 };
-// Cómo se ve un edificio de cinco escalones: tres aspectos (0-1, 2-3, 4).
-G.vtier = function (i) { return i >= 4 ? 2 : i >= 2 ? 1 : 0; };
+// ¿Esta pieza del campamento todavía no se ve? (torres sin construir, cosas que llegan con un edificio, la percha del Reverso sin cabezas)
+G.propHidden = function (p) {
+  if (p.cond === 'torres' && G.build.torres < 1) return true;
+  if (p.need && G.build[p.need[0]] < p.need[1]) return true;
+  if (p.hideIf && G.build[p.hideIf] >= 1) return true;
+  if (p.chain) { const ch = G.CHAINS[p.chain]; return !ch.bosses.concat([ch.final]).some(function (id) { return G.headTier(id) >= 0; }); }
+  return false;
+};
 // Qué da un escalón de un edificio, en palabras.
 G.buildTxt = function (k, i) {
   const L = G.BUILD[k].lv[i], out = [];
@@ -695,16 +701,16 @@ for (const k of G.CAVE_KEYS) G.TROPHIES['c_' + k] = { name: 'Marca: ' + G.CAVES[
 // El jefe final (final: true) pide las cabezas de los otros tres en esa dificultad o mejor; las cabezas no se gastan.
 G.BOSS_NEED = [3, 2, 1];
 G.BOSSES = {
-  madre: { name: 'Madre de Raíces', zone: 2, ang: 1, rad: 94, arts: ['madriguera', 'colmillo', 'tejedora'], mult: [7.2, 14, 28], ess: 'e_madre',
+  madre: { name: 'Madre de Raíces', zone: 2, ang: 1, rad: 94, arts: ['madriguera', 'colmillo', 'tejedora'], mult: [7.2, 15, 30], ess: 'e_madre',
     troph: [['limo', 'lobo', 'jabali', 'ciervo', 'arana', 'bandido'], ['lobo_e', 'jabali_e', 'arana_e', 'bandido_e', 'arquero_e', 'limogrande_e'], ['d_lobo', 'd_jabali', 'c_madriguera', 'c_colmillo', 'c_tejedora', 'g_0']],
-    how: 'Es inmune mientras tenga raíces. Rompe las 8, pégale mientras está expuesta, y cuando le vuelvan a crecer, otra vez. Las raíces azotan de cerca y lanzan espinas.' },
-  heraldo: { name: 'Heraldo de la Tormenta', zone: 3, ang: 2, rad: 150, arts: ['eco', 'pozo', 'cripta'], mult: [7.2, 14, 28], ess: 'e_heraldo',
+    how: 'Es inmune mientras tenga raíces y guardianes en pie. Rompe las 8 raíces, vence a las bestias de corteza que la cuidan y pégale mientras está expuesta; cuando le vuelvan a crecer, otra vez.' },
+  heraldo: { name: 'Heraldo de la Tormenta', zone: 3, ang: 2, rad: 150, arts: ['eco', 'pozo', 'cripta'], mult: [7.2, 15, 30], ess: 'e_heraldo',
     troph: [['arquero', 'cazador', 'oso', 'sapo', 'limot', 'osario'], ['oso_e', 'sapo_e', 'osario_e', 'brujo_e', 'cazador_e', 'escudero_e'], ['d_ciervo', 'd_sapo', 'c_eco', 'c_pozo', 'c_cripta', 'g_1']],
-    how: 'Lo protegen sus tótems, repartidos por la arena. Mientras los rompes te persiguen los rayos: sal del círculo antes de que caigan. Sin tótems cae al suelo unos segundos.' },
-  caudillo: { name: 'Caudillo de la Horda', zone: 4, ang: 3, rad: 205, arts: ['santuario', 'fosa', 'horno'], mult: [7.2, 14, 28], ess: 'e_caudillo',
+    how: 'Lo protegen sus tótems y sus colosos de tormenta. Mientras los rompes te persiguen los rayos: sal del círculo antes de que caigan. Sin defensas cae al suelo unos segundos.' },
+  caudillo: { name: 'Caudillo de la Horda', zone: 4, ang: 3, rad: 205, arts: ['santuario', 'fosa', 'horno'], mult: [7.2, 15, 30], ess: 'e_caudillo',
     troph: [['brujo', 'bruto', 'cenizo', 'espectro', 'anima', 'golem'], ['bruto_e', 'cenizo_e', 'espectro_e', 'golem_e', 'nigromante_e', 'sombra_e'], ['d_oso', 'd_arana', 'c_santuario', 'c_fosa', 'c_horno', 'g_2']],
-    how: 'Manda a su horda desde el trono y te arroja lanzas. Solo baja a pelear cuando acabas con la oleada; si no le quitas suficiente vida, regresa al trono y llama a otra.' },
-  yermo: { name: 'Señor del Yermo', final: true, heads: ['madre', 'heraldo', 'caudillo'], mult: [9, 17, 34],
+    how: 'Manda a su horda desde el trono, con sus campeones al frente, y te arroja lanzas. Solo baja a pelear cuando acabas con la oleada; si no le quitas suficiente vida, regresa al trono y llama a otra más grande.' },
+  yermo: { name: 'Señor del Yermo', final: true, heads: ['madre', 'heraldo', 'caudillo'], mult: [9, 19, 38],
     how: 'Mezcla a los tres: obeliscos que lo vuelven inmune mientras te persigue, hordas mientras llueve ceniza, y al final todo junto.' }
 };
 G.BOSS_KEYS = Object.keys(G.BOSSES);
@@ -731,32 +737,37 @@ Object.assign(G.ENEMIES, {
 });
 const ARENA = function (o) { return Object.assign({ boss: true, arena: true, tele: true, aggro: 999, leash: 9999, pack: [1, 1], scale: 1 }, o); };
 Object.assign(G.ENEMIES, {
-  madre: ARENA({ name: 'Madre de Raíces', big: 'madre', fixed: true, scale: 2.4, pal: { b: '#4a7a34', d: '#c83a6a', h: '#7ac03a', s: '#7ac03a', e: '#ffd84a', y: '#e8a0c0' }, hp: 1500, dmg: 14, spd: 0, ai: 'arena', xp: 600, r: 16, pc: '#b8e060',
-    mech: { move: 'fixed', rounds: ['parts'], parts: { key: 'raiz', n: [8, 8, 8], rad: 78 }, open: [11, 9, 8], stagger: 2,
+  madre: ARENA({ name: 'Madre de Raíces', big: 'madre', fixed: true, scale: 2.4, pal: { b: '#3a2a22', d: '#4a7a34', h: '#6a4a34', s: '#6a4a34', e: '#ffe27a', y: '#ff8a1a' }, hp: 1500, dmg: 14, spd: 0, ai: 'arena', xp: 600, r: 18, pc: '#ffb04a',
+    mech: { move: 'fixed', rounds: ['both'], parts: { key: 'raiz', n: [8, 8, 8], rad: 78 }, open: [11, 9, 8], stagger: 2,
+      waves: [[['ch_ent', 1], ['arana', 3]], [['ch_arana', 1], ['ch_ent', 1], ['lobo', 2]], [['ch_ent', 2], ['arana', 2]], [['ch_ent', 1], ['ch_arana', 2]]],
       kit: [{ t: 'zones', on: 'shield', every: 5.5, n: [2, 3, 4], r: 18, delay: 0.85, gap: 0.45, c: '#7ac03a' },
-        { t: 'adds', on: 'shield', every: 13, first: 8, list: [['arana', 2]], list2: [['arana', 2], ['lobo', 2]], max: 6 },
+        { t: 'adds', on: 'any', every: 10, first: 7, list: [['arana', 2], ['lobo', 1]], list2: [['oso', 1], ['arana', 2]], max: 7 },
         { t: 'rain', on: 'shield', tier: 2, every: 7, n: 6, r: 16, delay: 1.1, c: '#7ac03a' },
         { t: 'ring', on: 'open', every: 2.8, n: [10, 14, 18], spd: 80 }] } }),
-  raiz: { name: 'Raíz', big: 'raiz', part: true, fixed: true, tele: true, pal: { b: '#6a4a2a', d: '#7ac03a', e: '#c83a6a' }, hp: 55, dmg: 11, spd: 0, ai: 'part', range: 34, slam: 20, wind: 0.7, cd: 2.2, shot: [6, 120], aggro: 999, leash: 9999, xp: 0, r: 6, pack: [1, 1], pc: '#b8e060' },
+  raiz: { name: 'Raíz', big: 'raiz', part: true, fixed: true, tele: true, pal: { b: '#4a3428', d: '#d8d0b0', e: '#ffb04a' }, hp: 70, dmg: 12, spd: 0, ai: 'part', range: 34, slam: 20, wind: 0.7, cd: 2, shot: [5, 125], aggro: 999, leash: 9999, xp: 0, r: 6, pack: [1, 1], pc: '#ffb04a' },
   heraldo: ARENA({ name: 'Heraldo de la Tormenta', big: 'heraldo', float: true, scale: 2, pal: { b: '#4a66c0', d: '#7ad8ff', h: '#2c3c80', s: '#c8d8f0', e: '#ffffff', y: '#ffd84a' }, hp: 1300, dmg: 15, spd: 46, ai: 'arena', xp: 600, r: 12, pc: '#8adcff',
-    mech: { move: 'float', rounds: ['parts'], parts: { key: 'totem', n: [4, 4, 5], rad: 128 }, open: [10, 8, 7], stagger: 2.5,
+    mech: { move: 'float', rounds: ['both'], parts: { key: 'totem', n: [4, 4, 5], rad: 128 }, open: [10, 8, 7], stagger: 2.5,
+      waves: [[['ch_rayo', 1], ['anima', 2]], [['ch_centella', 2], ['brujo', 2]], [['ch_rayo', 1], ['ch_centella', 1], ['anima', 2]], [['ch_rayo', 2], ['ch_centella', 1]]],
       kit: [{ t: 'zones', on: 'shield', every: 4, n: [4, 6, 8], r: 16, delay: 0.75, gap: 0.3, c: '#5ac8ff' },
         { t: 'blink', on: 'shield', every: 4.5 },
+        { t: 'adds', on: 'any', every: 11, first: 8, list: [['anima', 2]], list2: [['anima', 2], ['brujo', 1]], max: 6 },
         { t: 'ring', on: 'shield', every: 7, n: [10, 14, 18], spd: 90 },
         { t: 'rain', on: 'any', tier: 2, every: 6, n: 6, r: 16, delay: 1, c: '#5ac8ff' },
         { t: 'zones', on: 'open', every: 3.2, n: [2, 3, 3], r: 16, delay: 0.75, gap: 0.3, c: '#5ac8ff' }] } }),
   totem: { name: 'Tótem de tormenta', big: 'totem', part: true, fixed: true, pal: { b: '#6a7a9a', d: '#5ac8ff', e: '#ffffff' }, hp: 110, dmg: 10, spd: 0, ai: 'part', shot: [3.2, 170], aggro: 999, leash: 9999, xp: 0, r: 7, pack: [1, 1], pc: '#8adcff' },
   caudillo: ARENA({ name: 'Caudillo de la Horda', big: 'caudillo', held: ['verdugo', 0], scale: 2.2, pal: { b: '#6a2a22', d: '#f2c230', h: '#e8e0c8', s: '#c89070', e: '#ff3a3a', y: '#e8e0c8', l: '#3a2420' }, hp: 1700, dmg: 18, spd: 52, ai: 'arena', range: 26, slam: 26, cd: 1.3, wind: 0.7, xp: 600, r: 13, pc: '#ffb04a',
     mech: { move: 'throne', rounds: ['wave'], open: [16, 14, 12], stagger: 0,
-      waves: [[['bandido', 4], ['arquero', 2]], [['cenizo', 3], ['escudero', 2], ['brujo', 1]], [['bruto', 2], ['mecha', 2], ['chaman', 1], ['cenizo', 2]], [['golem', 1], ['sombra', 2], ['nigromante', 1], ['escudero', 2]]],
+      waves: [[['ch_bruto', 1], ['bandido', 4], ['arquero', 2]], [['ch_jabali', 2], ['cenizo', 3], ['escudero', 2]], [['ch_bruto', 1], ['ch_jabali', 1], ['mecha', 2], ['chaman', 1], ['cenizo', 2]], [['ch_bruto', 2], ['golem', 1], ['sombra', 2], ['nigromante', 1]]],
       kit: [{ t: 'zones', on: 'shield', every: 3.5, n: [1, 2, 3], r: 15, delay: 0.8, gap: 0.4, c: '#ffb04a' },
         { t: 'rain', on: 'shield', tier: 1, every: 8, n: 5, r: 16, delay: 1.1, c: '#ffb04a' },
         { t: 'leap', on: 'open', every: 5, first: 3, r: 32, delay: 0.9 },
+        { t: 'adds', on: 'open', every: 7, first: 4, list: [['cenizo', 2]], list2: [['cenizo', 2], ['escudero', 1]], max: 6 },
         { t: 'ring', on: 'open', tier: 1, every: 6, n: [0, 10, 14], spd: 85 }] } }),
   yermo: ARENA({ name: 'Señor del Yermo', big: 'lord', held: ['mandoble', 7], scale: 2.3, pal: G.ENEMIES.jefe.pal, hp: 2600, dmg: 21, spd: 44, ai: 'arena', range: 26, slam: 26, cd: 1.3, wind: 0.75, xp: 1200, r: 14, pc: '#ff8a3a',
     mech: { move: 'hunt', rounds: ['parts', 'wave', 'both'], parts: { key: 'obelisco', n: [4, 5, 6], rad: 104 }, open: [12, 10, 9], stagger: 1.5,
-      waves: [[['espectro', 4], ['anima', 2]], [['golem', 2], ['cenizo', 3], ['mecha', 2]], [['sombra', 2], ['nigromante', 1], ['bruto', 2], ['escudero', 2]]],
+      waves: [[['ch_golem', 1], ['espectro', 3], ['anima', 2]], [['ch_verdugo', 2], ['cenizo', 3], ['mecha', 2]], [['ch_golem', 1], ['ch_verdugo', 1], ['sombra', 2], ['nigromante', 1], ['escudero', 2]]],
       kit: [{ t: 'ring', on: 'any', every: 4.5, n: [10, 14, 18], spd: 80 },
+        { t: 'adds', on: 'any', every: 12, first: 9, list: [['espectro', 2]], list2: [['espectro', 2], ['cenizo', 2]], max: 6 },
         { t: 'leap', on: 'hunt', every: 6.5, first: 4, r: 34, delay: 0.9 },
         { t: 'rain', on: 'wave', every: 4.5, n: [4, 6, 8], r: 17, delay: 1.1, c: '#ff8a3a', pool: 1 },
         { t: 'zones', on: 'any', tier: 2, every: 5, n: [0, 0, 3], r: 16, delay: 0.8, gap: 0.35, c: '#ff8a3a' }] } }),
@@ -781,3 +792,159 @@ G.SETS = {
     tiers: [[2, { dmg: 15 }], [4, { hpPct: 20, armPct: 20 }], [6, { spd: 20, crit: 15, leech: 3 }]] }
 };
 G.UNIQ_KEYS = Object.keys(G.UNIQUES).filter(function (k) { return !G.UNIQUES[k].set; }); // las piezas de armadura de jefe no caen al azar
+
+// ---------- Campeones: los monstruos grandes de las hordas de los jefes ----------
+// Solo salen en las arenas. Pelean como el élite de su especie, con mucha más vida.
+G.BOSS_PACE = [1, 0.85, 0.7];   // cada cuánto ataca un jefe según la dificultad (menos = más seguido)
+const CHAMP = function (base, o) { return Object.assign({}, G.ENEMIES[base], { en: null, pl: null, pack: [1, 1], champ: true, aggro: 999, leash: 9999, xp: 0, beast: null, flee: false, neutral: false, split: null }, o); };
+Object.assign(G.ENEMIES, {
+  ch_ent:      CHAMP('oso', { name: 'Bestia de corteza', scale: 2.1, hp: 420, dmg: 22, spd: 44, slam: 24, range: 20, r: 12, pal: { b: '#4a5a2a', w: '#9a8a4a', e: '#ffb04a' } }),
+  ch_arana:    CHAMP('arana', { name: 'Tejedora mayor', scale: 2, hp: 300, dmg: 18, spd: 64, range: 15, r: 10, pal: { b: '#3a2a22', e: '#ffb04a', w: '#8a6a4a' } }),
+  ch_rayo:     CHAMP('golem', { name: 'Coloso de tormenta', scale: 2.1, hp: 460, dmg: 24, spd: 34, r: 12, pal: { h: '#3a4a8a', b: '#4a66c0', d: '#7ad8ff', l: '#2a3460', s: '#4a66c0', e: '#ffffff' } }),
+  ch_centella: CHAMP('anima', { name: 'Centella mayor', scale: 1.9, hp: 260, dmg: 14, spd: 54, n: 3, spread: 0.5, r: 9, pal: { b: '#7ad8ff', e: '#0a2a4a' }, pc: '#8adcff' }),
+  ch_bruto:    CHAMP('bruto', { name: 'Campeón de la horda', scale: 2.2, hp: 480, dmg: 24, spd: 38, slam: 26, range: 24, r: 12 }),
+  ch_jabali:   CHAMP('jabali', { name: 'Jabalí de guerra', scale: 2.2, hp: 380, dmg: 22, spd: 60, r: 11, pal: { b: '#5a2a22', w: '#f0e8d0', e: '#ff3a3a' } }),
+  ch_golem:    CHAMP('golem', { name: 'Titán de obsidiana', scale: 2.3, hp: 560, dmg: 26, spd: 32, slam: 28, range: 24, r: 13 }),
+  ch_verdugo:  CHAMP('espectro', { name: 'Verdugo espectral', scale: 2, hp: 320, dmg: 22, spd: 62, range: 16, r: 10, pal: { b: '#ff9a6a', e: '#3a1008' } }),
+  // los del Reverso
+  ch_zangano:  CHAMP('acechador', { name: 'Zángano mayor', scale: 2.1, hp: 380, dmg: 22, spd: 72, r: 11, pal: { b: '#a02a4a', e: '#ffd84a', w: '#ff8aa0' } }),
+  ch_larva:    CHAMP('limoab', { name: 'Larva real', scale: 2.4, hp: 440, dmg: 18, spd: 40, range: 16, r: 12, pal: { b: '#c83a6a', w: '#ffd0e0', e: '#3a0818' } }),
+  ch_ahogado:  CHAMP('caballero', { name: 'Ahogado mayor', scale: 2, hp: 460, dmg: 24, spd: 50, range: 20, r: 11, pal: { h: '#3a6a6a', b: '#2a4a4a', d: '#7affd0', l: '#1a3030', s: '#8ab0a8', e: '#7affd0' } }),
+  ch_farolero: CHAMP('fatuo', { name: 'Ánima del farol', scale: 2, hp: 280, dmg: 15, spd: 56, n: 4, spread: 0.7, r: 9 }),
+  ch_gelido:   CHAMP('coloso', { name: 'Coloso gélido', scale: 2.3, hp: 580, dmg: 27, spd: 32, slam: 28, r: 13, pal: { h: '#e8f4ff', b: '#3a6a9a', d: '#7fd8f0', l: '#1a3a5a', s: '#e8f4ff', a: '#5a8ab0' } }),
+  ch_escarcha: CHAMP('vigia', { name: 'Arquera de escarcha', scale: 1.8, hp: 300, dmg: 20, r: 9, pal: { h: '#c8e0ff', b: '#2a4a7a', d: '#7fd8f0', l: '#1a2a4a', s: '#c8e0ff', e: '#7affd0' } }),
+  ch_guardia:  CHAMP('caballero', { name: 'Guardia de la Reina', scale: 2.1, hp: 480, dmg: 25, range: 20, r: 11, pal: { h: '#e8f4ff', b: '#2a4a7a', d: '#ff5ad0', l: '#1a2a4a', s: '#c8e0ff', e: '#ff5ad0' } })
+});
+
+// ============================================================
+// LA CADENA DE JEFES DE EL REVERSO: la misma idea, con cuevas, jefes y armadura propios.
+// ============================================================
+Object.assign(G.CHAIN_PALS, {
+  colmena:  Object.assign({}, DUN_BASE, { name: 'Colmena', pillar: '#a83a5a', ground: ['#5a2a3a', '#5a2a3a', '#4a1a3a', '#6a3a4a', '#4a2030', '#4a2434', '#2a101c', '#4a4450', '#ff5a7a', '#6a3a4a', '#1a0c12', '#7a4456'] }),
+  barquero: Object.assign({}, DUN_BASE, { name: 'Marisma', pillar: '#5a9a8a', ground: ['#2a4a4a', '#2a4a4a', '#14403a', '#345a58', '#203a3a', '#243e3c', '#0e2424', '#4a4450', '#7affd0', '#345a58', '#0a1616', '#3e6a66'] }),
+  sierpe:   Object.assign({}, DUN_BASE, { name: 'Hielo', pillar: '#b8e0ff', ground: ['#4a6a8a', '#4a6a8a', '#2a5a9a', '#5a7a9a', '#3a5a7a', '#3e5e7c', '#1a3454', '#4a4450', '#9fe0ff', '#5a7a9a', '#10202e', '#6a8cae'] }),
+  reinaf:   Object.assign({}, DUN_BASE, { name: 'Salón de la Reina', pillar: '#c8a0f0', ground: ['#3a2a5a', '#3a2a5a', '#2a2a7a', '#4a3a6a', '#2a2048', '#30244e', '#161030', '#4a4450', '#ff5ad0', '#4a3a6a', '#0e0a1c', '#56447e'] })
+});
+Object.assign(G.CAVES, {
+  criadero:    { name: 'Criadero Violeta', boss: 'colmena', zone: 1, ang: -0.32, rad: 42, cust: 'c_limoab', esc: ['limoab', 'limoab', 'acechador'], art: ['Huevo Latente', 'semilla', '#ff5a7a'] },
+  colmillar:   { name: 'El Colmillar', boss: 'colmena', zone: 1, ang: 1.32, rad: 52, cust: 'c_acech', esc: ['acechador', 'acechador', 'acechador'], art: ['Garra Carmesí', 'colmillo', '#ff8aa0'] },
+  telar:       { name: 'Telar de Espinas', boss: 'colmena', zone: 2, ang: 0.65, rad: 104, cust: 'c_cult', esc: ['cultista', 'caballero', 'caballero'], art: ['Hilo de Sangre', 'seda', '#ff5a7a'] },
+  atalaya:     { name: 'Atalaya Caída', boss: 'barquero', zone: 2, ang: 2.32, rad: 92, cust: 'c_vigia', esc: ['vigia', 'caballero', 'caballero'], art: ['Farol Apagado', 'vela', '#7affd0'] },
+  osario:      { name: 'Osario Anegado', boss: 'barquero', zone: 3, ang: 1.68, rad: 162, cust: 'c_cab', esc: ['caballero', 'fatuo', 'fatuo'], art: ['Moneda del Barquero', 'moneda', '#d8b060'] },
+  fangal:      { name: 'Fangal de los Susurros', boss: 'barquero', zone: 3, ang: 0.29, rad: 150, cust: 'c_escup', esc: ['escupidor', 'limoab', 'limoab'], art: ['Remo Roto', 'remo', '#a8804a'] },
+  espejos:     { name: 'Sala de los Espejos', boss: 'sierpe', zone: 3, ang: 2.71, rad: 140, cust: 'c_reflejo', esc: ['sombra', 'vigia', 'coloso'], art: ['Esquirla de Espejo', 'esquirla', '#c8e0ff'] },
+  forjafria:   { name: 'Forja Fría', boss: 'sierpe', zone: 4, ang: 3.32, rad: 212, cust: 'c_col', esc: ['coloso', 'caballero', 'caballero'], art: ['Corazón Helado', 'corazon', '#7fd8f0'] },
+  grietahielo: { name: 'Grieta de Hielo', boss: 'sierpe', zone: 4, ang: 1.22, rad: 208, cust: 'c_fatuo', esc: ['fatuo', 'fatuo', 'mecha'], art: ['Escama Azul', 'escama', '#5aa8ff'] }
+});
+const REV_SRC = {
+  limoab: ['Gota del vacío', 'Núcleo del vacío', 'gota', 'nucleo', '#3ad0c8'],
+  acechador: ['Colmillo de acechador', 'Colmillo del alfa acechador', 'colmillo', 'colmillo', '#d0a0ff'],
+  cultista: ['Capucha de cultista', 'Báculo del sumo cultista', 'tela', 'arma', '#7fd8f0'],
+  vigia: ['Virote de vigía', 'Yelmo del vigía mayor', 'arma', 'mascara', '#c8d0e8'],
+  caballero: ['Guantelete hueco', 'Mandoble maldito', 'nucleo', 'arma', '#9a8ab0'],
+  coloso: ['Vértebra de coloso', 'Cráneo de coloso antiguo', 'hueso', 'mascara', '#d8d0f0'],
+  fatuo: ['Chispa fatua', 'Llama fatua mayor', 'brasa', 'brasa', '#7affd0'],
+  mecha: ['Mecha húmeda', 'Barril del mechero loco', 'brasa', 'nucleo', '#e0a040'],
+  chaman: ['Amuleto de chamán', 'Tocado del chamán mayor', 'sello', 'tela', '#5aa85a'],
+  escupidor: ['Saco de veneno', 'Glándula pútrida', 'frasco', 'frasco', '#a05fd0']
+};
+for (const k in REV_SRC) {
+  const t = REV_SRC[k];
+  G.TROPHIES[k] = { name: t[0], ic: [t[2], t[4]], mob: k };
+  G.TROPHIES[k + '_e'] = { name: t[1], ic: [t[3], t[4]], elite: k, fine: 1 };
+}
+Object.assign(G.TROPHIES, {
+  d_acechador: { name: 'Pelaje sombrío', ic: ['piel', '#4a4a6a'], den: 'acechador', fine: 2 },
+  v_g0: { name: 'Sello abisal de cripta', ic: ['sello', '#c8a0f0'], guard: 0, w: 1, fine: 2 },
+  v_g1: { name: 'Sello abisal de mina', ic: ['sello', '#ff8aa0'], guard: 1, w: 1, fine: 2 },
+  v_g2: { name: 'Sello abisal de templo', ic: ['sello', '#7affd0'], guard: 2, w: 1, fine: 2 },
+  v_rift:  { name: 'Esquirla de la Grieta', ic: ['brasa', '#ff5ab8'], rift: 'g', fine: 2 },
+  v_riftb: { name: 'Corazón de la Grieta', ic: ['nucleo', '#ff5ab8'], rift: 'b', fine: 2 },
+  e_colmena:  { name: 'Jalea carmesí', ic: ['esencia', '#ff5a7a'], boss: 'colmena', fine: 3 },
+  e_barquero: { name: 'Luz de ánimas', ic: ['esencia', '#7affd0'], boss: 'barquero', fine: 3 },
+  e_sierpe:   { name: 'Aliento helado', ic: ['esencia', '#9fe0ff'], boss: 'sierpe', fine: 3 }
+});
+for (const k in G.CAVES) if (!G.TROPHIES['c_' + k]) G.TROPHIES['c_' + k] = { name: 'Marca: ' + G.CAVES[k].name, ic: ['marca', G.CAVES[k].art[2]], cave: k, fine: 2 };
+G.CAVE_KEYS = Object.keys(G.CAVES);
+Object.assign(G.BOSSES, {
+  colmena: { name: 'Colmena Carmesí', zone: 2, ang: 1, rad: 94, arts: ['criadero', 'colmillar', 'telar'], mult: [18, 34, 64], ess: 'e_colmena',
+    troph: [['limoab', 'acechador', 'cultista', 'escudero', 'mecha', 'chaman'], ['limoab_e', 'acechador_e', 'cultista_e', 'escudero_e', 'mecha_e', 'chaman_e'], ['d_acechador', 'v_rift', 'c_criadero', 'c_colmillar', 'c_telar', 'v_g0']],
+    how: 'Es inmune mientras queden capullos y crías mayores. De cada capullo sigue saliendo un acechador hasta que lo rompes, así que no los dejes para el final. Llueve ácido que deja charcos.' },
+  barquero: { name: 'Barquero de la Marisma', zone: 3, ang: 2, rad: 150, arts: ['atalaya', 'osario', 'fangal'], mult: [18, 34, 64], ess: 'e_barquero',
+    troph: [['caballero', 'vigia', 'sombra', 'cultista', 'escupidor', 'nigromante'], ['caballero_e', 'vigia_e', 'sombra_e', 'cultista_e', 'escupidor_e', 'nigromante_e'], ['v_rift', 'v_riftb', 'c_atalaya', 'c_osario', 'c_fangal', 'v_g1']],
+    how: 'Te persigue y es inmune mientras ardan sus faroles: hay que apagarlos todos sin dejar de esquivarlo. Salta sobre ti y deja charcos; en las rondas pares lo acompañan sus ahogados.' },
+  sierpe: { name: 'Sierpe del Glaciar', zone: 4, ang: 3, rad: 205, arts: ['espejos', 'forjafria', 'grietahielo'], mult: [18, 34, 64], ess: 'e_sierpe',
+    troph: [['fatuo', 'coloso', 'caballero', 'limoab', 'mecha', 'sombra'], ['fatuo_e', 'coloso_e', 'caballero_e', 'limoab_e', 'mecha_e', 'sombra_e'], ['v_riftb', 'd_acechador', 'c_espejos', 'c_forjafria', 'c_grietahielo', 'v_g2']],
+    how: 'Alterna: primero su horda de colosos y arqueras, luego carámbanos que la protegen, y después las dos cosas. Nunca deja de escupir anillos de hielo y de sembrar la arena de escarcha.' },
+  reinaf: { name: 'Reina del Reverso', final: true, heads: ['colmena', 'barquero', 'sierpe'], mult: [22, 42, 80],
+    how: 'Mezcla a los tres: espejos que la vuelven inmune mientras te persigue con su guadaña, su guardia mientras llueve escarcha, y al final todo junto.' }
+});
+G.BOSS_KEYS = Object.keys(G.BOSSES);
+G.CHAINS.push({ bosses: ['colmena', 'barquero', 'sierpe'], final: 'reinaf', set: 'reverso' });
+G.WORLDS[1].chain = 1;
+// A qué cadena pertenece un jefe (0 = Las Ocho Vetas, 1 = El Reverso) y en qué mundo está.
+G.bossChain = function (id) { for (let i = 0; i < G.CHAINS.length; i++) if (G.CHAINS[i].final === id || G.CHAINS[i].bosses.indexOf(id) >= 0) return i; return 0; };
+G.chainWorld = function (ci) { for (let w = 0; w < G.WORLDS.length; w++) if (G.WORLDS[w].chain === ci) return w; return 0; };
+// El premio de un jefe en una dificultad. En El Reverso: el triple de oro, una estrella más y más probable un único.
+G.bossReward = function (id, tier) {
+  const B = G.BOSSES[id], R = G.BOSS_REW, ci = G.bossChain(id);
+  return { gold: R.gold[tier] * (B.final ? 2 : 1) * (ci ? 3 : 1), items: R.items[tier].concat(B.final ? [4] : []), q: Math.min(3, R.q[tier] + ci),
+    ess: B.ess ? R.ess[tier] : 0, uniq: Math.min(0.9, R.uniq[tier] * (B.final ? 2 : 1) * (ci ? 1.5 : 1)) };
+};
+Object.assign(G.ENEMIES, {
+  c_limoab:  CUST('limoab', { name: 'Limo del Abismo', scale: 2.6, hp: 700, dmg: 14, spd: 46, range: 17, split: ['limoab', 4], cust: { every: 7, adds: ['limoab', 3] } }),
+  c_acech:   CUST('acechador', { name: 'Acechador Primero', scale: 2.2, hp: 640, dmg: 16, spd: 80, beast: null, cust: { every: 9, adds: ['acechador', 2] }, pal: { b: '#2a1a3a', e: '#ff5ad0', w: '#7a5aa0' } }),
+  c_cult:    CUST('cultista', { name: 'Hierofante Carmesí', scale: 1.9, hp: 680, dmg: 15, n: 5, spread: 0.9, cust: { every: 10, adds: ['cultista', 2], ring: 10 }, pal: { h: '#7a1a2a', b: '#5a1a2a', d: '#ff8aa0', l: '#3a1018', s: '#e0b8c0' }, pc: '#ff8aa0' }),
+  c_vigia:   CUST('vigia', { name: 'Vigía Eterno', scale: 1.9, hp: 700, dmg: 22, cd: 1.6, cust: { every: 10, adds: ['vigia', 1], ring: 8 } }),
+  c_cab:     CUST('caballero', { name: 'Caballero sin Nombre', scale: 2.1, hp: 860, dmg: 18, range: 20, cust: { every: 11, adds: ['caballero', 2] } }),
+  c_escup:   CUST('escupidor', { name: 'Bocafango', scale: 2.5, hp: 780, dmg: 15, n: 4, spread: 0.8, cust: { every: 9, adds: ['escupidor', 1], web: 1 }, pal: { b: '#2a5a5a', w: '#a8f0e0', e: '#1a1018' } }),
+  c_fatuo:   CUST('fatuo', { name: 'Aurora Errante', scale: 2.4, hp: 680, dmg: 14, n: 5, spread: 0.9, cust: { every: 8, adds: ['fatuo', 2], ring: 12 } }),
+  c_col:     CUST('coloso', { name: 'Coloso Dormido', scale: 2.6, hp: 1000, dmg: 24, slam: 30, range: 26, r: 13, cust: { every: 12, adds: ['caballero', 2], ring: 12 } }),
+  c_reflejo: CUST('sombra', { name: 'El Reflejo', scale: 1.9, hp: 720, dmg: 20, spd: 70, cd: 1.6, cust: { every: 9, adds: ['sombra', 2] }, pal: { h: '#c8e0ff', b: '#6a8ab0', d: '#ffffff', l: '#3a5a7a', s: '#c8e0ff', e: '#ff5ad0' } })
+});
+Object.assign(G.ENEMIES, {
+  colmena: ARENA({ name: 'Colmena Carmesí', big: 'colmena', fixed: true, scale: 2.4, pal: { b: '#7a2a3a', d: '#ffb04a', h: '#a84a5a', s: '#7a2a3a', e: '#ffd84a', y: '#ff5a7a' }, hp: 1700, dmg: 15, spd: 0, ai: 'arena', xp: 900, r: 18, pc: '#ff8aa0',
+    mech: { move: 'fixed', rounds: ['both'], parts: { key: 'capullo', n: [6, 7, 8], rad: 84 }, open: [11, 9, 8], stagger: 2,
+      waves: [[['ch_larva', 1], ['acechador', 3]], [['ch_zangano', 2], ['limoab', 3]], [['ch_larva', 1], ['ch_zangano', 1], ['acechador', 2]], [['ch_larva', 2], ['ch_zangano', 2]]],
+      kit: [{ t: 'rain', on: 'shield', every: 5, n: [4, 6, 8], r: 17, delay: 1.1, c: '#ff5a7a', pool: 1 },
+        { t: 'zones', on: 'shield', every: 6, n: [2, 3, 4], r: 18, delay: 0.85, gap: 0.4, c: '#ff5a7a' },
+        { t: 'ring', on: 'open', every: 2.6, n: [12, 16, 20], spd: 85 }] } }),
+  capullo: { name: 'Capullo', big: 'capullo', part: true, fixed: true, pal: { b: '#a83a5a', d: '#ffd0e0', e: '#ffd84a' }, hp: 80, dmg: 10, spd: 0, ai: 'part', hatch: ['acechador', 9], aggro: 999, leash: 9999, xp: 0, r: 7, pack: [1, 1], pc: '#ff8aa0' },
+  barquero: ARENA({ name: 'Barquero de la Marisma', big: 'barquero', float: true, scale: 2.2, pal: { b: '#1e4444', d: '#7affd0', h: '#143030', s: '#8ab0a8', e: '#7affd0', y: '#c8a060' }, hp: 1600, dmg: 20, spd: 46, ai: 'arena', range: 26, slam: 26, cd: 1.3, wind: 0.7, xp: 900, r: 13, pc: '#7affd0',
+    mech: { move: 'hunt', rounds: ['parts', 'both'], parts: { key: 'farol', n: [4, 5, 6], rad: 120 }, open: [11, 9, 8], stagger: 2,
+      waves: [[['ch_ahogado', 1], ['fatuo', 2]], [['ch_farolero', 2], ['caballero', 2]], [['ch_ahogado', 2], ['ch_farolero', 1]]],
+      kit: [{ t: 'leap', on: 'hunt', every: 6, first: 4, r: 32, delay: 0.9 },
+        { t: 'zones', on: 'any', every: 4.5, n: [2, 3, 4], r: 16, delay: 0.8, gap: 0.35, c: '#7affd0', pool: 1 },
+        { t: 'ring', on: 'any', every: 6, n: [10, 14, 18], spd: 85 },
+        { t: 'adds', on: 'any', every: 12, first: 9, list: [['fatuo', 2]], list2: [['fatuo', 2], ['caballero', 1]], max: 6 }] } }),
+  farol: { name: 'Farol de ánimas', big: 'farol', part: true, fixed: true, pal: { b: '#5a6a6a', d: '#7affd0', e: '#ffffff' }, hp: 120, dmg: 11, spd: 0, ai: 'part', shot: [3.4, 150], aggro: 999, leash: 9999, xp: 0, r: 7, pack: [1, 1], pc: '#7affd0' },
+  sierpe: ARENA({ name: 'Sierpe del Glaciar', big: 'sierpe', float: true, scale: 2.4, pal: { b: '#7ac0f0', d: '#e8f8ff', h: '#4a8ac0', s: '#ffffff', e: '#ff5ad0', y: '#ffffff' }, hp: 1900, dmg: 21, spd: 50, ai: 'arena', xp: 900, r: 15, pc: '#9fe0ff',
+    mech: { move: 'float', rounds: ['wave', 'parts', 'both'], parts: { key: 'carambano', n: [5, 6, 7], rad: 100 }, open: [10, 8, 7], stagger: 2,
+      waves: [[['ch_gelido', 1], ['fatuo', 3]], [['ch_escarcha', 2], ['coloso', 1]], [['ch_gelido', 1], ['ch_escarcha', 2]], [['ch_gelido', 2], ['ch_escarcha', 1]]],
+      kit: [{ t: 'ring', on: 'any', every: 4, n: [12, 16, 20], spd: 95 },
+        { t: 'rain', on: 'any', every: 6, n: [5, 7, 9], r: 17, delay: 1.1, c: '#9fe0ff', pool: 1 },
+        { t: 'zones', on: 'shield', every: 4.5, n: [3, 4, 5], r: 16, delay: 0.75, gap: 0.3, c: '#9fe0ff' },
+        { t: 'blink', on: 'shield', every: 7 }] } }),
+  carambano: { name: 'Carámbano', big: 'carambano', part: true, fixed: true, tele: true, pal: { b: '#7ab8e8', d: '#e8f8ff', e: '#ffffff' }, hp: 130, dmg: 11, spd: 0, ai: 'part', range: 30, slam: 20, wind: 0.7, cd: 2.4, shot: [3.6, 160], aggro: 999, leash: 9999, xp: 0, r: 7, pack: [1, 1], pc: '#9fe0ff' },
+  reinaf: ARENA({ name: 'Reina del Reverso', big: 'queen', held: ['guadana', 6], float: true, scale: 2.4, pal: G.ENEMIES.reina.pal, hp: 3000, dmg: 23, spd: 48, ai: 'arena', range: 26, slam: 26, cd: 1.2, wind: 0.7, xp: 2000, r: 14, pc: '#7fd8f0',
+    mech: { move: 'hunt', rounds: ['parts', 'wave', 'both'], parts: { key: 'espejo', n: [5, 6, 7], rad: 106 }, open: [12, 10, 9], stagger: 1.5,
+      waves: [[['ch_guardia', 2], ['cultista', 2]], [['ch_gelido', 1], ['ch_ahogado', 1], ['vigia', 2]], [['ch_guardia', 2], ['ch_zangano', 2], ['sombra', 2]]],
+      kit: [{ t: 'ring', on: 'any', every: 4, n: [12, 16, 20], spd: 90 },
+        { t: 'leap', on: 'hunt', every: 5.5, first: 3.5, r: 34, delay: 0.85 },
+        { t: 'rain', on: 'wave', every: 4, n: [5, 7, 9], r: 17, delay: 1.1, c: '#7fd8f0', pool: 1 },
+        { t: 'zones', on: 'any', every: 5, n: [2, 3, 4], r: 16, delay: 0.8, gap: 0.3, c: '#ff5ad0' },
+        { t: 'adds', on: 'any', every: 13, first: 10, list: [['cultista', 2]], list2: [['caballero', 2], ['cultista', 1]], max: 6 }] } }),
+  espejo: { name: 'Espejo del Reverso', big: 'espejo', part: true, fixed: true, pal: { b: '#8a7ab0', d: '#ff8ad8', e: '#ffffff' }, hp: 140, dmg: 11, spd: 0, ai: 'part', shot: [3.2, 170], aggro: 999, leash: 9999, xp: 0, r: 7, pack: [1, 1], pc: '#ff8ad8' }
+});
+Object.assign(G.UNIQUES, {
+  r_pies:    { name: 'Escarpes del Reverso', set: 'reverso', base: 'escarpes', mat: 6, mat2: 5, bonus: { mov: 10 }, desc: 'No dejan huella en la nieve.' },
+  r_guantes: { name: 'Manoplas del Reverso', set: 'reverso', base: 'manoplas', mat: 6, mat2: 7, bonus: { dmg: 14 }, desc: 'Frías por fuera, brasa por dentro.' },
+  r_cabeza:  { name: 'Máscara del Reverso', set: 'reverso', base: 'mascara', mat: 6, mat2: 3, bonus: { crit: 10 }, desc: 'Quien la lleva ve el golpe antes de darlo.' },
+  r_capa:    { name: 'Estola del Reverso', set: 'reverso', base: 'estola', mat: 6, mat2: 2, bonus: { leech: 2 }, desc: 'Tejida con la luz de las ánimas.' },
+  r_pecho:   { name: 'Escamas del Reverso', set: 'reverso', base: 'escamas', mat: 6, mat2: 1, bonus: { maxHp: 200 }, desc: 'La piel de la Sierpe, hecha coraza.' },
+  r_mano:    { name: 'Égida del Reverso', set: 'reverso', base: 'torre', mat: 6, mat2: 4, bonus: { block: 10 }, desc: 'Un espejo que devuelve la mirada.' }
+});
+G.SETS.reverso = { name: 'Armadura del Reverso', boss: 'reinaf', pieces: ['r_pies', 'r_guantes', 'r_cabeza', 'r_capa', 'r_pecho', 'r_mano'],
+  unlock: [['r_pies', 'r_guantes'], ['r_cabeza', 'r_capa'], ['r_pecho', 'r_mano']], cost: [{ gold: 6000, ess: 1 }, { gold: 15000, ess: 2 }, { gold: 40000, ess: 4 }],
+  tiers: [[2, { dmg: 22 }], [4, { hpPct: 30, armPct: 25 }], [6, { spd: 25, crit: 20, leech: 5, power: 30 }]] };
+G.UNIQ_KEYS = Object.keys(G.UNIQUES).filter(function (k) { return !G.UNIQUES[k].set; });

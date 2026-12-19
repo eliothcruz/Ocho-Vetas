@@ -82,7 +82,7 @@ G.findNearExtra = function () {
   for (const p of w.acts) {
     if (p.req === 'boss' && !G.bossDown()) continue;
     if (p.act === 'altar' && G.time < p.ready) continue;
-    if (p.cond === 'torres') continue;
+    if (G.propHidden(p)) continue;
     const d = Math.hypot(p.x - P.x, p.y - 4 - P.y);
     if (p.act === 'travel' && p.zone && !C.ways[p.id] && d < 38) { // encender una fogata de viajero al pasar
       C.ways[p.id] = 1;

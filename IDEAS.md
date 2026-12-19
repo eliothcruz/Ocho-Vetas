@@ -208,6 +208,22 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.8 — El Reverso y jefes más duros (2026-12-19)
+
+Pedido del usuario tras probar la 1.7: que fragua, mercado y taberna sigan la paleta de la muralla y crezcan de verdad; cambiar a la jefa planta ("no me gustó su diseño en absoluto"); jefes más difíciles ("lo intenté en oro y estaba bien sencillo... salieron 2 hordas... que sean monstruos grandotes que me pongan a competir"); y la cadena de jefes en El Reverso.
+
+- **Edificios con la misma paleta que la muralla:** madera, madera reforzada, piedra, piedra con tejado azul y obsidiana. Fragua, mercado y taberna tienen un aspecto por escalón, cada vez más grandes (segundo piso desde la piedra con tejado azul), y suman cosas alrededor: otro puesto y una carreta en el mercado, un armero junto a la fragua, una terraza en la taberna. La casa y el ayuntamiento usan la misma paleta.
+- **Madre de Raíces rediseñada:** un tocón enorme y retorcido con un ojo de ámbar en el hueco del tronco y una corona de ramas con espinas; las raíces también cambiaron.
+- **Jefes más duros:**
+  - Todas las rondas traen horda, y cada horda lleva **campeones**: monstruos grandes con mucha vida que pelean como élites (Bestia de corteza, Coloso de tormenta, Campeón de la horda, Titán de obsidiana y otros).
+  - Además llegan refuerzos cada tanto durante toda la pelea.
+  - En plata y oro el jefe ataca 15% y 30% más seguido; en oro llega un monstruo más de cada tipo.
+  - Fuerza de plata y oro un poco más alta (× 15 y × 30; el final × 19 y × 38).
+- **La cadena de El Reverso:** 9 cuevas con custodios propios, 3 jefes (Colmena Carmesí, Barquero de la Marisma, Sierpe del Glaciar) y la Reina del Reverso como jefa final, que ya no espera en el mapa. Trofeos de los enemigos del Reverso, de sus calabozos y de La Grieta. Armadura del Reverso de seis piezas. Triple de oro y una estrella más en el botín.
+- **Tablero de jefes** con los dos mundos; el del Reverso aparece al abrir el portal.
+
+**Pendiente:** balancear jugando. Ideas que quedaron de antes: guía al empezar y habilidades activas por arma.
+
 ## Qué cambió en la versión 1.7 — El campamento, segunda entrega (2026-12-19)
 
 El usuario quería que mejorar el campamento cambiara cómo se ve todo, al estilo de Clash of Clans: "ahorita son como palitos... que el siguiente nivel sean muros, o como obsidiana... hasta tus propias torres".
@@ -284,7 +300,7 @@ Materia prima para el plan de trabajo. Las marcadas con (2ª prueba) salieron de
 - Calidades tipo "maestro artesano" además de la rareza. (hecho en la 1.5: estrellas)
 - Conjuntos de equipo con nombre propio. (hecho en la 1.6: la Armadura del Yermo; falta la del Reverso)
 - Campamento al estilo Clash of Clans: más niveles, murallas que cambian de material, torres y edificios que se mejoran por separado. (hecho en la 1.7)
-- La cadena de jefes en El Reverso: 9 cuevas, 3 jefes y su final con armadura propia. (entrega 3)
+- La cadena de jefes en El Reverso: 9 cuevas, 3 jefes y su final con armadura propia. (hecho en la 1.8)
 - Más objetos únicos, y únicos que solo suelte un jefe en particular.
 - Recolección de recursos (minar, talar) y crafteo con recetas. (2ª prueba: recetas)
 - Habilidades activas ligadas al arma (una tecla extra por arma).

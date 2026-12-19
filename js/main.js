@@ -397,7 +397,7 @@
     }
     if (e.den || ((e.elite || d.boss) && show)) { // nombre: jefes, élites y la bestia de la guarida
       ctx.font = 'bold 5px sans-serif'; ctx.textAlign = 'center';
-      const label = e.den ? (e.mythic ? '✦ ' : '') + G.BEASTS[e.key].den : d.boss ? d.name : (d.en || 'Élite');
+      const label = e.den ? (e.mythic ? '✦ ' : '') + G.BEASTS[e.key].den : d.boss || d.champ ? d.name : (d.en || 'Élite');
       ctx.fillStyle = '#1a1420'; ctx.fillText(label, e.x + 0.5, by - 2.5);
       ctx.fillStyle = e.den ? (e.mythic ? '#ffd84a' : '#ff9ac0') : d.boss ? '#ff8a3a' : '#ffd84a'; ctx.fillText(label, e.x, by - 3);
     }
@@ -695,7 +695,7 @@
     const campLvl = G.camp.lvl, ways = G.codex.ways || {}, bossDown = G.bossDown();
     for (const p of w.props) {
       if (!inView(p, 60) || (p.min && p.min > campLvl)) continue;
-      if ((p.req === 'boss' && !bossDown) || (p.cond === 'huerto' && G.home.huerto < 1) || (p.cond === 'torres' && G.build.torres < 1)) continue;
+      if ((p.req === 'boss' && !bossDown) || (p.cond === 'huerto' && G.home.huerto < 1) || G.propHidden(p)) continue;
       drawList.push({ y: p.k === 'huerto' ? p.y - 22 : p.y, k: 1, ref: p });
       if (p.k === 'hall' && campLvl >= 2) light(p.x, p.y - 10, 50, 0, 0.75, 0.5);
       else if (p.k === 'torre' && G.build.torres >= 3) light(p.x, p.y - (G.build.torres >= 4 ? 46 : 30), 60, G.build.torres >= 4 ? 0 : 6, 0.9, 0.7);
@@ -721,12 +721,12 @@
           const p = d.ref;
           let s = S.prop[p.k];
           // edificios que cambian al mejorarlos
-          if (p.k === 'forge') s = s[G.vtier(G.build.fragua)]; else if (p.k === 'stall') s = s[G.vtier(G.build.mercado)]; else if (p.k === 'taberna') s = s[G.build.taberna];
+          if (p.k === 'forge') s = s[G.build.fragua]; else if (p.k === 'stall') s = s[G.build.mercado]; else if (p.k === 'taberna') s = s[G.build.taberna];
           else if (p.k === 'house') s = s[G.clamp(G.home.casa, 1, 3) - 1]; else if (p.k === 'torre') s = s[G.build.torres - 1];
           const img = p.k === 'hall' ? s[G.hallTier()] : p.k === 'wayfire' && p.zone && !(G.codex.ways || {})[p.id] ? S.prop.wayfireOff : p.k === 'altar' && G.time < p.ready ? S.prop.altarOff : Array.isArray(s) ? s[((G.time * 7 + p.x) | 0) % s.length] : s;
           if (p.k !== 'bench' && p.k !== 'banner' && p.k !== 'bannerB' && p.k !== 'torch' && p.k !== 'huerto') ctx.drawImage(S.shadow, Math.round(p.x - img.width * 0.55), Math.round(p.y - 5), Math.round(img.width * 1.1), 8); ctx.drawImage(img, Math.round(p.x - img.width / 2), Math.round(p.y - img.height));
           if (p.k === 'trofeos') { // las cabezas de los jefes que has vencido, con el color de la mejor dificultad
-            const ch = G.chainOf(G.wi === 2 ? undefined : G.wi), ids = ch ? ch.bosses.concat([ch.final]) : [];
+            const ch = G.CHAINS[p.chain || 0], ids = ch.bosses.concat([ch.final]);
             ids.forEach(function (id, n) { const t = G.headTier(id); if (t >= 0) ctx.drawImage(S.head[id][t], Math.round(p.x - 29 + 4 + n * 12), Math.round(p.y - 19), 14, 14); });
           }
           break;

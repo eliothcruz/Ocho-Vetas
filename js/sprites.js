@@ -771,49 +771,129 @@
     }
     return outline(c, OUT);
   }
-  // La fragua mejorada: taller de piedra con chimenea y el fuego a la vista. tier 1 = herrería, 2 = forja maestra.
-  function forgeBig(frame, tier) {
-    const c = mk(34, 40), x = c.getContext('2d'), s = tier === 2 ? '#4a4458' : '#6a6470', roof = tier === 2 ? '#3a2a4a' : '#5a4030';
-    px(x, s, [[23, 2, 7, 14]]); px(x, tint(s, 0.28), [[23, 2, 1, 14], [22, 1, 9, 2]]); px(x, tint(s, -0.35), [[29, 3, 1, 13]]);        // chimenea
-    px(x, s, [[2, 18, 30, 21]]); px(x, tint(s, 0.28), [[2, 18, 1, 21]]); px(x, tint(s, -0.35), [[31, 19, 1, 20], [2, 38, 30, 1]]);
-    for (let j = 22; j < 38; j += 4) { px(x, tint(s, -0.25), [[2, j, 30, 1]]); for (let i = 5 + ((j >> 2) & 1) * 4; i < 31; i += 8) px(x, tint(s, -0.25), [[i, j - 3, 1, 3]]); }
-    for (let j = 0; j < 10; j++) { const inset = Math.round((9 - j) * 0.6); px(x, j === 0 ? tint(roof, 0.3) : j === 9 ? tint(roof, -0.4) : j % 3 === 2 ? tint(roof, -0.2) : roof, [[inset, 9 + j, 34 - inset * 2, 1]]); }
-    px(x, '#1a1018', [[5, 23, 14, 14]]); px(x, '#3a3440', [[4, 22, 16, 1]]);                                                               // boca del horno
-    px(x, '#b03010', [[6, 28, 12, 9]]); px(x, '#ff7a1a', [[7, 30 + frame, 10, 7 - frame]]); px(x, '#ffd84a', [[9, 32, 6, 5]]); px(x, '#fff0a0', [[11, 34 - frame, 2, 2]]);
-    px(x, '#3a3444', [[22, 30, 8, 3], [24, 33, 4, 4], [22, 36, 8, 2]]); px(x, '#6a6a78', [[22, 30, 8, 1]]);                               // yunque
-    if (tier === 2) { px(x, '#ff6a2a', [[3, 20, 1, 4], [30, 24, 1, 5]]); px(x, '#f2c230', [[4, 22, 16, 1]]); px(x, '#8a6ac0', [[22, 1, 9, 1]]); }
-    return outline(c, OUT);
-  }
-  // El mercado mejorado: tienda con toldo. tier 1 = tienda de madera, 2 = gran mercado de piedra.
-  function shopSprite(tier) {
-    const c = building(tier === 2 ? { w: 40, h: 42, top: 6, roofH: 14, wall: '#9a9aa6', roof: '#c8862a', stone: true, win: [5, 30], door: 10, flag: '#d84a3a' } : { w: 38, h: 38, top: 4, roofH: 13, wall: '#a87a4a', roof: '#8a3a2a', win: [5, 28], door: 10 });
-    const x = c.getContext('2d'), w = c.width, y0 = c.height - (tier === 2 ? 22 : 20);
-    for (let j = 0; j < 6; j++) for (let i = 3; i < w - 3; i++) { // toldo a rayas sobre la puerta
-      if (j === 5 && ((i + 1) % 4) > 1) continue;
-      let col = ((i >> 2) & 1) ? '#d84a3a' : '#f0e8d8';
-      if (j >= 4) col = tint(col, -0.25); else if (j === 0) col = tint(col, 0.3);
-      x.fillStyle = col; x.fillRect(i, y0 + j, 1, 1);
+  // Los cinco materiales del campamento, los mismos de la muralla: madera, madera reforzada, piedra, piedra con tejado azul y obsidiana.
+  const BPAL = [
+    { wall: '#b08a5a', roof: '#a8502e' },
+    { wall: '#8a5a34', roof: '#6a4426', bands: true },
+    { wall: '#9a9aa6', roof: '#a8502e', stone: true },
+    { wall: '#a8a8b4', roof: '#3a5a9a', stone: true, flag: '#f2c230' },
+    { wall: '#3a2a4a', roof: '#241a34', stone: true, obs: true, flag: '#ff6a2a' }
+  ];
+  // Un edificio de planta baja (bw x bh) y, si se pide, un piso de arriba más ancho (uw x uh), con su tejado. Devuelve el lienzo sin
+  // contorno, con c.geo = dónde quedaron las cosas, para que cada edificio le agregue lo suyo.
+  function bigBuild(o) {
+    const P = o.pal, top = 8, rw = (o.uh ? o.uw : o.bw) + 6, W = Math.max(o.bw, o.uw || 0, rw) + 2, H = top + o.roofH + (o.uh || 0) + o.bh, c = mk(W, H), x = c.getContext('2d');
+    const cx = W >> 1, wc = P.wall, obs = P.obs, glow = obs ? '#ff9a3a' : '#ffd84a';
+    const wall = function (x0, y0, w, h, col) {
+      px(x, col, [[x0, y0, w, h]]);
+      if (P.stone) for (let j = y0; j < y0 + h; j += 4) { px(x, tint(col, -0.25), [[x0, Math.min(j + 3, y0 + h - 1), w, 1]]); for (let i = x0 + 2 + (((j - y0) >> 2) & 1) * 3; i < x0 + w - 1; i += 6) px(x, tint(col, -0.25), [[i, j, 1, Math.min(3, y0 + h - j)]]); }
+      else {
+        for (let i = x0 + 4; i < x0 + w - 1; i += 5) px(x, tint(col, -0.22), [[i, y0, 1, h]]);
+        if (P.bands) { px(x, '#5a5a66', [[x0, y0 + 2, w, 2], [x0, y0 + h - 5, w, 2]]); px(x, '#8a8a98', [[x0, y0 + 2, w, 1], [x0, y0 + h - 5, w, 1]]); }
+      }
+      px(x, tint(col, 0.25), [[x0, y0, 1, h]]); px(x, tint(col, -0.35), [[x0 + w - 1, y0, 1, h]]);
+      if (obs) { const r = G.rngFrom(x0 * 7 + y0 + w); for (let k = 0; k < Math.round(w * h / 110); k++) { const ex = x0 + 2 + ((r() * (w - 5)) | 0), ey = y0 + 1 + ((r() * Math.max(1, h - 6)) | 0); px(x, '#ff6a2a', [[ex, ey, 1, 2], [ex + 1, ey + 2, 1, 2]]); } }
+    };
+    const win = function (wx, wy) { px(x, '#3a2414', [[wx - 1, wy - 1, 7, 7]]); px(x, glow, [[wx, wy, 5, 5]]); px(x, '#fff0a0', [[wx, wy, 2, 2]]); px(x, '#3a2414', [[wx + 2, wy, 1, 5], [wx, wy + 2, 5, 1]]); };
+    const by = H - o.bh, bx = cx - (o.bw >> 1), rbase = by - (o.uh || 0), rx = cx - (rw >> 1);
+    for (let k = 0; k < (o.chim || 0); k++) { // chimeneas, detrás del tejado
+      const hx = k ? rx + 5 : rx + rw - 12, st = obs ? '#4a3a5a' : '#6a6470';
+      px(x, st, [[hx, 1, 6, rbase]]); px(x, tint(st, 0.28), [[hx, 1, 1, rbase], [hx - 1, 0, 8, 2]]); px(x, tint(st, -0.35), [[hx + 5, 2, 1, rbase]]);
     }
-    px(x, '#9a6e42', [[3, c.height - 6, 9, 5], [w - 12, c.height - 6, 9, 5]]); px(x, '#c08a50', [[3, c.height - 7, 9, 1], [w - 12, c.height - 7, 9, 1]]); // mostradores
-    px(x, '#d84a3a', [[5, c.height - 10, 2, 3]]); px(x, '#f2c230', [[8, c.height - 9, 3, 2]]); px(x, '#3fbf7f', [[w - 10, c.height - 10, 2, 3]]); px(x, '#b070ff', [[w - 7, c.height - 9, 3, 2]]);
+    wall(bx, by, o.bw, o.bh, wc);
+    if (o.uh) {
+      const ux = cx - (o.uw >> 1), uy = by - o.uh, n = o.uw > 46 ? 3 : 2;
+      wall(ux, uy, o.uw, o.uh, tint(wc, 0.1)); px(x, tint(wc, -0.5), [[ux, by - 1, o.uw, 1]]);
+      if (o.uh >= 11) for (let k = 0; k < n; k++) win(ux + Math.round(o.uw * (k + 1) / (n + 1)) - 2, uy + ((o.uh - 6) >> 1));
+    }
+    if (!o.noDoor) { const dw = o.door || 8, dh = Math.min(12, o.bh - 4); px(x, '#3a2414', [[cx - (dw >> 1) - 1, H - dh - 1, dw + 2, dh + 1]]); px(x, obs ? '#5a3a6a' : '#6a4426', [[cx - (dw >> 1), H - dh, dw, dh]]); px(x, obs ? '#7a5a8a' : '#8a5a34', [[cx - (dw >> 1), H - dh, 1, dh]]); px(x, '#f2c230', [[cx + (dw >> 1) - 2, H - 6, 1, 2]]); }
+    if (o.win !== false && o.bh >= 18) { win(bx + 3, by + 5); win(bx + o.bw - 8, by + 5); }
+    for (let j = 0; j < o.roofH; j++) { // tejado
+      const inset = Math.round((o.roofH - 1 - j) * 0.6), y = rbase - o.roofH + j + 1;
+      let col = P.roof;
+      if (j === 0) col = tint(col, 0.3); else if (j === o.roofH - 1) col = obs ? '#8a6ac0' : tint(col, -0.4); else if (j % 3 === 2) col = tint(col, -0.2);
+      px(x, col, [[rx + inset, y, rw - inset * 2, 1]]);
+      px(x, tint(P.roof, 0.3), [[rx + inset, y, 2, 1]]); px(x, tint(P.roof, -0.35), [[rx + rw - inset - 2, y, 2, 1]]);
+      if (j % 3 === 1) for (let i = rx + inset + 3 + (j & 2); i < rx + rw - inset - 3; i += 5) px(x, tint(P.roof, -0.2), [[i, y, 1, 1]]);
+    }
+    if (P.flag) { const fy = rbase - o.roofH - 6; px(x, '#5a3a20', [[cx, fy, 1, 8]]); px(x, P.flag, [[cx + 1, fy + 1, 7, 5]]); px(x, tint(P.flag, -0.3), [[cx + 1, fy + 5, 7, 1]]); px(x, '#fff0a0', [[cx + 3, fy + 2, 2, 2]]); }
+    c.geo = { cx: cx, bx: bx, by: by, H: H, W: W, bw: o.bw };
+    return c;
+  }
+  // El mercado en sus cinco escalones: puesto, puesto surtido, tienda, emporio de dos pisos y gran mercado de obsidiana.
+  function shopTier(t) {
+    if (t === 0) return stall();
+    const o = [null, { bw: 40, bh: 15, roofH: 9, noDoor: true, win: false }, { bw: 40, bh: 22, roofH: 13, door: 10 }, { bw: 40, bh: 22, uw: 46, uh: 12, roofH: 13, door: 10 }, { bw: 44, bh: 24, uw: 54, uh: 15, roofH: 15, door: 12 }][t];
+    o.pal = BPAL[t];
+    const c = bigBuild(o), x = c.getContext('2d'), g = c.geo, st = t === 4 ? ['#8a6ac0', '#f2c230'] : ['#d84a3a', '#f0e8d8'], aw = o.bw + 4, ax = g.cx - (aw >> 1), ay = g.by - 1;
+    for (let j = 0; j < 6; j++) for (let i = 0; i < aw; i++) { // toldo a rayas
+      if (j === 5 && ((i + 1) % 4) > 1) continue;
+      let col = ((i >> 2) & 1) ? st[0] : st[1];
+      if (j >= 4) col = tint(col, -0.25); else if (j === 0) col = tint(col, 0.3);
+      x.fillStyle = col; x.fillRect(ax + i, ay + j, 1, 1);
+    }
+    const cw = t === 1 ? o.bw - 2 : 11, goods = function (x0) { px(x, '#9a6e42', [[x0, g.H - 6, cw, 5]]); px(x, '#c08a50', [[x0, g.H - 7, cw, 1]]); px(x, '#d84a3a', [[x0 + 2, g.H - 10, 2, 3]]); px(x, '#f2c230', [[x0 + 5, g.H - 9, 3, 2]]); if (cw > 12) { px(x, '#3fbf7f', [[x0 + cw - 12, g.H - 10, 2, 3]]); px(x, '#b070ff', [[x0 + cw - 8, g.H - 9, 3, 2]]); px(x, '#e8e8f0', [[x0 + (cw >> 1), g.H - 10, 2, 3]]); } };
+    goods(g.bx + 1); if (t > 1) goods(g.bx + o.bw - 12);
+    if (t === 4) px(x, '#ff9a3a', [[g.bx - 1, g.by + 8, 2, 3], [g.bx + o.bw - 1, g.by + 8, 2, 3]]); // farolillos de brasa
     return outline(c, OUT);
   }
-  // La taberna. tier 0 = solo la mesa de la tabernera; 1 taberna, 2 posada, 3 gran posada de dos pisos.
-  function tavernSprite(tier) {
-    if (tier === 0) {
+  // La fragua en sus cinco escalones: horno de campaña, horno con cobertizo, herrería, gran herrería con dos chimeneas y forja de obsidiana.
+  function forgeTier(frame, t) {
+    if (t === 0) return forge(frame);
+    const o = { bw: [0, 30, 34, 36, 40][t], bh: [0, 18, 20, 22, 24][t], roofH: 8 + t, noDoor: true, win: false, chim: t >= 3 ? 2 : 1, pal: BPAL[t] };
+    if (t >= 3) { o.uw = o.bw + 8; o.uh = t === 4 ? 12 : 9; }
+    const c = bigBuild(o), x = c.getContext('2d'), g = c.geo, mw = Math.round(o.bw * 0.48), mx = g.bx + 3, my = g.H - 14;
+    px(x, '#3a3440', [[mx - 1, my - 1, mw + 2, 1]]); px(x, '#1a1018', [[mx, my, mw, 14]]);                                      // boca del horno
+    px(x, '#b03010', [[mx + 1, my + 5, mw - 2, 9]]); px(x, '#ff7a1a', [[mx + 2, my + 7 + frame, mw - 4, 7 - frame]]); px(x, '#ffd84a', [[mx + 4, my + 9, mw - 8, 5]]); px(x, '#fff0a0', [[mx + (mw >> 1) - 1, my + 11 - frame, 2, 2]]);
+    const ax = g.bx + o.bw - 11;
+    px(x, '#3a3444', [[ax, g.H - 9, 8, 3], [ax + 2, g.H - 6, 4, 4], [ax, g.H - 2, 8, 2]]); px(x, '#6a6a78', [[ax, g.H - 9, 8, 1]]);  // yunque
+    if (t === 4) px(x, '#f2c230', [[mx - 1, my - 2, mw + 2, 1]]);
+    return outline(c, OUT);
+  }
+  // La taberna: la mesa de la tabernera, taberna de madera, posada de dos pisos y gran posada de obsidiana.
+  function tavernTier(t) {
+    if (t === 0) {
       const c = mk(34, 20), x = c.getContext('2d');
       px(x, '#9a6e42', [[4, 8, 18, 3]]); px(x, '#c08a50', [[4, 8, 18, 1]]); px(x, '#6e4a2a', [[5, 11, 2, 8], [19, 11, 2, 8]]);
       px(x, '#e8e0c8', [[7, 5, 3, 3], [14, 5, 3, 3]]); px(x, '#f2c230', [[7, 4, 3, 1], [14, 4, 3, 1]]); px(x, '#8a8a96', [[10, 6, 1, 2], [17, 6, 1, 2]]);
       px(x, '#7a5230', [[25, 6, 7, 13]]); px(x, '#9a6e42', [[25, 6, 2, 13]]); px(x, '#5a5a66', [[25, 9, 7, 1], [25, 15, 7, 1]]); px(x, '#5a3a20', [[26, 5, 5, 1]]);
       return outline(c, OUT);
     }
-    const o = tier === 1 ? { w: 36, h: 36, top: 6, roofH: 13, wall: '#9a6a3a', roof: '#4a7a3a', win: [5, 26], chimney: true }
-      : tier === 2 ? { w: 40, h: 40, top: 7, roofH: 14, wall: '#a87a4a', roof: '#3a6a4a', win: [5, 30], door: 10, chimney: true }
-        : { w: 42, h: 50, top: 8, roofH: 15, wall: '#b08a5a', roof: '#2a5a4a', win: [5, 32], door: 10, chimney: true, flag: '#f2c230' };
-    const c = building(o), x = c.getContext('2d');
-    if (tier === 3) { const y = o.top + o.roofH + 4; px(x, '#3a2414', [[17, y - 1, 8, 8]]); px(x, '#ffd84a', [[18, y, 6, 6]]); px(x, '#3a2414', [[20, y, 1, 6], [18, y + 3, 6, 1]]); px(x, tint(o.wall, -0.4), [[2, y + 14, o.w - 4, 1]]); }
-    const sx = o.w - 9, sy = c.height - 20;                                                   // letrero con un tarro
-    px(x, '#5a3a20', [[sx - 2, sy, 9, 1]]); px(x, '#7a5230', [[sx, sy + 1, 6, 7]]); px(x, '#f2c230', [[sx + 1, sy + 2, 3, 4]]); px(x, '#f0e8d8', [[sx + 1, sy + 2, 3, 1]]); px(x, '#f2c230', [[sx + 4, sy + 3, 1, 2]]);
+    const o = [null, { bw: 36, bh: 20, roofH: 12, chim: 1, pal: BPAL[1] }, { bw: 42, bh: 22, uw: 48, uh: 13, roofH: 13, door: 10, chim: 1, pal: BPAL[3] }, { bw: 46, bh: 24, uw: 56, uh: 17, roofH: 16, door: 12, chim: 2, pal: BPAL[4] }][t];
+    const c = bigBuild(o), x = c.getContext('2d'), g = c.geo, sx = g.cx + (o.door || 8) / 2 + 3, sy = g.H - 19;
+    px(x, '#5a3a20', [[sx - 1, sy, 9, 1]]); px(x, '#7a5230', [[sx, sy + 1, 7, 8]]); px(x, '#f2c230', [[sx + 1, sy + 3, 4, 4]]); px(x, '#f0e8d8', [[sx + 1, sy + 2, 4, 2]]); px(x, '#f2c230', [[sx + 5, sy + 4, 1, 2]]); // letrero con un tarro
+    px(x, '#7a5230', [[g.bx - 1, g.H - 9, 6, 9]]); px(x, '#9a6e42', [[g.bx - 1, g.H - 9, 2, 9]]); px(x, '#5a5a66', [[g.bx - 1, g.H - 7, 6, 1], [g.bx - 1, g.H - 3, 6, 1]]);                       // barril junto a la puerta
+    return outline(c, OUT);
+  }
+  // Lo que se va sumando alrededor al crecer: otro puesto y una carreta en el mercado, un armero junto a la fragua, una terraza en la taberna.
+  function miniStall() {
+    const c = mk(28, 24), x = c.getContext('2d');
+    px(x, '#5a3a20', [[2, 6, 2, 17], [24, 6, 2, 17]]); px(x, '#7a5230', [[2, 6, 1, 17], [24, 6, 1, 17]]);
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 28; i++) { if (j === 6 && ((i + 2) % 4) > 1) continue; let col = ((i >> 2) & 1) ? '#3a6ab0' : '#f0e8d8'; if (j >= 5) col = tint(col, -0.25); else if (j === 0) col = tint(col, 0.3); x.fillStyle = col; x.fillRect(i, j + 1, 1, 1); }
+    px(x, '#9a6e42', [[3, 15, 22, 7]]); px(x, '#c08a50', [[2, 13, 24, 2]]); px(x, '#6e4a2a', [[9, 16, 1, 6], [18, 16, 1, 6]]);
+    px(x, '#e8a040', [[5, 10, 3, 3], [9, 11, 3, 2]]); px(x, '#c83a3a', [[14, 10, 3, 3]]); px(x, '#8ad07a', [[19, 11, 4, 2]]);
+    return outline(c, OUT);
+  }
+  function cartSprite() {
+    const c = mk(30, 22), x = c.getContext('2d');
+    px(x, '#7a5230', [[4, 9, 20, 7]]); px(x, '#9a6e42', [[4, 9, 20, 1], [4, 9, 1, 7]]); px(x, '#5a3a20', [[23, 10, 1, 6], [4, 15, 20, 1], [24, 12, 5, 1]]);
+    px(x, '#c8a070', [[6, 4, 6, 5]]); px(x, '#a8804a', [[6, 4, 6, 1], [8, 4, 1, 5]]); px(x, '#e0d0b0', [[14, 3, 5, 6]]); px(x, '#b8a888', [[14, 3, 5, 1]]); px(x, '#d84a3a', [[20, 6, 3, 3]]);
+    disc(x, 9, 17.5, 3.6, '#3a2414'); disc(x, 9, 17.5, 2.2, '#8a5a34'); disc(x, 20, 17.5, 3.6, '#3a2414'); disc(x, 20, 17.5, 2.2, '#8a5a34');
+    return outline(c, OUT);
+  }
+  function weaponRack() {
+    const c = mk(22, 24), x = c.getContext('2d');
+    px(x, '#6a4426', [[2, 4, 2, 19], [18, 4, 2, 19], [2, 7, 18, 2], [2, 17, 18, 2]]); px(x, '#8a5a34', [[2, 4, 1, 19], [2, 7, 18, 1]]);
+    px(x, '#c8c8d0', [[6, 2, 2, 14]]); px(x, '#ffffff', [[6, 2, 1, 14]]); px(x, '#8a5a2c', [[5, 16, 4, 2], [6, 18, 2, 3]]);
+    px(x, '#8a5a2c', [[11, 3, 1, 18]]); px(x, '#9aa3ad', [[9, 3, 5, 4]]); px(x, '#c8c8d0', [[9, 3, 5, 1]]);
+    px(x, '#8a5a2c', [[15, 5, 1, 16]]); px(x, '#c8c8d0', [[14, 1, 3, 4]]);
+    return outline(c, OUT);
+  }
+  function terraceSprite() {
+    const c = mk(32, 20), x = c.getContext('2d');
+    px(x, '#6e4a2a', [[14, 10, 3, 8]]); oval(x, 15.5, 9, 9, 3, '#7a5230'); oval(x, 15.5, 8, 9, 3, '#b08a5a');
+    px(x, '#e8e0c8', [[11, 4, 3, 3], [17, 5, 3, 3]]); px(x, '#f2c230', [[11, 3, 3, 1], [17, 4, 3, 1]]);
+    px(x, '#7a5230', [[2, 12, 5, 6], [25, 12, 5, 6]]); px(x, '#9a6e42', [[2, 12, 5, 1], [25, 12, 5, 1]]);
     return outline(c, OUT);
   }
   // Un tramo de muralla de tres casillas, para mostrarla en el ayuntamiento.
@@ -1064,36 +1144,42 @@
       x.fillRect(Math.round(cx - half), j, half * 2, 1);
     }
   }
-  function bossMadre(f, p) { // Madre de Raíces: un bulbo enorme con fauces y pétalos sobre un tronco de raíces
-    const c = mk(46, 46), x = c.getContext('2d'), r = G.rngFrom(31), A = p.b, D = tint(A, -0.4), L = tint(A, 0.3), BR = '#6a4a2a', cy = 14 - f;
-    blob(x, 23, 39, 11, tint(BR, -0.35), r, 6); blob(x, 22, 38, 9, BR, r, 5);
-    for (const q of [[5, 44, 14, 38], [41, 44, 31, 38], [1, 40, 12, 36], [45, 41, 33, 36], [18, 45, 20, 40], [28, 45, 26, 40]]) { line(x, q[0], q[1], q[2], q[3], BR); line(x, q[0], q[1] - 1, q[2], q[3] - 1, tint(BR, 0.25)); }
-    x.clearRect(0, 45, 46, 1);
-    px(x, D, [[16, 22, 14, 16]]); px(x, A, [[17, 22, 11, 15]]); px(x, L, [[17, 22, 2, 14]]);
-    px(x, p.h, [[21, 27, 2, 2], [25, 31, 2, 2], [20, 34, 2, 2]]);
-    for (let k = 0; k < 7; k++) { // pétalos
-      const a = Math.PI * (1 + k / 6), qx = 23 + Math.cos(a) * 13.5, qy = cy + 1 + Math.sin(a) * 12.5;
-      disc(x, qx, qy, 4.6, tint(p.d, -0.35)); disc(x, qx - 0.4, qy - 0.4, 3.5, p.d); px(x, p.y, [[Math.round(qx) - 1, Math.round(qy) - 2, 2, 1]]);
+  function bossMadre(f, p) { // Madre de Raíces: un tocón enorme y retorcido, con un ojo de ámbar en el hueco del tronco y una corona de ramas con espinas
+    const c = mk(60, 62), x = c.getContext('2d'), r = G.rngFrom(77), B = p.b, L = p.h, D = tint(B, -0.45), M = p.d;
+    for (const q of [[30, 50, 4, 60], [30, 50, 56, 60], [28, 48, 0, 54], [32, 48, 59, 55], [26, 52, 14, 61], [34, 52, 46, 61]]) { // raíces que se abren en la base
+      line(x, q[0], q[1], q[2], q[3], B); line(x, q[0], q[1] - 1, q[2], q[3] - 1, L); line(x, q[0], q[1] + 1, q[2], q[3] + 1, D);
     }
-    disc(x, 23.5, cy + 0.6, 12, D); disc(x, 23, cy, 11, A); disc(x, 19.5, cy - 3.5, 5, L);
-    px(x, '#1a0810', [[15, cy + 3, 16, 5], [16, cy + 2, 14, 1], [16, cy + 8, 14, 1]]);
-    px(x, '#fff6e0', [[16, cy + 3, 2, 2], [20, cy + 3, 2, 2], [24, cy + 3, 2, 2], [28, cy + 3, 2, 2], [18, cy + 6, 2, 2], [22, cy + 6, 2, 2], [26, cy + 6, 2, 2]]);
-    px(x, '#c83a6a', [[21, cy + 5, 4, 1]]);
-    px(x, '#1a0810', [[14, cy - 5, 6, 1], [26, cy - 5, 6, 1]]);
-    px(x, p.e, [[15, cy - 4, 4, 3], [27, cy - 4, 4, 3]]); px(x, '#ffffff', [[15, cy - 4, 1, 1], [27, cy - 4, 1, 1]]); px(x, '#1a0810', [[17, cy - 3, 1, 2], [29, cy - 3, 1, 2]]);
+    blob(x, 30, 53, 13, D, r, 6); blob(x, 29, 52, 11, B, r, 5);
+    x.clearRect(0, 61, 60, 1);
+    for (let j = 0; j < 38; j++) { // tronco: más ancho abajo y un poco torcido
+      const y = 15 + j, half = 10 + Math.round(j * 0.13) + (j > 31 ? j - 31 : 0), cx = 30 + Math.round(Math.sin(j * 0.33) * 1.3);
+      px(x, B, [[cx - half, y, half * 2, 1]]); px(x, L, [[cx - half, y, 3, 1]]); px(x, D, [[cx + half - 3, y, 3, 1]]);
+    }
+    for (let k = 0; k < 11; k++) px(x, D, [[21 + ((r() * 18) | 0), 18 + ((r() * 28) | 0), 1, 3 + ((r() * 5) | 0)]]); // vetas de la corteza
+    px(x, M, [[19, 16, 7, 2], [34, 15, 8, 2], [21, 18, 2, 3], [39, 17, 2, 4], [17, 45, 5, 2], [39, 47, 6, 2]]); px(x, tint(M, 0.35), [[19, 16, 3, 1], [34, 15, 3, 1]]); // musgo
+    const ey = 31; // el hueco con el ojo
+    oval(x, 30, ey, 9, 11, D); oval(x, 30, ey, 8, 10, '#0a0608');
+    oval(x, 30, ey, 6.4, 8.4 - f * 0.6, tint(p.y, -0.35)); oval(x, 30, ey, 5, 7 - f * 0.6, p.y); oval(x, 30, ey, 3.2, 5 - f * 0.5, p.e);
+    px(x, '#0a0608', [[29, ey - 5, 2, 10]]); px(x, '#ffffff', [[27, ey - 3, 1, 2]]);
+    for (const q of [[24, 16, 14, 6, 8, 0], [22, 17, 8, 10, 2, 6], [29, 15, 29, 6, 27, 0], [36, 16, 44, 5, 50, 0], [38, 17, 50, 10, 57, 7], [27, 16, 20, 4, 18, 0], [33, 16, 39, 3, 42, 0]]) { // corona de ramas
+      line(x, q[0], q[1], q[2], q[3], B); line(x, q[0] + 1, q[1], q[2] + 1, q[3], D); line(x, q[2], q[3], q[4], q[5], B); px(x, L, [[q[2], q[3], 1, 1]]);
+    }
+    px(x, '#d8d0b0', [[13, 5, 1, 2], [9, 9, 1, 2], [45, 4, 1, 2], [51, 9, 1, 2], [30, 4, 1, 2], [19, 3, 1, 2], [40, 2, 1, 2]]); // espinas
+    for (const q of [[8, 1], [2, 6], [27, 0], [50, 0], [57, 7], [18, 0], [42, 0]]) { disc(x, q[0] + 0.5, q[1] + 1.8, 2.7, tint(M, -0.4)); disc(x, q[0], q[1] + 1.2, 1.9, M); }
+    px(x, M, [[12, 8, 1, 6], [47, 7, 1, 7], [16, 12, 1, 4], [43, 11, 1, 5]]); // lianas que cuelgan
     return outline(c, OUT);
   }
-  function partRaiz(f, p) { // una raíz que sale del suelo y se mece
-    const c = mk(18, 30), x = c.getContext('2d');
-    disc(x, 9, 26, 5, '#4a3424'); disc(x, 8.5, 25.5, 3.6, '#6a4a34'); x.clearRect(0, 29, 18, 1);
-    let tx = 9;
-    for (let j = 0; j < 21; j++) {
-      const t = j / 20, cx = 9 + Math.round(Math.sin(t * 4 + f * 1.4) * 3.2 * t), w = t < 0.5 ? 4 : t < 0.8 ? 3 : 2, y = 25 - j;
-      px(x, tint(p.b, -0.35), [[cx - (w >> 1), y, w, 1]]); px(x, p.b, [[cx - (w >> 1), y, w - 1, 1]]); px(x, tint(p.b, 0.35), [[cx - (w >> 1), y, 1, 1]]);
-      if (j % 5 === 2) px(x, p.d, [[cx + (j % 10 === 2 ? w - 1 : -(w >> 1) - 2), y, 2, 1]]);
+  function partRaiz(f, p) { // una raíz gruesa con espinas y un bulbo que brilla en la punta
+    const c = mk(20, 34), x = c.getContext('2d');
+    disc(x, 10, 30, 6, '#2a1c14'); disc(x, 9.5, 29.5, 4.4, '#4a3424'); x.clearRect(0, 33, 20, 1);
+    let tx = 10;
+    for (let j = 0; j < 25; j++) {
+      const t = j / 24, cx = 10 + Math.round(Math.sin(t * 4.2 + f * 1.3) * 3.6 * t), w = t < 0.35 ? 5 : t < 0.7 ? 4 : 3, y = 29 - j;
+      px(x, tint(p.b, -0.4), [[cx - (w >> 1), y, w, 1]]); px(x, p.b, [[cx - (w >> 1), y, w - 1, 1]]); px(x, tint(p.b, 0.35), [[cx - (w >> 1), y, 1, 1]]);
+      if (j % 4 === 2) px(x, p.d, [[cx + (j % 8 === 2 ? w - 1 : -(w >> 1) - 2), y, 2, 1], [cx + (j % 8 === 2 ? w : -(w >> 1) - 2), y - 1, 1, 1]]);
       tx = cx;
     }
-    disc(x, tx + 0.5, 3.5, 2.7, tint(p.e, -0.3)); disc(x, tx + 0.2, 3.2, 1.9, p.e); px(x, '#ffd0e0', [[tx - 1, 2]]);
+    disc(x, tx + 0.5, 3.6, 3, tint(p.e, -0.4)); disc(x, tx + 0.2, 3.2, 2.1, p.e); px(x, '#fff6c0', [[tx - 1, 2]]);
     return outline(c, OUT);
   }
   function bossHeraldo(f, p) { // Heraldo de la Tormenta: una figura encapuchada que flota, con un orbe de rayos en cada mano
@@ -1216,9 +1302,94 @@
     vela: function (x, c) { px(x, '#6a6a78', [[4, 13, 8, 2]]); px(x, '#e8e0d0', [[6, 7, 4, 6]]); px(x, '#b8b0a0', [[9, 7, 1, 6]]); px(x, '#ffffff', [[6, 7, 1, 5]]); px(x, c, [[7, 2, 2, 5], [6, 4, 4, 2]]); px(x, '#ffffff', [[7, 4, 2, 2]]); },
     mascara: function (x, c) { px(x, c, [[4, 2, 8, 9], [5, 11, 6, 2], [6, 13, 4, 1]]); px(x, '#ffffff', [[4, 2, 8, 1], [4, 2, 1, 8]]); px(x, tint(c, -0.35), [[11, 3, 1, 8], [6, 12, 4, 1]]); px(x, '#1a1018', [[5, 6, 2, 1], [9, 6, 2, 1]]); },
     corazon: function (x, c) { px(x, '#3a2a34', [[3, 4, 4, 4], [9, 4, 4, 4], [3, 6, 10, 4], [4, 10, 8, 1], [5, 11, 6, 1], [6, 12, 4, 1], [7, 13, 2, 1]]); px(x, '#5a4654', [[3, 4, 4, 1], [9, 4, 4, 1]]); px(x, c, [[6, 5, 1, 3], [7, 7, 2, 1], [9, 8, 1, 3], [5, 9, 2, 1], [8, 11, 1, 2]]); px(x, '#fff0a0', [[7, 7, 1, 1]]); },
-    brasa: function (x, c) { TROPHICON.brasa(x, c); px(x, '#ffffff', [[7, 10, 1, 1], [12, 3, 1, 1]]); }
+    brasa: function (x, c) { TROPHICON.brasa(x, c); px(x, '#ffffff', [[7, 10, 1, 1], [12, 3, 1, 1]]); },
+    moneda: function (x, c) { disc(x, 8.3, 8.3, 5.8, tint(c, -0.45)); disc(x, 8, 8, 4.8, c); disc(x, 6.6, 6.6, 1.6, tint(c, 0.5)); px(x, tint(c, -0.5), [[7, 6, 2, 1], [6, 7, 4, 2], [7, 9, 2, 2]]); },
+    remo: function (x, c) { line(x, 2, 14, 9, 7, tint(c, -0.3)); line(x, 3, 14, 10, 7, c); px(x, c, [[9, 2, 5, 6]]); px(x, tint(c, 0.4), [[9, 2, 1, 6], [9, 2, 5, 1]]); px(x, tint(c, -0.4), [[13, 3, 1, 5], [11, 4, 1, 3]]); px(x, '#e8e0c8', [[2, 13, 1, 1], [3, 15, 1, 1]]); },
+    escama: function (x, c) { px(x, c, [[5, 2, 6, 2], [4, 4, 8, 6], [5, 10, 6, 2], [7, 12, 2, 2]]); px(x, tint(c, 0.5), [[5, 2, 6, 1], [4, 4, 1, 5], [6, 5, 2, 1]]); px(x, tint(c, -0.4), [[11, 5, 1, 5], [8, 6, 1, 6], [6, 11, 4, 1]]); },
+    esquirla: function (x, c) { px(x, c, [[8, 1, 2, 3], [7, 4, 4, 4], [6, 8, 5, 4], [7, 12, 3, 2], [8, 14, 1, 1]]); px(x, '#ffffff', [[8, 1, 1, 3], [7, 4, 1, 4], [6, 8, 1, 3]]); px(x, tint(c, -0.4), [[10, 5, 1, 3], [10, 8, 1, 4], [9, 12, 1, 2]]); px(x, '#ff8ad8', [[12, 3, 1, 1], [3, 11, 1, 1]]); }
   };
-  const BOSS_FN = { lord: bossLord, queen: bossQueen, warden: bossWarden, madre: bossMadre, raiz: partRaiz, heraldo: bossHeraldo, totem: partTotem, caudillo: bossCaudillo, obelisco: partObelisco };
+  // ---------- los jefes del Reverso y sus defensas ----------
+  function bossColmena(f, p) { // Colmena Carmesí: un montículo de tres pisos lleno de celdas que brillan, con una boca al centro
+    const c = mk(58, 54), x = c.getContext('2d'), A = p.b, L = p.h, D = tint(A, -0.45);
+    oval(x, 29, 42, 27, 11, D); oval(x, 29, 40, 25, 10, A);
+    oval(x, 29, 30, 21, 12, D); oval(x, 29, 28, 20, 11, A);
+    oval(x, 29, 17, 14, 10, D); oval(x, 29, 15, 13, 9, A);
+    oval(x, 22, 10, 5, 2.4, L); oval(x, 15, 23, 5, 2.4, L); oval(x, 11, 36, 6, 2.6, L);
+    for (const q of [[29, 13], [20, 18], [38, 18], [14, 29], [44, 29], [9, 41], [19, 43], [39, 43], [49, 41], [24, 24], [34, 24]]) {
+      oval(x, q[0], q[1], 3.4, 3, '#1a0810'); px(x, (q[0] + q[1] + f) % 3 === 0 ? p.e : p.d, [[q[0] - 1, q[1] - 1, 2, 2]]);
+    }
+    oval(x, 29, 35, 6, 5 + f * 0.7, '#1a0810'); px(x, p.y, [[26, 34, 6, 2]]); px(x, '#fff6c0', [[28, 34, 2, 1]]);
+    px(x, '#f0e0d0', [[24, 31, 1, 2], [28, 30, 1, 2], [32, 31, 1, 2], [26, 38, 1, 2], [30, 39, 1, 2]]);
+    line(x, 22, 6, 20, 1, '#e8d0c0'); line(x, 29, 5, 29, 0, '#e8d0c0'); line(x, 36, 6, 38, 1, '#e8d0c0');
+    px(x, p.y, [[7, 46, 1, 3 + f], [50, 47, 1, 2 + f], [30, 50, 1, 3]]);
+    x.clearRect(0, 53, 58, 1);
+    return outline(c, OUT);
+  }
+  function partCapullo(f, p) { // un capullo que late
+    const c = mk(18, 24), x = c.getContext('2d');
+    oval(x, 9, 21, 7, 2.6, tint(p.b, -0.55));
+    oval(x, 9, 12, 6.4 + f * 0.5, 9.4, tint(p.b, -0.4)); oval(x, 8.6, 11.6, 5.4 + f * 0.5, 8.4, p.b); oval(x, 6.5, 8, 2, 3, tint(p.b, 0.4));
+    px(x, tint(p.b, -0.45), [[9, 4, 1, 15], [5, 9, 3, 1], [11, 13, 3, 1], [6, 16, 2, 1]]);
+    px(x, f ? p.e : p.d, [[8, 10, 3, 4]]); px(x, '#ffffff', [[8, 10, 1, 1]]);
+    return outline(c, OUT);
+  }
+  function bossBarquero(f, p) { // Barquero de la Marisma: alto y encapuchado, con un remo en una mano y un farol en la otra
+    const c = mk(40, 52), x = c.getContext('2d'), A = p.b, L = tint(A, 0.3), D = tint(A, -0.4);
+    px(x, p.y, [[32, 6, 2, 45]]); px(x, tint(p.y, -0.35), [[33, 6, 1, 45]]); px(x, p.y, [[30, 0, 6, 10]]); px(x, tint(p.y, 0.3), [[30, 0, 1, 10]]); px(x, tint(p.y, -0.35), [[35, 1, 1, 9]]);
+    for (let j = 0; j < 36; j++) { const half = 6 + Math.round(j * 0.2) + ((j > 31 && ((j + f) & 1)) ? 1 : 0), y = 14 + j; px(x, A, [[18 - half, y, half * 2, 1]]); px(x, L, [[18 - half, y, 2, 1]]); px(x, D, [[18 + half - 2, y, 2, 1]]); }
+    for (let j = 20; j < 46; j += 5) px(x, D, [[14 + (j % 3), j, 1, 4], [21 - (j % 2), j + 2, 1, 3]]);
+    px(x, D, [[10, 49, 2, 2], [16, 50, 2, 1], [23, 49, 2, 2]]);
+    px(x, A, [[24, 18, 8, 3]]); px(x, L, [[24, 18, 8, 1]]); px(x, p.s, [[30, 17, 4, 4]]);
+    px(x, A, [[5, 19, 8, 3]]); px(x, L, [[5, 19, 8, 1]]); px(x, p.s, [[3, 19, 3, 3]]);
+    px(x, '#3a3a44', [[4, 22, 1, 4]]); px(x, '#5a5a66', [[2, 26, 5, 1], [2, 32, 5, 1]]); px(x, tint(p.d, -0.4), [[2, 27, 5, 5]]); px(x, p.d, [[3, 27 + f, 3, 4 - f]]); px(x, '#ffffff', [[4, 28, 1, 2]]);
+    disc(x, 18.5, 9.5, 7.6, D); disc(x, 18, 9, 6.8, A); px(x, L, [[13, 4, 5, 1], [12, 6, 1, 4]]);
+    px(x, '#04080a', [[14, 7, 8, 7]]); px(x, p.e, [[15, 9, 2, 2], [19, 9, 2, 2]]); px(x, '#ffffff', [[15, 9, 1, 1], [19, 9, 1, 1]]);
+    px(x, A, [[13, 13, 10, 2]]);
+    return outline(c, OUT);
+  }
+  function partFarol(f, p) { // un farol de ánimas sobre su poste
+    const c = mk(14, 30), x = c.getContext('2d'), st = p.b;
+    px(x, st, [[6, 12, 2, 16]]); px(x, tint(st, 0.3), [[6, 12, 1, 16]]); px(x, tint(st, -0.35), [[3, 27, 8, 2]]); px(x, st, [[3, 26, 8, 1]]);
+    px(x, st, [[2, 3, 10, 2], [2, 11, 10, 2], [2, 5, 1, 6], [11, 5, 1, 6], [6, 0, 2, 3]]); px(x, tint(st, 0.3), [[2, 3, 10, 1]]);
+    px(x, tint(p.d, -0.45), [[3, 5, 8, 6]]); px(x, p.d, [[4, 6 + f, 6, 5 - f]]); px(x, p.e, [[6, 7 + f, 2, 3]]);
+    return outline(c, OUT);
+  }
+  function bossSierpe(f, p) { // Sierpe del Glaciar: una serpiente de hielo enroscada, con el cuello en alto y cuernos
+    const c = mk(54, 50), x = c.getContext('2d'), A = p.b, L = tint(A, 0.4), D = tint(A, -0.4);
+    const seg = function (cx, cy, r) { disc(x, cx + 0.6, cy + 0.8, r, D); disc(x, cx, cy, r - 0.8, A); disc(x, cx - r * 0.3, cy - r * 0.35, r * 0.38, L); };
+    for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283; seg(27 + Math.cos(a) * 17, 40 + Math.sin(a) * 6, 5.2); }
+    for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283 + 0.3; seg(27 + Math.cos(a) * 9, 37 + Math.sin(a) * 4, 4.6); }
+    for (let k = 0; k <= 14; k++) { // el cuello, en S, con una cresta de púas
+      const t = k / 14, cx = 27 + Math.sin(t * 3.3 + f * 0.25) * 7 * (1 - t * 0.3), cy = 35 - t * 23;
+      seg(cx, cy, 5 - t * 0.8);
+      if (k % 3 === 1) px(x, p.d, [[Math.round(cx + 4), Math.round(cy - 1), 3, 1], [Math.round(cx + 5), Math.round(cy - 2), 1, 1]]);
+    }
+    const hx = Math.round(27 + Math.sin(3.3 + f * 0.25) * 4.9), hy = 10;
+    oval(x, hx - 2, hy, 9, 6, D); oval(x, hx - 3, hy - 1, 8.4, 5.2, A); oval(x, hx - 6, hy - 3, 4, 1.8, L);
+    px(x, D, [[hx - 13, hy + 1, 8, 2]]); px(x, '#1a0a18', [[hx - 12, hy + 3, 7, 2]]); px(x, '#ffffff', [[hx - 11, hy + 3, 1, 1], [hx - 8, hy + 3, 1, 1], [hx - 10, hy + 4, 1, 1]]);
+    px(x, p.e, [[hx - 6, hy - 2, 2, 2]]); px(x, '#ffffff', [[hx - 6, hy - 2, 1, 1]]);
+    line(x, hx + 2, hy - 4, hx + 8, hy - 9, p.d); line(x, hx + 3, hy - 4, hx + 9, hy - 8, p.s); line(x, hx - 1, hy - 5, hx + 2, hy - 10, p.d);
+    px(x, p.y, [[hx - 15, hy + 5 + f, 1, 2], [hx - 17, hy + 7 + f, 1, 1], [hx - 13, hy + 6, 1, 1]]);
+    x.clearRect(0, 49, 54, 1);
+    return outline(c, OUT);
+  }
+  function partCarambano(f, p) { // un racimo de cristales de hielo
+    const c = mk(18, 32), x = c.getContext('2d'), A = p.b, L = p.d, D = tint(A, -0.4);
+    const shard = function (cx, top, w, base) { for (let j = top; j < base; j++) { const half = Math.max(1, Math.round(w * Math.min(1, (j - top) / 7 + 0.15))); px(x, A, [[cx - half, j, half * 2, 1]]); px(x, L, [[cx - half, j, Math.max(1, half - 1), 1]]); px(x, D, [[cx + half - 1, j, 1, 1]]); } };
+    shard(4, 14, 3, 30); shard(14, 11, 3, 30); shard(9, 1, 4, 30);
+    px(x, D, [[1, 29, 16, 2]]); px(x, '#ffffff', [[8, 6 + f * 3, 1, 3], [7, 7 + f * 3, 3, 1], [13, 15, 1, 1], [3, 18, 1, 1]]);
+    return outline(c, OUT);
+  }
+  function partEspejo(f, p) { // un espejo de pie; en el cristal se mueve un reflejo
+    const c = mk(16, 32), x = c.getContext('2d'), A = p.b;
+    px(x, tint(A, -0.4), [[3, 27, 10, 4]]); px(x, A, [[3, 27, 10, 1], [7, 23, 2, 5]]);
+    oval(x, 8, 12, 7, 12, tint(A, -0.35)); oval(x, 8, 12, 6, 11, A); oval(x, 8, 12, 4.6, 9.4, '#1a1030');
+    px(x, p.d, [[6 + f * 2, 6 + f * 3, 1, 5], [7 + f * 2, 5 + f * 3, 1, 3]]); px(x, p.e, [[6 + f * 2, 7 + f * 3, 1, 2]]); px(x, tint(p.d, -0.3), [[9 - f, 15 - f * 2, 1, 4]]);
+    px(x, '#f2c230', [[7, 0, 2, 2], [1, 11, 1, 2], [14, 11, 1, 2]]);
+    return outline(c, OUT);
+  }
+  const BOSS_FN = { lord: bossLord, queen: bossQueen, warden: bossWarden, madre: bossMadre, raiz: partRaiz, heraldo: bossHeraldo, totem: partTotem, caudillo: bossCaudillo, obelisco: partObelisco,
+    colmena: bossColmena, capullo: partCapullo, barquero: bossBarquero, farol: partFarol, sierpe: bossSierpe, carambano: partCarambano, espejo: partEspejo };
   function bossSet(kind, pal) {
     const fn = BOSS_FN[kind] || bossWarden, A = fn(0, pal), B = fn(1, pal), set = spriteSet([A, B, A, B]);
     set.skin = pal.s;
@@ -1413,9 +1584,10 @@
     S.prop.fire = S.prop.bonfire;
     S.prop.torch = frames(3, torch);
     // edificios que cambian al mejorarlos: tres aspectos cada uno (la taberna, cuatro)
-    S.prop.forge = [frames(2, forge), frames(2, function (i) { return forgeBig(i, 1); }), frames(2, function (i) { return forgeBig(i, 2); })];
-    S.prop.stall = [stall(), shopSprite(1), shopSprite(2)];
-    S.prop.taberna = [0, 1, 2, 3].map(tavernSprite);
+    S.prop.forge = [0, 1, 2, 3, 4].map(function (t) { return frames(2, function (i) { return forgeTier(i, t); }); });
+    S.prop.stall = [0, 1, 2, 3, 4].map(shopTier);
+    S.prop.taberna = [0, 1, 2, 3].map(tavernTier);
+    S.prop.puesto2 = miniStall(); S.prop.carreta = cartSprite(); S.prop.armero = weaponRack(); S.prop.terraza = terraceSprite();
     S.prop.torre = [1, 2, 3, 4].map(function (l) { return frames(2, function (i) { return towerSprite(l, i); }); });
     S.prop.tent = tent('#c8643a', '#f0e8d8');
     S.prop.tentB = tent('#3a6ab0', '#f2c230');
@@ -1425,15 +1597,15 @@
     // tu casa: cabaña, casa y casona (se mejora en la propia casa)
     S.prop.house = [
       building({ w: 36, h: 36, top: 6, roofH: 14, wall: '#b08a5a', roof: '#a8502e', win: [5, 26], chimney: true }),
-      building({ w: 40, h: 40, top: 7, roofH: 15, wall: '#c09a6a', roof: '#b0502e', win: [5, 30], door: 10, chimney: true }),
-      building({ w: 42, h: 46, top: 9, roofH: 16, wall: '#a8a8b4', roof: '#a8502e', stone: true, win: [5, 32], door: 10, chimney: true, flag: '#3a6ab0' })
+      outline(bigBuild({ bw: 38, bh: 22, roofH: 13, door: 10, chim: 1, pal: BPAL[2] }), OUT),
+      outline(bigBuild({ bw: 40, bh: 22, uw: 46, uh: 13, roofH: 14, door: 10, chim: 1, pal: BPAL[3] }), OUT)
     ];
     // el ayuntamiento cambia con el nivel del campamento: carpa, casa de madera, casona de piedra con torre
     S.prop.hall = [
       tent('#a83a3a', '#f2c230'),
       building({ w: 40, h: 40, top: 8, roofH: 15, wall: '#a87a4a', roof: '#3a5a9a', win: [5, 30], door: 10, flag: '#c83a3a' }),
       building({ w: 42, h: 48, top: 12, roofH: 17, wall: '#9a9aa6', roof: '#3a5a9a', stone: true, win: [31], door: 10, tower: true, flag: '#f2c230' }),
-      building({ w: 48, h: 56, top: 14, roofH: 19, wall: '#7a7490', roof: '#4a2a6a', stone: true, win: [33, 40], door: 12, tower: true, flag: '#f2c230' })
+      outline(bigBuild({ bw: 46, bh: 26, uw: 56, uh: 18, roofH: 17, door: 12, chim: 2, pal: BPAL[4] }), OUT)
     ];
     S.prop.baul = tpl(BAUL, { b: '#3a5a9a', n: '#c8c8d0', y: '#f2c230' });
     S.prop.stable = building({ w: 36, h: 34, top: 2, roofH: 14, wall: '#a8502e', roof: '#5a4030', door: 14, win: [] });
@@ -1483,7 +1655,7 @@
     // cada enemigo y su versión élite; cada bestia domable tiene además su forma de guarida y su forma mítica
     for (const k in G.ENEMIES) {
       const d = G.ENEMIES[k];
-      S.en[k] = d.big ? bossSet(d.big, d.pal) : charSet(d.tpl, d.pal, d.head, !!d.cust);
+      S.en[k] = d.big ? bossSet(d.big, d.pal) : charSet(d.tpl, d.pal, d.head, !!(d.cust || d.champ)); // custodios y campeones llevan el aspecto de élite
       if (d.en) S.en[k + '_e'] = charSet(d.tpl, d.pal, d.head, true);
     }
     for (const k in G.BEASTS) {
@@ -1527,9 +1699,9 @@
     S.head = {};
     for (const k in G.CAVES) { const a = G.CAVES[k].art; G.ui_icons.art[k] = ic16(ARTICON[a[1]], a[2]).toDataURL(); }
     for (const k in G.TROPHIES) { const t = G.TROPHIES[k]; G.ui_icons.troph[k] = ic16(TROPHICON[t.ic[0]], t.ic[1], t.fine || 0).toDataURL(); }
-    const HEAD_BOX = { madre: [9, 0, 28, 26], heraldo: [9, 0, 18, 18], caudillo: [6, 0, 28, 16], yermo: [5, 0, 24, 15] };
+    const HEAD_BOX = { madre: [10, 10, 40, 36], heraldo: [9, 0, 18, 18], caudillo: [6, 0, 28, 16], yermo: [5, 0, 24, 15], colmena: [8, 2, 42, 40], barquero: [8, 0, 22, 18], sierpe: [8, 1, 30, 18], reinaf: [8, 0, 16, 14] };
     for (const k in G.BOSSES) {
-      const src = S.en[k].f[0], b = HEAD_BOX[k], sc = Math.min(16 / b[2], 14 / b[3]), w = Math.round(b[2] * sc), h = Math.round(b[3] * sc);
+      const src = S.en[k].f[0], b = HEAD_BOX[k] || [0, 0, src.width, Math.round(src.height * 0.55)], sc = Math.min(16 / b[2], 14 / b[3]), w = Math.round(b[2] * sc), h = Math.round(b[3] * sc);
       S.head[k] = []; G.ui_icons.head[k] = [];
       for (let t = 0; t < 4; t++) { // 0 bronce, 1 plata, 2 oro, 3 = todavía no la tienes
         const c = mk(20, 20), cx = c.getContext('2d'), col = t < 3 ? G.TIERS[t].c : '#3a3444';
@@ -1546,12 +1718,12 @@
     }
     G.ui_icons.hall = S.prop.hall.map(function (c) { return c.toDataURL(); });
     // cómo se ve cada edificio en cada escalón, para el ayuntamiento
-    const url = function (c) { return c.toDataURL(); }, three = function (list) { return [0, 1, 2, 3, 4].map(function (i) { return url(list[G.vtier(i)]); }); };
+    const url = function (c) { return c.toDataURL(); };
     G.ui_icons.build = {
       muralla: [0, 1, 2, 3, 4].map(function (l) { return url(wallIcon(l)); }),
       torres: [url(wallIcon(0))].concat(S.prop.torre.map(function (f) { return url(f[0]); })),
-      fragua: three(S.prop.forge.map(function (f) { return f[0]; })),
-      mercado: three(S.prop.stall),
+      fragua: S.prop.forge.map(function (f) { return url(f[0]); }),
+      mercado: S.prop.stall.map(url),
       taberna: S.prop.taberna.map(url)
     };
   };

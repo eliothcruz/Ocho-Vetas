@@ -158,7 +158,7 @@
     if (bb._on !== bon) { bb._on = bon; bb.classList.toggle('hidden', !bon); document.body.classList.toggle('boss', bon); }
     if (bon) {
       const A = bs.ar || {}, T = G.dun.tier || 0, gates = G.BOSS_GATES[T], part = bs.def.mech.parts ? G.ENEMIES[bs.def.mech.parts.key].name.toLowerCase() : '';
-      const state = A.mode === 'open' ? '¡Expuesto! Pégale · ' + Math.max(0, Math.ceil(A.t)) + ' s' : A.kind === 'wave' ? 'Inmune · vence a su horda: quedan ' + (A.left || 0) : A.kind === 'both' ? 'Inmune · quedan ' + (A.left || 0) + ' entre obeliscos y horda' : 'Inmune · rompe: ' + (A.left || 0) + ' × ' + part;
+      const state = A.mode === 'open' ? '¡Expuesto! Pégale · ' + Math.max(0, Math.ceil(A.t)) + ' s' : A.kind === 'wave' ? 'Inmune · vence a su horda: quedan ' + (A.left || 0) : A.kind === 'both' ? 'Inmune · rompe sus defensas y vence a su horda: quedan ' + (A.left || 0) : 'Inmune · rompe: ' + (A.left || 0) + ' × ' + part;
       const key = bs.key + T + state + Math.round(200 * bs.hp / bs.maxHp);
       if (bb._k !== key) {
         bb._k = key;
@@ -766,12 +766,12 @@
     ui.show('altar');
   };
   function rewardTxt(id, T) {
-    const B = G.BOSSES[id], R = G.BOSS_REW, by = {}, parts = [];
-    for (const r of R.items[T].concat(B.final ? [4] : [])) by[r] = (by[r] || 0) + 1;
+    const B = G.BOSSES[id], R = G.bossReward(id, T), by = {}, parts = [];
+    for (const r of R.items) by[r] = (by[r] || 0) + 1;
     for (const r of [4, 3, 2]) if (by[r]) parts.push('<b style="color:' + G.RARS[r].c + '">' + by[r] + ' ' + G.RARS[r].name + (by[r] > 1 ? 's' : '') + '</b>');
-    let h = '<span><i class="ic coin"></i><b>' + G.fmt(R.gold[T] * (B.final ? 2 : 1)) + '</b></span><span>' + parts.join(' + ') + (R.q[T] ? ' <b style="color:' + G.QC[R.q[T]] + '">' + '★'.repeat(R.q[T]) + '</b>' : '') + '</span>';
-    if (B.ess) h += '<span><i class="mi16" style="background-image:url(' + G.ui_icons.troph[B.ess] + ')"></i><b>' + R.ess[T] + '</b> ' + G.TROPHIES[B.ess].name + '</span>';
-    h += '<span><b style="color:' + G.UCOL + '">' + Math.round(Math.min(0.9, R.uniq[T] * (B.final ? 2 : 1)) * 100) + '%</b> de un único</span>';
+    let h = '<span><i class="ic coin"></i><b>' + G.fmt(R.gold) + '</b></span><span>' + parts.join(' + ') + (R.q ? ' <b style="color:' + G.QC[R.q] + '">' + '★'.repeat(R.q) + '</b>' : '') + '</span>';
+    if (B.ess) h += '<span><i class="mi16" style="background-image:url(' + G.ui_icons.troph[B.ess] + ')"></i><b>' + R.ess + '</b> ' + G.TROPHIES[B.ess].name + '</span>';
+    h += '<span><b style="color:' + G.UCOL + '">' + Math.round(R.uniq * 100) + '%</b> de un único</span>';
     return h;
   }
   ui.renderAltar = function () {
@@ -813,28 +813,31 @@
 
   // --- bolsa de trofeos: artefactos, cabezas, trofeos de caza y esencias (no ocupan mochila) ---
   ui.renderTroph = function () {
-    const C = G.codex, ch = G.chainOf(), wd = G.WORLDS[G.tier()];
-    let h = '<div class="ptitle"><span>' + img(G.ui_icons.troph.lobo) + ' Trofeos y artefactos</span><span class="keys">Esc para cerrar</span></div>';
-    if (!ch) h += '<p class="dim">En ' + wd.name + ' todavía no hay cuevas de artefacto ni altares. Lo que traes es de Las Ocho Vetas.</p>';
-    const CH = ch || G.CHAINS[0], ids = CH.bosses.concat([CH.final]);
+    const C = G.codex, cur = G.WORLDS[G.tier()].chain;
+    let h = '<div class="ptitle"><span>' + img(G.ui_icons.troph.lobo) + ' Tablero de jefes</span><span class="keys">Esc para cerrar</span></div>';
     h += '<p class="tguide"><b>Cómo va:</b> <i>1</i> encuentra las cuevas ocultas y vence a su custodio para ganar cada artefacto · <i>2</i> caza para juntar los trofeos · <i>3</i> lleva todo al altar del jefe (punto rojo en el mapa) · <i>4</i> con las tres cabezas, invoca al jefe final.</p>';
-    h += '<h3>Jefes <small>lo que pide cada uno para su siguiente dificultad</small></h3><div class="bcards">';
-    for (const id of ids) {
-      const B = G.BOSSES[id], t = G.headTier(id), T = G.clamp(t + 1, 0, 2), rq = G.bossReq(id, T);
-      h += '<div class="bcard' + (rq.ok ? ' ready' : '') + '"><i class="bh" style="background-image:url(' + G.ui_icons.head[id][t >= 0 ? t : 3] + ')"></i><b>' + B.name + '</b><span>' + (t >= 0 ? 'vencido en <em style="color:' + G.TIERS[t].c + '">' + G.TIERS[t].name.toLowerCase() + '</em>' : 'sin vencer') + ' · ' + (B.final ? 'altar donde estaba el jefe' : 'altar en ' + wd.zones[B.zone].name) + '</span><div class="bneed"><small>Para ' + G.TIERS[T].name.toLowerCase() + ':</small>';
-      if (B.final) for (const q of rq.heads) h += '<u class="' + (q.ok ? 'ok' : '') + '" title="Cabeza de ' + G.BOSSES[q.boss].name + '"><i style="background-image:url(' + G.ui_icons.head[q.boss][q.ok ? G.headTier(q.boss) : 3] + ')"></i></u>';
-      else {
-        for (const q of rq.arts) h += '<u class="' + (q.ok ? 'ok' : '') + '" title="' + G.CAVES[q.cave].art[0] + ' · ' + G.CAVES[q.cave].name + '"><i style="background-image:url(' + G.ui_icons.art[q.cave] + ')"></i></u>';
-        h += '<s></s>';
-        for (const q of rq.troph) h += '<u class="' + (q.have >= q.need ? 'ok' : '') + '" title="' + G.TROPHIES[q.k].name + ' · ' + G.trophyFrom(q.k) + '"><i style="background-image:url(' + G.ui_icons.troph[q.k] + ')"></i><em>' + Math.min(q.have, q.need) + '/' + q.need + '</em></u>';
+    G.CHAINS.forEach(function (CH, ci) {
+      const wi = G.chainWorld(ci), wd = G.WORLDS[wi], ids = CH.bosses.concat([CH.final]);
+      const caves = G.CAVE_KEYS.filter(function (k) { return CH.bosses.indexOf(G.CAVES[k].boss) >= 0; });
+      if (wi > 0 && !(C.boss && C.boss.jefe)) { h += '<h3 class="chn">' + wd.name + ' <small>otra cadena de jefes te espera al cruzar el portal</small></h3>'; return; }
+      h += '<h3 class="chn">' + wd.name + ' <small>' + (ci === cur ? 'estás aquí · ' : '') + 'lo que pide cada jefe para su siguiente dificultad</small></h3><div class="bcards">';
+      for (const id of ids) {
+        const B = G.BOSSES[id], t = G.headTier(id), T = G.clamp(t + 1, 0, 2), rq = G.bossReq(id, T);
+        h += '<div class="bcard' + (rq.ok ? ' ready' : '') + '"><i class="bh" style="background-image:url(' + G.ui_icons.head[id][t >= 0 ? t : 3] + ')"></i><b>' + B.name + '</b><span>' + (t >= 0 ? 'vencido en <em style="color:' + G.TIERS[t].c + '">' + G.TIERS[t].name.toLowerCase() + '</em>' : 'sin vencer') + ' · ' + (B.final ? 'altar en lo más lejano del mapa' : 'altar en ' + wd.zones[B.zone].name) + '</span><div class="bneed"><small>Para ' + G.TIERS[T].name.toLowerCase() + ':</small>';
+        if (B.final) for (const q of rq.heads) h += '<u class="' + (q.ok ? 'ok' : '') + '" title="Cabeza de ' + G.BOSSES[q.boss].name + '"><i style="background-image:url(' + G.ui_icons.head[q.boss][q.ok ? G.headTier(q.boss) : 3] + ')"></i></u>';
+        else {
+          for (const q of rq.arts) h += '<u class="' + (q.ok ? 'ok' : '') + '" title="' + G.CAVES[q.cave].art[0] + ' · ' + G.CAVES[q.cave].name + '"><i style="background-image:url(' + G.ui_icons.art[q.cave] + ')"></i></u>';
+          h += '<s></s>';
+          for (const q of rq.troph) h += '<u class="' + (q.have >= q.need ? 'ok' : '') + '" title="' + G.TROPHIES[q.k].name + ' · ' + G.trophyFrom(q.k) + '"><i style="background-image:url(' + G.ui_icons.troph[q.k] + ')"></i><em>' + Math.min(q.have, q.need) + '/' + q.need + '</em></u>';
+        }
+        h += '</div>' + (rq.ok ? '<span class="go">¡Listo! Ve a su altar</span>' : '') + '</div>';
       }
-      h += '</div>' + (rq.ok ? '<span class="go">¡Listo! Ve a su altar</span>' : '') + '</div>';
-    }
-    h += '</div><h3>Artefactos <small>' + G.CAVE_KEYS.filter(G.hasArt).length + ' de ' + G.CAVE_KEYS.length + ' · uno en cada cueva oculta</small></h3><div class="arts">';
-    for (const k of G.CAVE_KEYS) { const cv = G.CAVES[k], has = G.hasArt(k), found = (C.caves || {})[k]; h += '<div class="' + (has ? 'has' : '') + '"><i style="background-image:url(' + G.ui_icons.art[k] + ')"></i><b>' + (has ? cv.art[0] : '???') + '</b><span>' + (found ? cv.name : 'Cueva sin encontrar') + ' · ' + G.WORLDS[0].zones[cv.zone].name + '</span></div>'; }
-    h += '</div>';
-    const hk = G.nextHint();
-    if (hk && ch) h += '<div class="hint"><span>¿No encuentras una cueva? Por una moneda, los cazadores marcan en tu mapa la siguiente (está en ' + wd.zones[G.CAVES[hk].zone].name + ').</span><button data-act="hint"' + (G.P.gold < G.HINT_COST[G.CAVES[hk].zone] ? ' class="off"' : '') + '>Comprar pista · <i class="ic coin"></i>' + G.fmt(G.HINT_COST[G.CAVES[hk].zone]) + '</button></div>';
+      h += '</div><h3>Artefactos de ' + wd.name + ' <small>' + caves.filter(G.hasArt).length + ' de ' + caves.length + ' · uno en cada cueva oculta</small></h3><div class="arts">';
+      for (const k of caves) { const cv = G.CAVES[k], has = G.hasArt(k), found = (C.caves || {})[k]; h += '<div class="' + (has ? 'has' : '') + '"><i style="background-image:url(' + G.ui_icons.art[k] + ')"></i><b>' + (has ? cv.art[0] : '???') + '</b><span>' + (found ? cv.name : 'Cueva sin encontrar') + ' · ' + wd.zones[cv.zone].name + '</span></div>'; }
+      h += '</div>';
+      const hk = ci === cur ? G.nextHint() : null;
+      if (hk) h += '<div class="hint"><span>¿No encuentras una cueva? Por unas monedas, los cazadores marcan en tu mapa la siguiente (está en ' + wd.zones[G.CAVES[hk].zone].name + ').</span><button data-act="hint"' + (G.P.gold < G.hintCost(hk) ? ' class="off"' : '') + '>Comprar pista · <i class="ic coin"></i>' + G.fmt(G.hintCost(hk)) + '</button></div>';
+    });
     const own = Object.keys(G.troph).filter(function (k) { return G.troph[k] > 0 && G.TROPHIES[k]; }).sort(function (a, b) { return (G.TROPHIES[b].fine || 0) - (G.TROPHIES[a].fine || 0) || G.TROPHIES[a].name.localeCompare(G.TROPHIES[b].name); });
     h += '<h3>Trofeos de caza y esencias <small>los piden los altares; se gastan al invocar</small></h3>';
     if (!own.length) h += '<p class="fnone">Todavía no tienes ninguno. Los sueltan los enemigos, sus élites, las bestias de guarida, los guardianes y los custodios.</p>';
@@ -1125,29 +1128,37 @@
   }
 
   function tabJefes() {
-    const R = G.BOSS_REW, w0 = G.WORLDS[0];
-    let h = '<h3>La cadena</h3><p>En Las Ocho Vetas el jefe ya no espera en el mapa: hay que <b>invocarlo</b>. El camino completo es:</p><ul>' +
-      '<li><b>9 cuevas ocultas</b>, cada una con un custodio que guarda un <b>artefacto</b>. No salen en el minimapa hasta que pasas cerca.</li>' +
-      '<li><b>3 jefes</b>, cada uno con su altar. Un altar pide sus <b>3 artefactos</b> (se quedan contigo) y <b>6 trofeos</b> de caza (se gastan en cada invocación).</li>' +
+    const R = G.BOSS_REW;
+    let h = '<h3>La cadena</h3><p>En los dos mundos el jefe ya no espera en el mapa: hay que <b>invocarlo</b>. Cada mundo tiene su propia cadena, con la misma forma:</p><ul>' +
+      '<li><b>9 cuevas ocultas</b>, cada una con un custodio que guarda un <b>artefacto</b>. Llevan su nombre encima; no salen en el minimapa hasta que pasas cerca o compras una pista en el tablero de jefes.</li>' +
+      '<li><b>3 jefes</b>, cada uno con su altar (punto rojo en el mapa). Un altar pide sus <b>3 artefactos</b> (se quedan contigo) y <b>6 trofeos</b> de caza (se gastan en cada invocación).</li>' +
       '<li>Cada jefe se invoca en <b style="color:' + G.TIERS[0].c + '">bronce</b>, <b style="color:' + G.TIERS[1].c + '">plata</b> u <b style="color:' + G.TIERS[2].c + '">oro</b>, desde el principio. Cada dificultad pide 6 trofeos distintos y da mejor premio. Al vencerlo ganas su <b>cabeza</b> de ese color, que se cuelga en la plaza.</li>' +
-      '<li>El <b>jefe final</b> pide las tres cabezas en esa dificultad o mejor (no se gastan). Vencerlo abre el portal a El Reverso y desbloquea piezas de su armadura.</li></ul>';
-    h += '<h3>Cuevas y artefactos</h3><p>' + img(G.ui_icons.cueva.madre, 'big') + ' Son más largas que un calabozo (' + G.CAVE_ROOMS[0] + ' a ' + G.CAVE_ROOMS[1] + ' salas), con más élites, y tres guardias en la boca. Al fondo está el custodio con su escolta: pelea como el élite de su especie y cada tanto llama refuerzos. La primera vez da el artefacto; cada vez que lo vences, su marca (un trofeo de oro).</p><table class="mt"><tr><th></th><th>Artefacto</th><th>Cueva</th><th>Zona</th><th>Custodio</th><th>Lo pide</th></tr>';
-    for (const k of G.CAVE_KEYS) { const cv = G.CAVES[k], d = G.ENEMIES[cv.cust]; h += '<tr><td>' + img(G.ui_icons.art[k]) + '</td><td><b' + (G.hasArt(k) ? ' style="color:#ff7ae0"' : '') + '>' + (G.hasArt(k) ? '✦ ' : '') + cv.art[0] + '</b></td><td>' + cv.name + '</td><td>' + w0.zones[cv.zone].name + ' · nivel ' + cv.zone * 2 + '</td><td>' + d.name + ' · ' + d.hp + ' de vida base · refuerzos cada ' + d.cust.every + ' s</td><td>' + G.BOSSES[cv.boss].name + '</td></tr>'; }
-    h += '</table><h3>Los jefes</h3><p>Se pelea en una <b>arena cerrada</b>: entras con tu bestia y tu compañero y no hay salida hasta que uno de los dos caiga. Si caes, vuelves al altar y hay que invocarlo otra vez (los trofeos ya se gastaron). Todos alternan entre <b>protegido</b> (inmune) y <b>expuesto</b>; además, su vida no baja de ciertos cortes hasta la siguiente ronda, así que siempre hay que repetir el ciclo: ' + G.BOSS_GATES.map(function (g, i) { return (g.length + 1) + ' rondas en ' + G.TIERS[i].name.toLowerCase(); }).join(', ') + '.</p><table class="mt"><tr><th></th><th>Jefe</th><th>Cómo se le gana</th><th>Vida base</th><th>Fuerza</th></tr>';
-    for (const id of G.BOSS_KEYS) { const B = G.BOSSES[id], d = G.ENEMIES[id]; h += '<tr><td>' + img(G.ui_icons.boss[id], 'big') + '</td><td><b>' + B.name + '</b>' + (B.final ? '<br><small>jefe final</small>' : '<br><small>altar en ' + w0.zones[B.zone].name + '</small>') + '</td><td>' + B.how + '</td><td>' + G.fmt(d.hp) + '</td><td>' + B.mult.map(function (m, i) { return '<span style="color:' + G.TIERS[i].c + '">× ' + num(m) + '</span>'; }).join(' ') + '</td></tr>'; }
-    h += '</table><p class="dim">La vida y el daño de todo lo que hay en la arena se multiplican por la fuerza de la dificultad. Como referencia: el nivel 8 de Las Ocho Vetas es × ' + num(G.LV[7]) + ', el de El Reverso × ' + num(5 * Math.pow(1.17, 7)) + ' y la profundidad 20 de La Grieta × ' + num(G.riftMult(20)) + '.</p>';
-    h += '<h3>Trofeos</h3><p>Van en una bolsa aparte, no ocupan mochila (botón Trofeos y artefactos en el inventario). Un enemigo suelta su trofeo normal ' + Math.round(G.TROPHY_P[0] * 100) + '% de las veces y su élite, además, el suyo ' + Math.round(G.TROPHY_P[1] * 100) + '%. Los de oro salen siempre: de una bestia de guarida (al vencerla o domarla), del custodio de una cueva y del guardián de un calabozo según su estilo. Hacen falta ' + G.BOSS_NEED.join(', ') + ' de cada uno en bronce, plata y oro.</p><table class="mt"><tr><th>Jefe</th><th style="color:' + G.TIERS[0].c + '">Bronce</th><th style="color:' + G.TIERS[1].c + '">Plata</th><th style="color:' + G.TIERS[2].c + '">Oro</th></tr>';
-    for (const id of G.BOSS_KEYS) { const B = G.BOSSES[id]; if (B.final) continue; h += '<tr><td><b>' + B.name + '</b></td>' + B.troph.map(function (l) { return '<td>' + l.map(function (k) { return '<span class="mat" title="' + G.trophyFrom(k) + '"><i style="background-image:url(' + G.ui_icons.troph[k] + ')"></i>' + G.TROPHIES[k].name + ' <small class="dim">' + G.trophyFrom(k, true) + '</small></span>'; }).join('<br>') + '</td>'; }).join('') + '</tr>'; }
-    h += '</table><h3>Premios</h3><table class="mt"><tr><th>Dificultad</th><th>Oro</th><th>Objetos</th><th>Esencias</th><th>Un único</th></tr>';
-    G.TIERS.forEach(function (t, i) { h += '<tr><td><b style="color:' + t.c + '">' + t.name + '</b></td><td>' + G.fmt(R.gold[i]) + '</td><td>' + R.items[i].map(function (r) { return '<span style="color:' + G.RARS[r].c + '">' + G.RARS[r].name + '</span>'; }).join(', ') + (R.q[i] ? ' con ' + '★'.repeat(R.q[i]) : '') + '</td><td>' + R.ess[i] + '</td><td>' + Math.round(R.uniq[i] * 100) + '%</td></tr>'; });
-    h += '</table><p class="dim">El jefe final da el doble de oro, un Legendario más y el doble de probabilidad de un único.</p>';
-    for (const sid in G.SETS) {
-      const St = G.SETS[sid];
-      h += '<h3 style="color:' + G.UCOL + '">' + St.name + '</h3><p>La forja la herrera. Cada victoria contra ' + G.BOSSES[St.boss].name + ' desbloquea dos piezas; cada pieza cuesta oro y esencias de los tres jefes, y sale con atributos distintos cada vez. ' + St.tiers.map(function (t) { return '<b>' + t[0] + ' piezas:</b> ' + G.bonusTxt(t[1]); }).join(' · ') + '.</p><table class="mt"><tr><th></th><th>Pieza</th><th>Se desbloquea en</th><th>Cuesta</th><th>Bono propio</th></tr>';
-      for (const k of St.pieces) { const U = G.UNIQUES[k], t = G.pieceTier(sid, k), c = St.cost[t]; h += '<tr><td>' + img(G.iconURL(U.base, U.mat)) + '</td><td><b style="color:' + G.UCOL + '">' + U.name + '</b><br><small>' + G.BASES[U.base].name + ' · ' + G.MATS[U.mat].name + ' + ' + G.MATS[U.mat2].name + '</small></td><td style="color:' + G.TIERS[t].c + '">' + G.TIERS[t].name + '</td><td>' + G.fmt(c.gold) + ' de oro y ' + c.ess + ' esencia' + (c.ess > 1 ? 's' : '') + ' de cada jefe</td><td>' + G.bonusTxt(U.bonus) + '</td></tr>'; }
-      h += '</table>';
-    }
-    h += '<h3>Modo de prueba</h3><p>Abrir el juego agregando <b>?prueba</b> al final de la dirección (o <b>?prueba=2</b>, <b>?prueba=3</b> para equipo más fuerte) arranca una partida aparte que no se guarda y no toca la tuya: trae todos los artefactos, trofeos de sobra y viaje directo a cuevas y altares desde cualquier fogata.</p>';
+      '<li>El <b>jefe final</b> pide las tres cabezas en esa dificultad o mejor (no se gastan) y desbloquea piezas de su armadura. El de Las Ocho Vetas abre además el portal a El Reverso.</li></ul>';
+    h += '<h3>Cómo son las peleas</h3><p>En una <b>arena cerrada</b>: entras con tu bestia y tu compañero y no hay salida hasta que uno de los dos caiga. Si caes, vuelves al altar y hay que invocarlo otra vez (los trofeos ya se gastaron). El jefe alterna entre <b>protegido</b> (inmune mientras queden sus defensas y su horda) y <b>expuesto</b>; además su vida no baja de ciertos cortes hasta la siguiente ronda: ' + G.BOSS_GATES.map(function (g, i) { return (g.length + 1) + ' rondas en ' + G.TIERS[i].name.toLowerCase(); }).join(', ') + '. En cada ronda llega una horda con <b>campeones</b>, monstruos grandes que pelean como élites; en plata el primero de cada grupo es élite y en oro llega uno más de cada tipo. En plata y oro el jefe ataca ' + Math.round((1 - G.BOSS_PACE[1]) * 100) + '% y ' + Math.round((1 - G.BOSS_PACE[2]) * 100) + '% más seguido.</p>';
+    G.CHAINS.forEach(function (CH, ci) {
+      const wd = G.WORLDS[G.chainWorld(ci)], caves = G.CAVE_KEYS.filter(function (k) { return CH.bosses.indexOf(G.CAVES[k].boss) >= 0; }), ids = CH.bosses.concat([CH.final]);
+      h += '<h2>' + wd.name + '</h2><h3>Cuevas y artefactos</h3><p>' + img(G.ui_icons.cueva[CH.bosses[0]], 'big') + ' Más largas que un calabozo (' + G.CAVE_ROOMS[0] + ' a ' + G.CAVE_ROOMS[1] + ' salas), con más élites y tres guardias en la boca. Al fondo, el custodio con su escolta: pelea como el élite de su especie y cada tanto llama refuerzos. La primera vez da el artefacto; cada vez, su marca (un trofeo de oro).</p><table class="mt"><tr><th></th><th>Artefacto</th><th>Cueva</th><th>Zona</th><th>Custodio</th><th>Lo pide</th></tr>';
+      for (const k of caves) { const cv = G.CAVES[k], d = G.ENEMIES[cv.cust]; h += '<tr><td>' + img(G.ui_icons.art[k]) + '</td><td><b' + (G.hasArt(k) ? ' style="color:#ff7ae0"' : '') + '>' + (G.hasArt(k) ? '✦ ' : '') + cv.art[0] + '</b></td><td>' + cv.name + '</td><td>' + wd.zones[cv.zone].name + ' · nivel ' + cv.zone * 2 + '</td><td>' + d.name + ' · ' + d.hp + ' de vida base · refuerzos cada ' + d.cust.every + ' s</td><td>' + G.BOSSES[cv.boss].name + '</td></tr>'; }
+      h += '</table><h3>Jefes</h3><table class="mt"><tr><th></th><th>Jefe</th><th>Cómo se le gana</th><th>Sus campeones</th><th>Vida base</th><th>Fuerza</th></tr>';
+      for (const id of ids) {
+        const B = G.BOSSES[id], d = G.ENEMIES[id], ch = {};
+        for (const w of d.mech.waves || []) for (const q of w) if (G.ENEMIES[q[0]].champ) ch[G.ENEMIES[q[0]].name] = 1;
+        h += '<tr><td>' + img(G.ui_icons.boss[id], 'big') + '</td><td><b>' + B.name + '</b>' + (B.final ? '<br><small>jefe final</small>' : '<br><small>altar en ' + wd.zones[B.zone].name + '</small>') + '</td><td>' + B.how + '</td><td>' + Object.keys(ch).join(', ') + '</td><td>' + G.fmt(d.hp) + '</td><td>' + B.mult.map(function (m, i) { return '<span style="color:' + G.TIERS[i].c + '">× ' + num(m) + '</span>'; }).join(' ') + '</td></tr>';
+      }
+      h += '</table><h3>Trofeos que piden <small>' + G.BOSS_NEED.join(', ') + ' de cada uno en bronce, plata y oro</small></h3><table class="mt"><tr><th>Jefe</th><th style="color:' + G.TIERS[0].c + '">Bronce</th><th style="color:' + G.TIERS[1].c + '">Plata</th><th style="color:' + G.TIERS[2].c + '">Oro</th></tr>';
+      for (const id of CH.bosses) { const B = G.BOSSES[id]; h += '<tr><td><b>' + B.name + '</b></td>' + B.troph.map(function (l) { return '<td>' + l.map(function (k) { return '<span class="mat" title="' + G.trophyFrom(k) + '"><i style="background-image:url(' + G.ui_icons.troph[k] + ')"></i>' + G.TROPHIES[k].name + ' <small class="dim">' + G.trophyFrom(k, true) + '</small></span>'; }).join('<br>') + '</td>'; }).join('') + '</tr>'; }
+      h += '</table><h3>Premios</h3><table class="mt"><tr><th>Dificultad</th><th>Oro</th><th>Objetos</th><th>Esencias</th><th>Un único</th></tr>';
+      G.TIERS.forEach(function (t, i) { const W = G.bossReward(CH.bosses[0], i); h += '<tr><td><b style="color:' + t.c + '">' + t.name + '</b></td><td>' + G.fmt(W.gold) + '</td><td>' + W.items.map(function (r) { return '<span style="color:' + G.RARS[r].c + '">' + G.RARS[r].name + '</span>'; }).join(', ') + (W.q ? ' con ' + '★'.repeat(W.q) : '') + '</td><td>' + W.ess + '</td><td>' + Math.round(W.uniq * 100) + '%</td></tr>'; });
+      h += '</table><p class="dim">El jefe final da el doble de oro, un Legendario más y el doble de probabilidad de un único.</p>';
+      const St = G.SETS[CH.set];
+      if (St) {
+        h += '<h3 style="color:' + G.UCOL + '">' + St.name + '</h3><p>La forja la herrera. Cada victoria contra ' + G.BOSSES[St.boss].name + ' desbloquea dos piezas; cada pieza cuesta oro y esencias de los tres jefes de este mundo, y sale con atributos distintos cada vez. ' + St.tiers.map(function (t) { return '<b>' + t[0] + ' piezas:</b> ' + G.bonusTxt(t[1]); }).join(' · ') + '.</p><table class="mt"><tr><th></th><th>Pieza</th><th>Se desbloquea en</th><th>Cuesta</th><th>Bono propio</th></tr>';
+        for (const k of St.pieces) { const U = G.UNIQUES[k], t = G.pieceTier(CH.set, k), c = St.cost[t]; h += '<tr><td>' + img(G.iconURL(U.base, U.mat)) + '</td><td><b style="color:' + G.UCOL + '">' + U.name + '</b><br><small>' + G.BASES[U.base].name + ' · ' + G.MATS[U.mat].name + ' + ' + G.MATS[U.mat2].name + '</small></td><td style="color:' + G.TIERS[t].c + '">' + G.TIERS[t].name + '</td><td>' + G.fmt(c.gold) + ' de oro y ' + c.ess + ' esencia' + (c.ess > 1 ? 's' : '') + ' de cada jefe</td><td>' + G.bonusTxt(U.bonus) + '</td></tr>'; }
+        h += '</table>';
+      }
+    });
+    h += '<h3>Trofeos</h3><p>Van en una bolsa aparte, no ocupan mochila. Un enemigo suelta su trofeo normal ' + Math.round(G.TROPHY_P[0] * 100) + '% de las veces y su élite, además, el suyo ' + Math.round(G.TROPHY_P[1] * 100) + '%. Los de oro salen siempre: de una bestia de guarida (al vencerla o domarla), del custodio de una cueva, del guardián de un calabozo según su estilo y, en El Reverso, de los guardianes y jefes de La Grieta. Como referencia de fuerza: el nivel 8 de Las Ocho Vetas es × ' + num(G.LV[7]) + ', el de El Reverso × ' + num(5 * Math.pow(1.17, 7)) + ' y las profundidades 20 y 30 de La Grieta × ' + num(G.riftMult(20)) + ' y × ' + num(G.riftMult(30)) + '.</p>';
+    h += '<h3>Modo de prueba</h3><p>Abrir el juego agregando <b>?prueba</b> al final de la dirección (o <b>?prueba=2</b>, <b>?prueba=3</b> para equipo más fuerte) arranca una partida aparte que no se guarda y no toca la tuya: trae todos los artefactos, trofeos y oro de sobra, el portal abierto y viaje directo a cuevas y altares desde cualquier fogata.</p>';
     return h;
   }
   function tabCamp() {
@@ -1183,7 +1194,7 @@
 
   ui.renderHelp = function () {
     const first = !G.started;
-    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.7 · manual</div><div class="mtabs">';
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.8 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'jefes' ? tabJefes() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
       '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') +

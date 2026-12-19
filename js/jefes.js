@@ -6,7 +6,7 @@
 
 G.zones = [];      // golpes en área con aviso: { x, y, r, wait, delay, t, dmg, mult, c, track, pool, then }
 G.bossRef = null;  // el jefe de la arena en la que estás (para la barra de vida grande)
-G.CHAIN_LIGHT = { madre: 5, heraldo: 4, caudillo: 0, yermo: 2 };  // color de la luz de sus cuevas y altares
+G.CHAIN_LIGHT = { madre: 6, heraldo: 4, caudillo: 0, yermo: 2, colmena: 3, barquero: 5, sierpe: 4, reinaf: 3 };  // color de la luz de sus cuevas y altares
 
 // ---------- lo que llevas: trofeos, artefactos y cabezas ----------
 G.trophN = function (k) { return G.troph[k] || 0; };
@@ -30,12 +30,13 @@ G.chainOf = function (wi) { const Wd = G.WORLDS[wi === undefined ? G.tier() : wi
 // De dónde sale un trofeo, en palabras.
 G.trophyFrom = function (k, short) {
   const t = G.TROPHIES[k];
-  if (short) return t.mob ? G.ENEMIES[t.mob].name : t.elite ? G.ENEMIES[t.elite].en + ' (élite)' : t.den ? G.BEASTS[t.den].den + ' (guarida)' : t.cave ? 'Custodio de la cueva' : t.guard !== undefined ? 'Guardián de ' + G.DUN_PALS[t.guard].name.toLowerCase() : G.BOSSES[t.boss].name;
+  if (short) return t.mob ? G.ENEMIES[t.mob].name : t.elite ? G.ENEMIES[t.elite].en + ' (élite)' : t.den ? G.BEASTS[t.den].den + ' (guarida)' : t.cave ? 'Custodio de la cueva' : t.guard !== undefined ? 'Guardián de ' + G.DUN_PALS[t.guard].name.toLowerCase() : t.rift ? (t.rift === 'b' ? 'Jefe de La Grieta' : 'Guardián de La Grieta') : G.BOSSES[t.boss].name;
   if (t.mob) return 'Lo suelta: ' + G.ENEMIES[t.mob].name + ' (' + Math.round(G.TROPHY_P[0] * 100) + '% de las veces)';
   if (t.elite) return 'Lo suelta su élite: ' + G.ENEMIES[t.elite].en + ' (' + Math.round(G.TROPHY_P[1] * 100) + '%)';
   if (t.den) return 'Bestia de guarida: ' + G.BEASTS[t.den].den + ', al vencerla o al domarla';
   if (t.cave) return 'Custodio de ' + G.CAVES[t.cave].name + ', cada vez que lo vences';
-  if (t.guard !== undefined) return 'Guardián de un calabozo de tipo ' + G.DUN_PALS[t.guard].name;
+  if (t.guard !== undefined) return 'Guardián de un calabozo de tipo ' + G.DUN_PALS[t.guard].name + ' en ' + G.WORLDS[t.w || 0].name;
+  if (t.rift) return t.rift === 'b' ? 'Jefe de La Grieta (cada ' + G.RIFT.bossEvery + ' profundidades)' : 'Guardián de cualquier profundidad de La Grieta';
   return 'Esencia: la suelta ' + G.BOSSES[t.boss].name + ', más en plata y en oro';
 };
 // Qué pide un jefe en una dificultad y qué de eso ya tienes.
@@ -51,26 +52,33 @@ G.bossReq = function (id, tier) {
 };
 // Trofeos que suelta un enemigo al caer (no dentro de La Grieta ni de una arena).
 G.dropTrophies = function (e) {
-  if (G.riftDepth() || (G.dun && G.dun.arena)) return;
   const k = e.key, x = e.x, y = e.y - 26;
+  if (G.riftDepth()) { // en La Grieta solo dan trofeo el guardián de cada profundidad y sus jefes
+    if (e.key === G.dunWd.boss) G.gainTrophy(e.def.mini ? 'v_rift' : 'v_riftb', 1, x, y);
+    return;
+  }
+  if (G.dun && G.dun.arena) return;
   if (e.den) { if (G.TROPHIES['d_' + k]) G.gainTrophy('d_' + k, 1, x, y); return; }
   if (G.TROPHIES[k] && Math.random() < G.TROPHY_P[0]) G.gainTrophy(k, 1, x, y);
   if (e.elite && G.TROPHIES[k + '_e'] && Math.random() < G.TROPHY_P[1]) G.gainTrophy(k + '_e', 1, x, y - 8);
-  if (e.def.mini && !e.def.cust && G.dun && !G.dun.cave && G.dun.style !== undefined) G.gainTrophy('g_' + G.dun.style, 1, x, y);
+  if (e.def.mini && !e.def.cust && G.dun && !G.dun.cave && G.dun.style !== undefined) G.gainTrophy((G.tier() ? 'v_g' : 'g_') + G.dun.style, 1, x, y);
 };
 
 // Pistas: por oro, el tablero de jefes marca en tu mapa la cueva sin encontrar más cercana al campamento.
 G.HINT_COST = [0, 150, 400, 1000, 2500];   // según la zona de la cueva
+G.hintCost = function (k) { return G.HINT_COST[G.CAVES[k].zone] * (G.bossChain(G.CAVES[k].boss) ? 4 : 1); };
 G.nextHint = function () {
   const C = G.codex;
   let best = null;
-  for (const k of G.CAVE_KEYS) if (!(C.caves && C.caves[k]) && (!best || G.CAVES[k].zone < G.CAVES[best].zone)) best = k;
+  const ch = G.chainOf();
+  if (!ch) return null;
+  for (const k of G.CAVE_KEYS) if (ch.bosses.indexOf(G.CAVES[k].boss) >= 0 && !(C.caves && C.caves[k]) && (!best || G.CAVES[k].zone < G.CAVES[best].zone)) best = k;
   return best;
 };
 G.buyHint = function () {
   const k = G.nextHint(), P = G.P;
   if (!k) return false;
-  const cost = G.HINT_COST[G.CAVES[k].zone];
+  const cost = G.hintCost(k);
   if (P.gold < cost) { G.toast('Te faltan ' + G.fmt(cost - P.gold) + ' de oro.', 2500); return false; }
   P.gold -= cost;
   G.codex.caves = G.codex.caves || {};
@@ -252,7 +260,7 @@ G.summonBoss = function (id, tier, p) {
 };
 // Cayó el jefe: su cabeza (si es mejor que la que tenías), oro, botín, esencias y la salida.
 G.bossWon = function (e) {
-  const id = G.dun.arena, tier = G.dun.tier, B = G.BOSSES[id], C = G.codex, P = G.P, R = G.BOSS_REW, luck = P.stats.luck / 100;
+  const id = G.dun.arena, tier = G.dun.tier, B = G.BOSSES[id], C = G.codex, P = G.P, R = G.bossReward(id, tier), luck = P.stats.luck / 100;
   G.dun.cleared = true;
   for (const o of G.enemies) if (o !== e && !o.dead) { o.owner = null; o.noLoot = true; G.killEnemy(o); } // sus defensas y su horda caen con él
   G.zones.length = 0;
@@ -262,18 +270,18 @@ G.bossWon = function (e) {
   if (first) C.heads[id] = tier + 1;
   C.bossWins = C.bossWins || {};
   C.bossWins[id + tier] = (C.bossWins[id + tier] || 0) + 1;
-  const gold = R.gold[tier] * (B.final ? 2 : 1);
+  const gold = R.gold;
   P.gold += gold;
-  for (const minRar of R.items[tier].concat(B.final ? [4] : [])) { const o = { lvl: 8, luck: luck + 2, minRar: minRar }; if (R.q[tier]) o.q = R.q[tier]; G.dropItem(e.x, e.y, G.rollItem(o)); }
-  if (Math.random() < Math.min(0.9, R.uniq[tier] * (B.final ? 2 : 1) * (1 + luck))) {
+  for (const minRar of R.items) { const o = { lvl: 8, luck: luck + 2, minRar: minRar }; if (R.q) o.q = R.q; G.dropItem(e.x, e.y, G.rollItem(o)); }
+  if (Math.random() < Math.min(0.9, R.uniq * (1 + luck))) {
     G.dropItem(e.x, e.y, G.rollUnique());
     G.burst(e.x, e.y, G.UCOL, 40, 120);
   }
-  if (B.ess) G.gainTrophy(B.ess, R.ess[tier], e.x, e.y - 36);
+  if (B.ess) G.gainTrophy(B.ess, R.ess, e.x, e.y - 36);
   if (B.final) { // vencer al final abre el portal al otro mundo y, la primera vez en cada dificultad, dos piezas de su armadura
     const wb = G.WORLDS[G.dun.parent].boss;
     C.boss = C.boss || {};
-    if (!C.boss[wb]) G.toast('Se abrió un <b style="color:#c070ff">portal</b> junto al altar del jefe.', 6000);
+    if (!C.boss[wb] && G.dun.parent === 0) G.toast('Se abrió un <b style="color:#c070ff">portal</b> junto al altar del jefe.', 6000);
     C.boss[wb] = (C.boss[wb] || 0) + 1;
     const S = G.SETS[G.chainOf(G.dun.parent).set];
     if (first && S) G.toast('<b style="color:' + G.UCOL + '">' + S.name + ':</b> la herrera ya puede forjar ' + S.unlock[tier].map(function (k) { return G.UNIQUES[k].name; }).join(' y ') + '.', 9000);
@@ -339,6 +347,7 @@ G.updateZones = function (dt) {
   function spawnOwned(key, x, y, owner, elite, need) {
     const m = G.mkEnemy(key, x, y, owner.lvl, !!elite);
     m.summoned = true; m.owner = owner; m.aggro = true; m.need = !!need;
+    if (m.def.champ) m.elite = true; // los campeones pelean como élite de su especie
     G.enemies.push(m); G.active.push(m);
     owner.kids++;
     G.burst(x, y - 4, owner.def.pc || '#7be07b', 8, 40);
@@ -377,6 +386,10 @@ G.updateZones = function (dt) {
     }
     e.cd -= dt;
     if (d.slam && dist < d.range && e.cd <= 0) { e.wind = d.wind; e.sx = P.x; e.sy = P.y; e.sr = d.slam; return; }
+    if (d.hatch && e.owner) { // un capullo suelta una cría cada tanto mientras siga en pie
+      e.hatchT = (e.hatchT === undefined ? d.hatch[1] * (0.4 + Math.random() * 0.6) : e.hatchT) - dt;
+      if (e.hatchT <= 0) { e.hatchT = d.hatch[1]; if (owned(e.owner) - owned(e.owner, true) < 7) spawnOwned(d.hatch[0], e.x, e.y + 12, e.owner, false, false); }
+    }
     if (d.shot) {
       e.shotT = (e.shotT === undefined ? d.shot[0] * (0.3 + Math.random()) : e.shotT) - dt;
       if (e.shotT <= 0 && dist < 280) { e.shotT = d.shot[0] * (0.8 + Math.random() * 0.4); G.enemyShoot(e, Math.atan2(dy, dx), 1, 0, d.shot[1], e.dmg * 0.7); }
@@ -408,7 +421,7 @@ G.updateZones = function (dt) {
   function doKit(e, k, T) {
     const P = G.P, AR = G.world.arena, n = Array.isArray(k.n) ? k.n[T] : (k.n || 1), mult = e.mult;
     if (k.t === 'zones') { // golpes que te persiguen, uno tras otro
-      for (let i = 0; i < n; i++) G.addZone({ x: P.x, y: P.y, r: k.r, wait: i * k.gap, track: i > 0, delay: k.delay, dmg: e.dmg * 0.8, mult: mult, c: k.c });
+      for (let i = 0; i < n; i++) G.addZone({ x: P.x, y: P.y, r: k.r, wait: i * k.gap, track: i > 0, delay: k.delay, dmg: e.dmg * 0.8, mult: mult, c: k.c, pool: k.pool });
     } else if (k.t === 'rain') { // golpes repartidos por toda la arena
       for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (AR.R - 20); G.addZone({ x: AR.x + Math.cos(a) * r, y: AR.y + Math.sin(a) * r, r: k.r, wait: Math.random() * 0.7, delay: k.delay, dmg: e.dmg * 0.8, mult: mult, c: k.c, pool: k.pool }); }
     } else if (k.t === 'ring') {
@@ -482,7 +495,7 @@ G.updateZones = function (dt) {
       if (!(k.on === 'any' || k.on === A.mode || (k.on === 'hunt' && hunting) || (k.on === 'wave' && !open && A.kind === 'wave'))) continue;
       A.kitT[i] -= dt;
       if (A.kitT[i] > 0) continue;
-      A.kitT[i] = k.every * (0.85 + Math.random() * 0.3);
+      A.kitT[i] = k.every * G.BOSS_PACE[T] * (0.85 + Math.random() * 0.3);
       doKit(e, k, T);
     }
     if (A.leap > 0) { A.leap -= dt; return; }
@@ -515,6 +528,7 @@ G.setupTest = function (n) {
   for (const k in G.TROPHIES) G.troph[k] = 30;
   for (const p of G.world.acts) if (p.act === 'travel' && p.zone) C.ways[p.id] = 1;
   C.test = n;
+  C.boss = { jefe: 1 };
   G.mats = { madera: 3000, piedra: 3000, bayas: 50, carne: 50, hongos: 50, cristal: 900, manjar: 10 };
   G.calcStats();
   P.hp = P.stats.maxHp;
