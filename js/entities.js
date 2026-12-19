@@ -86,12 +86,13 @@ G.updatePlayer = function (dt) {
   const P = G.P, I = G.input, S = P.stats;
   if (P.dead) return;
   P.atkT -= dt; P.dashCd -= dt; P.inv -= dt; P.potCd -= dt; P.swing -= dt; P.hurtT -= dt; P.kick -= dt;
-  const wx = G.cam.x + I.mx / G.zoom, wy = G.cam.y + I.my / G.zoom;
-  P.aim = Math.atan2(wy - (P.y - 3), wx - P.x);
-  P.face = Math.cos(P.aim) >= 0 ? 1 : -1;
   const K = I.keys;
   let dx = ((K.d || K.arrowright) ? 1 : 0) - ((K.a || K.arrowleft) ? 1 : 0);
   let dy = ((K.s || K.arrowdown) ? 1 : 0) - ((K.w || K.arrowup) ? 1 : 0);
+  if (I.ax || I.ay) { dx = I.ax; dy = I.ay; } // palanca táctil
+  if (G.touch.using) P.aim = G.touch.aimAngle(dx, dy); // en celular: la palanca derecha, o hacia donde caminas
+  else P.aim = Math.atan2(G.cam.y + I.my / G.zoom - (P.y - 3), G.cam.x + I.mx / G.zoom - P.x);
+  P.face = Math.cos(P.aim) >= 0 ? 1 : -1;
   const len = Math.hypot(dx, dy);
   if (len) { dx /= len; dy /= len; }
   P.moving = len > 0;

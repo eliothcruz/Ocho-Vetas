@@ -190,6 +190,7 @@ G.AFFIX_KEYS = Object.keys(G.AFFIXES);
 // ---------- Enemigos ----------
 // ai: melee | charger | ranged | brute | boss. pack = [mín, máx] por grupo.
 // held = [tipo de arma, material] que se le dibuja en la mano (solo es apariencia).
+// big = el jefe tiene cuerpo propio, dibujado aparte (lord, queen o warden).
 // en = cómo se llama su versión élite. heldE = el arma que trae el élite.
 const SKIN = '#e8b890';
 G.ENEMIES = {
@@ -203,7 +204,7 @@ G.ENEMIES = {
   bruto:    { name: 'Bruto', en: 'Bruto carnicero', heldE: ['martillo', 4], pl: 'Brutos', tpl: 'human', held: ['martillo', 0], scale: 1.5, pal: { h: '#d8a070', b: '#7a2a2a', d: '#2a1a1a', l: '#4a3a30', s: '#d8a070' }, hp: 130, dmg: 16, spd: 34, ai: 'brute', range: 20, slam: 20, cd: 1.6, wind: 0.75, aggro: 100, leash: 230, xp: 28, r: 9, pack: [1, 1] },
   cenizo:   { name: 'Saqueador de ceniza', en: 'Caudillo de ceniza', heldE: ['mandoble', 7], pl: 'Saqueadores de ceniza', tpl: 'human', held: ['hacha', 7], head: 'helm', pal: { h: '#3a3640', b: '#5a2a1a', d: '#ff6a2a', l: '#2a2630', s: '#c8a088', e: '#ff6a2a' }, hp: 52, dmg: 11, spd: 56, ai: 'melee', range: 13, cd: 0.8, wind: 0.35, aggro: 110, leash: 240, xp: 16, r: 6, pack: [2, 3] },
   espectro: { name: 'Espectro', en: 'Espectro aullante', pl: 'Espectros', tpl: 'ghost', pal: { b: '#b8c8e8', e: '#20203a' }, hp: 28, dmg: 10, spd: 60, ai: 'melee', ghost: true, range: 11, cd: 0.8, wind: 0.3, aggro: 120, leash: 250, xp: 14, r: 6, pack: [2, 3] },
-  jefe:     { name: 'Señor del Yermo', pl: 'Señor del Yermo', tpl: 'human', held: ['mandoble', 7], head: 'horns', scale: 2.3, pal: { h: '#1a1024', b: '#3a2a4a', d: '#ff6a2a', l: '#1a1024', s: '#ff8a3a', e: '#ffffff', y: '#e8e0c8' }, hp: 2500, dmg: 20, spd: 40, ai: 'boss', range: 26, slam: 26, cd: 1.4, wind: 0.8, aggro: 150, leash: 260, xp: 400, r: 14, boss: true, pc: '#ff8a3a' },
+  jefe:     { name: 'Señor del Yermo', big: 'lord', pl: 'Señor del Yermo', tpl: 'human', held: ['mandoble', 7], head: 'horns', scale: 2.3, pal: { h: '#1a1024', b: '#3a2a4a', d: '#ff6a2a', l: '#1a1024', s: '#ff8a3a', e: '#ffffff', y: '#e8e0c8' }, hp: 2500, dmg: 20, spd: 40, ai: 'boss', range: 26, slam: 26, cd: 1.4, wind: 0.8, aggro: 150, leash: 260, xp: 400, r: 14, boss: true, pc: '#ff8a3a' },
   // --- agregados en la Fase 2 ---
   jabali:   { name: 'Jabalí', en: 'Jabalí furioso', pl: 'Jabalíes', beast: 'jabali', tpl: 'boar', pal: { b: '#7a5a40', w: '#f0e8d0', e: '#1a1018' }, hp: 48, dmg: 10, spd: 54, ai: 'charger', aggro: 95, leash: 230, xp: 12, r: 7, pack: [1, 2] },
   ciervo:   { name: 'Ciervo', pl: 'Ciervos', beast: 'ciervo', neutral: true, tpl: 'deer', pal: { b: '#b8875a', w: '#f0e0c8', e: '#1a1018', y: '#e8e0c8' }, hp: 36, dmg: 5, spd: 78, ai: 'skittish', aggro: 70, leash: 320, xp: 8, r: 6, pack: [1, 3] },
@@ -225,7 +226,7 @@ G.ENEMIES = {
   sombra:     { name: 'Acechasombras', pl: 'Acechasombras', en: 'Sombra maestra', heldE: ['punal', 7], tpl: 'human', head: 'mask', held: ['daga', 7], pal: { h: '#1a1420', b: '#2a2034', d: '#8a6ac0', l: '#1a1420', s: '#8a7a9a', e: '#c070ff' }, hp: 38, dmg: 14, spd: 60, ai: 'blink', cd: 3, wind: 0.6, aggro: 130, leash: 260, xp: 22, r: 6, pack: [1, 2] },
   escupidor:  { name: 'Escupidor', pl: 'Escupidores', en: 'Escupidor pútrido', tpl: 'toad', pal: { b: '#7a4a9a', w: '#d8c0f0', e: '#1a1018' }, hp: 46, dmg: 9, spd: 34, ai: 'ranged', keep: 110, cd: 2.2, wind: 0.5, pspd: 120, pool: { r: 20, t: 4 }, aggro: 140, leash: 240, xp: 18, r: 7, pack: [1, 2], pc: '#a05fd0' },
   limogrande: { name: 'Limo madre', pl: 'Limos madre', en: 'Limo ancestral', tpl: 'slime', scale: 1.6, split: ['limo', 2], pal: { b: '#3f9a4f', w: '#b8f0b8', e: '#0a2010' }, hp: 90, dmg: 9, spd: 30, ai: 'melee', range: 13, cd: 1.3, wind: 0.45, aggro: 85, leash: 190, xp: 16, r: 9, pack: [1, 1] },
-  guardian: { name: 'Guardián del calabozo', pl: 'Guardianes de calabozo', tpl: 'human', head: 'horns', held: ['alabarda', 4], scale: 1.9, pal: { h: '#3a3a44', b: '#5a2a2a', d: '#ffd84a', l: '#2a2a30', s: '#c8a088', e: '#ff3a3a', y: '#ffd84a' }, hp: 520, dmg: 17, spd: 44, ai: 'boss', range: 24, slam: 24, cd: 1.5, wind: 0.8, aggro: 170, leash: 420, xp: 150, r: 12, boss: true, mini: true, pc: '#ffb04a', pack: [1, 1] },
+  guardian: { name: 'Guardián del calabozo', big: 'warden', pl: 'Guardianes de calabozo', tpl: 'human', head: 'horns', held: ['alabarda', 4], scale: 1.9, pal: { h: '#3a3a44', b: '#5a2a2a', d: '#ffd84a', l: '#2a2a30', s: '#c8a088', e: '#ff3a3a', y: '#ffd84a' }, hp: 520, dmg: 17, spd: 44, ai: 'boss', range: 24, slam: 24, cd: 1.5, wind: 0.8, aggro: 170, leash: 420, xp: 150, r: 12, boss: true, mini: true, pc: '#ffb04a', pack: [1, 1] },
   // --- la segunda dimensión (El Reverso) ---
   limoab:    { name: 'Limo abisal', en: 'Limo del vacío', pl: 'Limos abisales', tpl: 'slime', pal: { b: '#3ad0c8', w: '#c8fff8', e: '#083a3a' }, hp: 30, dmg: 7, spd: 44, ai: 'melee', range: 10, cd: 1, wind: 0.32, aggro: 90, leash: 190, xp: 8, r: 6, pack: [2, 4] },
   acechador: { name: 'Acechador', en: 'Acechador alfa', pl: 'Acechadores', beast: 'acechador', tpl: 'wolf', pal: { b: '#5a3a7a', e: '#7affd0', w: '#9a7ac0' }, hp: 34, dmg: 9, spd: 70, ai: 'charger', aggro: 120, leash: 250, xp: 10, r: 6, pack: [2, 3] },
@@ -234,14 +235,14 @@ G.ENEMIES = {
   caballero: { name: 'Caballero hueco', en: 'Caballero maldito', heldE: ['alabarda', 6], pl: 'Caballeros huecos', tpl: 'human', head: 'helm', held: ['mandoble', 6], pal: { h: '#6a7a9a', b: '#3a4a6a', d: '#7fd8f0', l: '#2a3450', s: '#6a7a9a', e: '#7fd8f0' }, hp: 62, dmg: 12, spd: 52, ai: 'melee', range: 15, cd: 0.9, wind: 0.4, aggro: 115, leash: 240, xp: 18, r: 6, pack: [2, 3] },
   coloso:    { name: 'Coloso', en: 'Coloso antiguo', heldE: ['martillo', 7], pl: 'Colosos', tpl: 'human', head: 'skull', held: ['martillo', 5], scale: 1.7, pal: { h: '#d8d0f0', b: '#4a2a6a', d: '#b070ff', l: '#2a1840', s: '#d8d0f0', a: '#6a4a9a' }, hp: 200, dmg: 20, spd: 32, ai: 'brute', range: 22, slam: 24, cd: 1.7, wind: 0.8, aggro: 105, leash: 230, xp: 38, r: 10, pack: [1, 1] },
   fatuo:     { name: 'Fuego fatuo', en: 'Fuego fatuo mayor', pl: 'Fuegos fatuos', tpl: 'ghost', ghost: true, pal: { b: '#7affd0', e: '#083a2a' }, hp: 28, dmg: 10, spd: 58, ai: 'ranged', keep: 95, cd: 1.3, wind: 0.35, pspd: 150, n: 2, spread: 0.35, aggro: 130, leash: 250, xp: 16, r: 6, pack: [2, 3], pc: '#7affd0' },
-  reina:     { name: 'Reina del Reverso', pl: 'Reina del Reverso', tpl: 'human', head: 'horns', held: ['guadana', 6], scale: 2.4, pal: { h: '#e8f4ff', b: '#2a4a7a', d: '#7fd8f0', l: '#1a2a4a', s: '#c8e0ff', e: '#ff5ad0', y: '#7fd8f0' }, hp: 2800, dmg: 22, spd: 44, ai: 'boss', range: 26, slam: 26, cd: 1.3, wind: 0.75, aggro: 150, leash: 260, xp: 500, r: 14, boss: true, pc: '#7fd8f0', pack: [1, 1] }
+  reina:     { name: 'Reina del Reverso', big: 'queen', pl: 'Reina del Reverso', tpl: 'human', head: 'horns', held: ['guadana', 6], scale: 2.4, pal: { h: '#e8f4ff', b: '#2a4a7a', d: '#7fd8f0', l: '#1a2a4a', s: '#c8e0ff', e: '#ff5ad0', y: '#7fd8f0' }, hp: 2800, dmg: 22, spd: 44, ai: 'boss', range: 26, slam: 26, cd: 1.3, wind: 0.75, aggro: 150, leash: 260, xp: 500, r: 14, boss: true, pc: '#7fd8f0', pack: [1, 1] }
 };
 
 // ---------- Mundos y zonas ----------
 // Cada mundo tiene una zona segura (índice 0) y 4 zonas de dos niveles cada una.
 // spawn = [tipo de enemigo, peso]. mats = peso de cada uno de los 8 materiales al soltar botín.
 // dens = qué bestias domables puede haber en las guaridas de la zona.
-// pal = colores del suelo y la vegetación (null = los normales).
+// pal = colores del suelo y la vegetación (null = los normales). shroom = hongos gigantes en vez de árboles.
 G.WORLDS = [
   { name: 'Las Ocho Vetas', seed: 8, camp: true, boss: 'jefe', pal: null,
     zones: [
@@ -253,7 +254,7 @@ G.WORLDS = [
     ] },
   { name: 'El Reverso', seed: 88, camp: false, boss: 'reina',
     pal: { ground: ['#6a4a9a', '#6a4a9a', '#1a6a7a', '#8a7a9a', '#7a2a4a', '#3a5a6a', '#1a3a4a', '#b8c4d8', '#3ad0e0', '#7a6a8a', '#1a1a2a', '#8a8a94'],
-      leaves: ['#8a3ac0', '#a04ad0', '#6a2aa0', '#b05ad8'], pine: ['#8a2a4a', '#a03a50', '#6a1a3a'], fruit: '#7affd0', trunk: '#3a2a4a', dead: '#5a6a7a', crystal: ['#3a6a9a', '#1a3a5a', '#c8f0ff', '#7fd8f0'] },
+      shroom: true, decoTint: 'rgba(150,90,220,0.5)', leaves: ['#8a3ac0', '#a04ad0', '#6a2aa0', '#b05ad8'], pine: ['#8a2a4a', '#a03a50', '#6a1a3a'], fruit: '#7affd0', trunk: '#3a2a4a', dead: '#5a6a7a', crystal: ['#3a6a9a', '#1a3a5a', '#c8f0ff', '#7fd8f0'] },
     zones: [
       { name: 'Claro del Portal', sub: 'Zona segura' },
       { name: 'Pradera Violeta', sub: 'Niveles 1-2', dens: ['acechador'], spawn: [['limoab', 5], ['acechador', 3], ['cultista', 2], ['escudero', 2], ['mecha', 1]], mats: [6, 6, 14, 14, 20, 20, 12, 8], camp: ['caballero', 'cultista'] },
@@ -374,8 +375,13 @@ G.allies = { owned: {}, use: null };   // owned = { clave: nivel }; use = quién
 // extra = enemigos complicados que se suman a cada sala (más cuanto más adentro), con su peso.
 G.DUNGEON = { rooms: [6, 8], trapDmg: 9, trapOn: 0.8, trapEvery: 2.4,
   extra: [['escudero', 3], ['mecha', 3], ['nigromante', 2], ['sombra', 2], ['chaman', 2], ['escupidor', 1]] };
-G.DUN_PAL = { ground: ['#4a4a58', '#4a4a58', '#2a3a5a', '#5a5466', '#3a3a48', '#44404e', '#22283a', '#4a4450', '#c0401a', '#5a5466', '#16141e', '#6e6e7c'],
-  leaves: ['#3a3a48'], pine: ['#3a3a48'], fruit: null, trunk: '#2a2630', dead: '#4a4450', crystal: ['#3a2a4a', '#1a1024', '#8a6ac0', '#ff6a2a'] };
+// Tres estilos de calabozo; cambia el piso, los muros y los pilares.
+const DUN_BASE = { leaves: ['#3a3a48'], pine: ['#3a3a48'], fruit: null, trunk: '#2a2630', dead: '#4a4450', crystal: ['#3a2a4a', '#1a1024', '#8a6ac0', '#ff6a2a'] };
+G.DUN_PALS = [
+  Object.assign({}, DUN_BASE, { name: 'Cripta', pillar: '#a8a8b4', ground: ['#4a4a58', '#4a4a58', '#2a3a5a', '#5a5466', '#3a3a48', '#44404e', '#22283a', '#4a4450', '#c0401a', '#5a5466', '#16141e', '#6e6e7c'] }),
+  Object.assign({}, DUN_BASE, { name: 'Mina abandonada', pillar: '#7a5230', ground: ['#5a4a3a', '#5a4a3a', '#3a2a1a', '#6a5038', '#4a3a2a', '#4a3a2a', '#2a1c12', '#4a4450', '#c0401a', '#6a5038', '#1c120c', '#8a6a48'] }),
+  Object.assign({}, DUN_BASE, { name: 'Templo hundido', pillar: '#9ad0c0', ground: ['#3a5a58', '#3a5a58', '#1a4a5a', '#3f6a68', '#2a4a48', '#2a4a48', '#12303a', '#4a4450', '#3ad0e0', '#3f6a68', '#0c1e22', '#5a8a84'] })
+];
 G.dun = null;   // calabozo en curso: { parent, x, y, lvl, cleared }
 // En qué mundo "cuenta" lo que pasa: dentro de un calabozo, el mundo desde donde entraste.
 G.tier = function () { return G.wi === 2 && G.dun ? G.dun.parent : G.wi; };

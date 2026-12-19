@@ -874,6 +874,63 @@
     px(x, '#7fd8f0', [[12, 5, 2, 2], [3, 18], [22, 22]]);
     return outline(c, OUT);
   }
+  // Hongo gigante: lo que crece en El Reverso en lugar de árboles.
+  function shroomSprite(seed, cap, glow) {
+    const c = mk(28, 36), x = c.getContext('2d'), r = G.rngFrom(seed), st = '#d8d0e8';
+    disc(x, 14.5, 14, 12, tint(cap, -0.35)); disc(x, 14, 13, 11, cap); disc(x, 11.5, 10, 6, tint(cap, 0.3));
+    x.clearRect(0, 17, 28, 19);
+    px(x, tint(cap, -0.55), [[4, 16, 21, 1]]);
+    px(x, st, [[12, 17, 5, 18], [11, 32, 7, 3]]); px(x, tint(st, 0.3), [[12, 17, 1, 17]]); px(x, tint(st, -0.3), [[16, 18, 1, 17]]);
+    for (let k = 0; k < 6; k++) px(x, k % 2 ? '#ffffff' : (glow || '#ffffff'), [[5 + ((r() * 17) | 0), 5 + ((r() * 8) | 0), 2, 2]]);
+    return outline(c, OUT);
+  }
+  // Jefes con cuerpo propio, no el de un bandido agrandado. f = 0 o 1 (respiración). p = sus colores.
+  function bossLord(f, p) { // Señor del Yermo: armadura con núcleo de brasa, hombreras con púas, cuernos y capa
+    const c = mk(34, 40), x = c.getContext('2d'), A = p.b, D = tint(p.b, -0.4), L = tint(p.b, 0.25), E = p.d;
+    for (let j = 0; j < 22; j++) px(x, '#2a0e1c', [[6 - (j >> 3), 14 + j, 22 + (j >> 2), 1]]);
+    px(x, '#6a1a24', [[5, 30 + f, 3, 6 - f], [26, 30, 3, 6]]);
+    px(x, D, [[11, 28, 5, 9], [18, 28, 5, 9]]); px(x, '#1a1018', [[10, 36, 7, 3], [17, 36, 7, 3]]); px(x, L, [[11, 28, 1, 8], [18, 28, 1, 8]]);
+    px(x, A, [[9, 14, 16, 15]]); px(x, L, [[9, 14, 16, 1], [9, 14, 1, 14]]); px(x, D, [[24, 15, 1, 14], [9, 27, 16, 2]]);
+    px(x, D, [[13, 17, 8, 8]]); px(x, E, [[15, 19 - f, 4, 4]]); px(x, '#fff0a0', [[16, 20 - f, 2, 2]]);
+    px(x, '#1a1018', [[9, 25, 16, 1]]); px(x, E, [[16, 25, 2, 1]]);
+    px(x, A, [[4, 16, 5, 11], [25, 16, 5, 11]]); px(x, D, [[4, 25, 5, 3], [25, 25, 5, 3]]); px(x, L, [[4, 16, 1, 9]]);
+    disc(x, 6.5, 14.5, 4.2, D); disc(x, 27.5, 14.5, 4.2, D); disc(x, 6, 14, 3, A); disc(x, 27, 14, 3, A);
+    px(x, p.y, [[4, 8, 1, 4], [6, 7, 1, 4], [27, 7, 1, 4], [29, 8, 1, 4]]);
+    px(x, p.h, [[12, 4, 10, 10]]); px(x, tint(p.h, 0.3), [[12, 4, 10, 1], [12, 4, 1, 9]]); px(x, '#0a0608', [[13, 8, 8, 3]]);
+    px(x, E, [[14, 9, 2, 1], [18, 9, 2, 1]]); px(x, '#fff0a0', [[14, 9, 1, 1], [19, 9, 1, 1]]); px(x, '#0a0608', [[16, 11, 2, 3]]);
+    line(x, 12, 6, 8, 2, p.y); line(x, 8, 2, 7, 0, p.y); line(x, 12, 5, 9, 1, p.y); line(x, 21, 6, 25, 2, p.y); line(x, 25, 2, 26, 0, p.y); line(x, 21, 5, 24, 1, p.y);
+    return outline(c, OUT);
+  }
+  function bossQueen(f, p) { // Reina del Reverso: vestido largo, cabello blanco, corona y hombreras de hielo; flota
+    const c = mk(32, 40), x = c.getContext('2d'), A = p.b, L = tint(p.b, 0.3), D = tint(p.b, -0.35), W = p.h;
+    px(x, tint(W, -0.2), [[9, 6, 14, 20], [8, 20, 2, 8 + f], [22, 20, 2, 8]]);
+    for (let j = 0; j < 22; j++) {
+      const half = 4 + Math.round(j * 0.42) + ((j > 17 && ((j + f) & 1)) ? 1 : 0);
+      px(x, A, [[16 - half, 17 + j, half * 2, 1]]); px(x, L, [[16 - half, 17 + j, 2, 1]]); px(x, D, [[16 + half - 2, 17 + j, 2, 1]]);
+    }
+    for (let j = 22; j < 38; j += 4) px(x, p.d, [[12, j, 8, 1]]);
+    px(x, '#ffffff', [[5 + f, 38, 22 - f, 1]]);
+    px(x, D, [[12, 14, 8, 6]]); px(x, p.d, [[15, 15, 2, 4]]); px(x, p.s, [[9, 15, 3, 8], [20, 15, 3, 8], [8, 22, 3, 2], [21, 22, 3, 2]]);
+    px(x, p.y, [[8, 12, 4, 3], [20, 12, 4, 3], [9, 9, 1, 3], [22, 9, 1, 3], [7, 10, 1, 3], [24, 10, 1, 3]]);
+    px(x, p.s, [[12, 5, 8, 8]]); px(x, W, [[11, 4, 10, 3], [11, 6, 2, 6], [19, 6, 2, 6]]); px(x, p.e, [[13, 9, 2, 2], [17, 9, 2, 2]]); px(x, D, [[15, 12, 2, 1]]);
+    px(x, '#ffd84a', [[11, 3, 10, 2], [11, 1, 1, 2], [15, 0, 2, 3], [20, 1, 1, 2], [13, 2, 1, 1], [18, 2, 1, 1]]); px(x, p.e, [[15, 3, 2, 1]]);
+    return outline(c, OUT);
+  }
+  function bossWarden(f, p) { // Guardián del calabozo: mole de piedra con puños enormes y una sola rendija por ojo
+    const c = mk(34, 36), x = c.getContext('2d'), S2 = '#6e6e7c', L = tint(S2, 0.3), D = tint(S2, -0.35), Y = p.y;
+    px(x, D, [[9, 26, 7, 8], [18, 26, 7, 8]]); px(x, '#1a1018', [[8, 32, 9, 3], [17, 32, 9, 3]]);
+    px(x, S2, [[6, 10, 22, 17]]); px(x, L, [[6, 10, 22, 1], [6, 10, 1, 16]]); px(x, D, [[27, 11, 1, 16], [6, 25, 22, 2]]);
+    px(x, p.b, [[11, 13, 12, 10]]); px(x, Y, [[11, 13, 12, 1], [11, 22, 12, 1], [16, 14, 2, 8], [13, 17 + f, 8, 1]]);
+    px(x, S2, [[0, 13, 6, 9], [28, 13, 6, 9]]); px(x, D, [[0, 21, 7, 6], [27, 21, 7, 6]]); px(x, L, [[0, 13, 6, 1], [28, 13, 6, 1]]); px(x, Y, [[0, 20, 7, 1], [27, 20, 7, 1]]);
+    px(x, D, [[4, 7, 8, 4], [22, 7, 8, 4]]); px(x, Y, [[4, 7, 8, 1], [22, 7, 8, 1]]);
+    px(x, S2, [[13, 2, 8, 9]]); px(x, L, [[13, 2, 8, 1], [13, 2, 1, 8]]); px(x, '#0a0608', [[14, 6, 6, 2]]); px(x, p.e, [[15 + f, 6, 3, 2]]); px(x, Y, [[16, 0, 2, 2]]);
+    return outline(c, OUT);
+  }
+  function bossSet(kind, pal) {
+    const fn = kind === 'lord' ? bossLord : kind === 'queen' ? bossQueen : bossWarden, A = fn(0, pal), B = fn(1, pal), set = spriteSet([A, B, A, B]);
+    set.skin = pal.s;
+    return set;
+  }
   function denSprite() {
     const c = mk(30, 20), x = c.getContext('2d'), r = G.rngFrom(77);
     blob(x, 15, 12, 10, '#4a4038', r, 6); blob(x, 14, 11, 8.5, '#6a5a48', r, 5); blob(x, 11, 8, 4, '#8a7860', r, 3);
@@ -914,8 +971,8 @@
     if (on) px(x, '#fff6c0', [[8, 9, 1, 3], [8, 2, 2, 1], [8, 0, 2, 1]]);
     return outline(c, OUT);
   }
-  function pillar(seed) {
-    const c = mk(12, 24), x = c.getContext('2d'), r = G.rngFrom(seed), st = '#a8a8b4', top = 2 + ((r() * 9) | 0);
+  function pillar(seed, col) {
+    const c = mk(12, 24), x = c.getContext('2d'), r = G.rngFrom(seed), st = col || '#a8a8b4', top = 2 + ((r() * 9) | 0);
     px(x, st, [[3, top, 6, 21 - top], [1, 20, 10, 3]]);
     px(x, tint(st, 0.3), [[3, top, 1, 21 - top], [1, 20, 10, 1]]); px(x, tint(st, -0.35), [[8, top, 1, 20 - top], [1, 22, 10, 1]]);
     px(x, tint(st, -0.2), [[5, top + 1, 1, 19 - top]]);
@@ -1001,10 +1058,11 @@
       S.ground[T.CAMP] = auto(T.CAMP, 280);
     }
     S.ground[T.MOUNT] = groundSet(GB[10], [[tint(GB[10], -0.2), 14]], 300, peaks);
-    S.ground[T.PLAZA] = groundSet('#8a8a94', [], 320, function (x, r) { // empedrado
-      px(x, '#55555f', [[0, 0, 16, 16]]);
+    const PZ = WP ? GB[11] : '#8a8a94'; // el empedrado toma el color del lugar (los calabozos lo cambian)
+    S.ground[T.PLAZA] = groundSet(PZ, [], 320, function (x, r) {
+      px(x, tint(PZ, -0.42), [[0, 0, 16, 16]]);
       for (let row = 0; row < 4; row++) for (let col = -1; col < 4; col++) {
-        const sx = col * 5 + (row & 1 ? 2 : 0), sy = row * 4, sc = tint('#8a8a94', (r() - 0.5) * 0.24);
+        const sx = col * 5 + (row & 1 ? 2 : 0), sy = row * 4, sc = tint(PZ, (r() - 0.5) * 0.24);
         px(x, sc, [[sx, sy, 4, 3]]); px(x, tint(sc, 0.25), [[sx, sy, 4, 1]]); px(x, tint(sc, -0.25), [[sx, sy + 2, 4, 1]]);
       }
     });
@@ -1020,14 +1078,15 @@
       S.obj[4] = [deadTree(31), deadTree(32), deadTree(33)];
       S.obj[5] = [obsidian(41), obsidian(42), obsidian(43)];
     } else {
-      S.obj[1] = WP.leaves.map(function (l, i) { return treeSprite(1 + i, { t: WP.trunk, l: l, fruit: i === 2 ? WP.fruit : null }); });
+      S.obj[1] = WP.leaves.map(function (l, i) { return WP.shroom ? shroomSprite(1 + i, l, WP.fruit) : treeSprite(1 + i, { t: WP.trunk, l: l, fruit: i === 2 ? WP.fruit : null }); });
       S.obj[3] = WP.pine.map(function (c, i) { return pineSprite(21 + i, c); });
       S.obj[4] = [deadTree(31, WP.dead), deadTree(32, WP.dead), deadTree(33, WP.dead)];
       S.obj[5] = [obsidian(41, WP.crystal), obsidian(42, WP.crystal), obsidian(43, WP.crystal)];
     }
     S.obj[2] = [rockSprite(11, '#7a7a86'), rockSprite(12, '#84808a'), rockSprite(13, '#6e7480')];
     S.obj[7] = [palisade(51), palisade(52), palisade(53)];
-    S.obj[8] = [pillar(61), pillar(62), pillar(63), pillar(64)];
+    const PC = WP && WP.pillar;
+    S.obj[8] = [pillar(61, PC), pillar(62, PC), pillar(63, PC), pillar(64, PC)];
 
     // adornos pequeños del suelo (no estorban el paso)
     const deco = function (fn) { const c = mk(16, 16); fn(c.getContext('2d')); S.deco.push(c); };
@@ -1050,6 +1109,11 @@
     deco(function (x) { px(x, '#8a6a40', [[4, 6, 2, 1], [10, 11, 3, 1]]); px(x, '#c8aa78', [[4, 5, 2, 1], [10, 10, 2, 1], [12, 4]]); });                                  // 17 piedras del camino
     deco(function (x) { for (const p of [[4, 5], [10, 8], [6, 12]]) { px(x, '#ffffff', [[p[0] - 1, p[1]], [p[0] + 1, p[1]], [p[0], p[1] - 1], [p[0], p[1] + 1]]); px(x, '#f8e060', [[p[0], p[1]]]); } }); // 18 margaritas
 
+    if (WP && WP.decoTint) for (const d of S.deco) { // en otro mundo los adornos toman su color
+      if (!d) continue;
+      const dx = d.getContext('2d');
+      dx.globalCompositeOperation = 'source-atop'; dx.fillStyle = WP.decoTint; dx.fillRect(0, 0, 16, 16); dx.globalCompositeOperation = 'source-over';
+    }
     // campamento
     S.prop.bonfire = frames(3, bonfire);
     S.prop.fire = S.prop.bonfire;
@@ -1107,7 +1171,7 @@
     // cada enemigo y su versión élite; cada bestia domable tiene además su forma de guarida y su forma mítica
     for (const k in G.ENEMIES) {
       const d = G.ENEMIES[k];
-      S.en[k] = charSet(d.tpl, d.pal, d.head);
+      S.en[k] = d.big ? bossSet(d.big, d.pal) : charSet(d.tpl, d.pal, d.head);
       if (d.en) S.en[k + '_e'] = charSet(d.tpl, d.pal, d.head, true);
     }
     for (const k in G.BEASTS) {

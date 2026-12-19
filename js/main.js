@@ -6,7 +6,7 @@
   const SAVE_KEY = 'ochovetas_save_v1';
   const cv = document.getElementById('game'), ctx = cv.getContext('2d');
   G.cv = cv; G.cam = { x: 0, y: 0 }; G.zoom = 3; G.started = false; G.activeR = 340;
-  G.input = { keys: {}, mx: 0, my: 0, mouseDown: false, dash: false };
+  G.input = { keys: {}, mx: 0, my: 0, mouseDown: false, dash: false, ax: 0, ay: 0 };
   const I = G.input;
 
   // ---------- luz, día y noche ----------
@@ -39,6 +39,10 @@
   function resize() {
     cv.width = innerWidth; cv.height = innerHeight;
     G.zoom = Math.max(2, Math.round(innerHeight / 250));
+    // en pantallas chicas la interfaz y los paneles se encogen para caber
+    const st = document.documentElement.style;
+    st.setProperty('--us', G.clamp(Math.min(innerWidth / 900, innerHeight / 520), 0.55, 1));
+    st.setProperty('--ps', Math.min(1, innerWidth / 900, innerHeight / 640));
     G.activeR = Math.max(340, Math.hypot(cv.width, cv.height) / G.zoom / 2 + 60);
     ctx.imageSmoothingEnabled = false;
     LM = G.mk(Math.ceil(cv.width / G.zoom) + 2, Math.ceil(cv.height / G.zoom) + 2); lctx = LM.getContext('2d');
@@ -62,6 +66,29 @@
         codex: G.codex, expAll: expAll, camp: G.camp, stash: G.stash, opts: G.opts,
         mats: G.mats, beasts: G.beasts, beastUse: G.beastUse, home: G.home, allies: G.allies }));
     } catch (err) { /* sin espacio o sin permiso: se sigue jugando sin guardar */ }
+  };
+  // Respaldo de la partida en un archivo, y de vuelta.
+  G.exportSave = function () {
+    G.save();
+    const data = localStorage.getItem(SAVE_KEY);
+    if (!data) return;
+    const a = document.createElement('a'), url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    a.href = url; a.download = 'ochovetas-partida-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 3000);
+    G.toast('Partida exportada. Guarda ese archivo en un lugar seguro.', 4500);
+  };
+  G.importSave = function (file) {
+    const r = new FileReader();
+    r.onload = function () {
+      let d = null;
+      try { d = JSON.parse(r.result); } catch (err) { d = null; }
+      if (!d || !d.p || !(d.p.lvl >= 1)) { G.toast('Ese archivo no es una partida de Ocho Vetas.', 4500); return; }
+      G.noSave = true;
+      localStorage.setItem(SAVE_KEY, r.result);
+      location.reload();
+    };
+    r.readAsText(file);
   };
   G.resetSave = function () {
     G.noSave = true;
@@ -315,7 +342,7 @@
     if (e.aggro) dir = dirOf(G.P.x - e.x, G.P.y - e.y); else if (moving) dir = dirOf(e.tx - e.x, e.ty - e.y);
     if (held && !(e.frozen && e.stun > 0)) pose = enemyPose(e, sc);
     if (pose && pose.behind) drawPose(pose, held[0], held[1], sc, d.pal.s);
-    const h = drawChar(set, e.x + ox, e.y + (d.ghost ? -3 + Math.sin(G.time * 4 + e.hx) * 1.5 : 0), e.face, sc, e.walkT, moving, e.flash > 0, squash, dir);
+    const h = drawChar(set, e.x + ox, e.y + (d.ghost ? -3 + Math.sin(G.time * 4 + e.hx) * 1.5 : 0), e.face, d.big ? 1 : sc, e.walkT, moving, e.flash > 0, squash, dir);
     if (pose && !pose.behind) drawPose(pose, held[0], held[1], sc, d.pal.s);
     if (d.guard) { // el escudo: al frente mientras se cubre, a un lado cuando ataca
       const sh = G.shieldSprite('paves', e.elite ? 4 : 0), open = e.wind > 0 || e.stun > 0;
@@ -697,7 +724,7 @@
     }
     ctx.globalAlpha = 1;
     for (const n of G.npcs) if (n.sayT > 0 && n.say) bubble(n.x, n.y - 16, n.say);
-    if (G.near && !P.dead && !G.ui.open) { // tecla E
+    if (G.near && !P.dead && !G.ui.open && !G.touch.using) { // tecla E (en celular hay un botón aparte)
       const n = G.near;
       ctx.font = 'bold 6px sans-serif'; ctx.textAlign = 'left';
       const tw = ctx.measureText(n.label).width, bw = Math.round(tw + 17), bx = Math.round(n.x - bw / 2), by = Math.round(n.y - 11);
@@ -721,6 +748,7 @@
     if (!G.ui.open) G.step(dt);
     G.render();
     G.ui.updateHud();
+    G.touch.update();
     requestAnimationFrame(frame);
   }
 
@@ -729,6 +757,7 @@
   load();
   G.buildSprites();
   G.ui.init();
+  G.touch.init();
   G.reveal(G.P.x, G.P.y, 13);
   if (G.mapGrew) G.toast('El mapa ahora es mucho más grande: vuelves al campamento y hay que descubrirlo de nuevo. Conservas todo lo demás.', 9000);
   G.step(0);

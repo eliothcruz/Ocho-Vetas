@@ -300,6 +300,32 @@
     return v;
   }
 
+  function invAct(act, src, k) {
+    const P = G.P, it = src === 'eq' ? P.equip[k] : P.bag[+k];
+    if (!it) return;
+    if (act === 'up') G.upgradeItem(it);
+    else if (act === 'use' && src === 'bag') {
+      const i = +k, slot = G.BASES[it.base].slot, old = P.equip[slot];
+      P.equip[slot] = it;
+      if (old) P.bag[i] = old; else P.bag.splice(i, 1);
+    } else if (act === 'use') {
+      if (P.bag.length >= G.bagMax()) { G.toast('Mochila llena.', 2000); return; }
+      P.bag.push(it); delete P.equip[k];
+    } else if (act === 'sell' && src === 'bag') {
+      if (G.atHome) G.toast('Vendido por ' + G.fmt(sellItem(+k)) + ' de oro.', 1800);
+      else { P.bag.splice(+k, 1); G.loot.push({ x: P.x, y: P.y + 2, item: it, t: 0, delay: 2.5 }); }
+    }
+    ui.afterInvChange();
+  }
+  // En celular no hay clic derecho ni Shift: al tocar un objeto sale su ficha con botones.
+  function showSheet(c, it) {
+    const tip = $('tip'), src = c.dataset.src, k = c.dataset.k, d = ' data-src="' + src + '" data-k="' + k + '"';
+    let h = G.tipHTML(it, '') + '<div class="sheetb"><button data-act="use"' + d + ' class="primary">' + (src === 'bag' ? 'Equipar' : 'Quitar') + '</button>';
+    if (src === 'bag') h += '<button data-act="sell"' + d + '>' + (G.atHome ? 'Vender' : 'Soltar') + '</button>';
+    if (G.atHome && it.lvl < 8) h += '<button data-act="up"' + d + '>Subir nivel · ' + G.fmt(G.upgradeCost(it)) + '</button>';
+    tip.innerHTML = h + '<button data-act="x">Cerrar</button></div>';
+    tip.className = 'sheet';
+  }
   function onInvClick(ev) {
     const P = G.P, btn = ev.target.closest('button');
     if (btn) {
@@ -322,6 +348,7 @@
     if (!c) return;
     const it = getItem(c);
     if (!it) return;
+    if (G.touch.using) { showSheet(c, it); return; }
     if (ev.shiftKey) { G.upgradeItem(it); ui.afterInvChange(); return; }
     if (c.dataset.src === 'bag') {
       const i = +c.dataset.k, slot = G.BASES[it.base].slot, old = P.equip[slot];
@@ -349,6 +376,7 @@
     ui.afterInvChange();
   }
   function onInvMove(ev) {
+    if (G.touch.using) return;
     const tip = $('tip'), c = ev.target.closest('.cell');
     const it = c ? getItem(c) : null;
     if (!it) { tip.classList.add('hidden'); return; }
@@ -744,7 +772,8 @@
       '<li>Dentro del campamento nadie te ataca y recuperas el 10% de tu vida cada segundo.</li>' +
       '<li>Un día completo dura 7 minutos. De noche se ve menos, pero el botín es el mismo.</li>' +
       '<li>La mochila guarda ' + G.bagMax() + ' objetos y el baúl de tu casa ' + G.stashMax() + '. Lo que no cabe en la mochila se queda en el suelo.</li>' +
-      '<li>El juego se guarda solo cada 15 segundos y al cerrar la página.</li></ul>';
+      '<li>El juego se guarda solo cada 15 segundos y al cerrar la página, dentro del navegador. Con <b>Exportar partida</b> (abajo) la respaldas en un archivo; con <b>Importar</b> la recuperas, también en otro equipo o en el celular.</li>' +
+      '<li><b>En celular:</b> el lado izquierdo de la pantalla mueve y el derecho apunta y ataca; un toque corto a la derecha apunta solo al enemigo más cercano. Al tocar un objeto del inventario salen sus botones.</li></ul>';
   }
 
   function tabArmas() {
@@ -835,7 +864,7 @@
       '<li><b>Ruinas:</b> piso de piedra con pilares, un guardián élite con su grupo y un cofre mejor que los normales.</li>' +
       '<li><b>Altares:</b> al tocarlos te curan y dan Bendición (+15% de daño y 2% de vida por segundo) durante 2 minutos y medio. Se recargan en 5 minutos.</li>' +
       '<li><b>Portal:</b> aparece en la arena del Señor del Yermo (el punto rojo) cuando lo vences. Lleva a El Reverso; después también se puede cruzar desde cualquier fogata.</li></ul>';
-    h += '<h3>Calabozos</h3><p>' + img(G.ui_icons.cave, 'big') + ' Las entradas de piedra con antorchas llevan a un calabozo del nivel de la zona donde están. Adentro hay entre ' + G.DUNGEON.rooms[0] + ' y ' + G.DUNGEON.rooms[1] + ' salas en cadena, unidas por pasillos con <b>pinchos</b> que suben y bajan (pasa cuando están abajo). La primera sala es segura y tiene la salida. En la última está el <b>Guardián del calabozo</b>: al vencerlo suelta 3 objetos (uno al menos Épico), deja un cofre de ruina y abre otra salida. Si caes, reapareces en la entrada del calabozo. Cada vez que superas uno, cambia por dentro.</p>';
+    h += '<h3>Calabozos</h3><p>' + img(G.ui_icons.cave, 'big') + ' Las entradas de piedra con antorchas llevan a un calabozo del nivel de la zona donde están. Adentro hay entre ' + G.DUNGEON.rooms[0] + ' y ' + G.DUNGEON.rooms[1] + ' salas en cadena, unidas por pasillos con <b>pinchos</b> que suben y bajan (pasa cuando están abajo). La primera sala es segura y tiene la salida. En la última está el <b>Guardián del calabozo</b>: al vencerlo suelta 3 objetos (uno al menos Épico), deja un cofre de ruina y abre otra salida. Si caes, reapareces en la entrada del calabozo. Cada vez que superas uno, cambia por dentro y puede cambiar de estilo: ' + G.DUN_PALS.map(function (t) { return t.name.toLowerCase(); }).join(', ') + '.</p>';
     h += '<p>Además de los enemigos de la zona, cada sala trae <b>enemigos complicados</b> (dos en las salas del fondo), y al guardián lo acompañan dos escuderos:</p><table class="mt">';
     for (const x of G.DUNGEON.extra) { const d = G.ENEMIES[x[0]]; h += '<tr><td>' + img(enemyURL(x[0]), 'en') + '</td><td><b>' + d.name + '</b></td><td>' + AI_TXT[d.ai] + (d.guard ? '. Su escudo detiene casi todo de frente: pégale mientras ataca o está aturdido' : '') + (d.pool ? '. Sus disparos dejan charcos de veneno' : '') + '</td></tr>'; }
     h += '</table><p class="dim">Estos mismos también cuidan las ruinas y, en menor número, andan sueltos por las zonas.</p>';
@@ -893,14 +922,17 @@
 
   ui.renderHelp = function () {
     const first = !G.started;
-    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.2 · manual</div><div class="mtabs">';
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.3 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
-      '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button><button id="btnreset">Borrar partida</button></div>';
+      '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button><button id="btnexp">Exportar partida</button><button id="btnimp">Importar partida</button><button id="btnreset">Borrar partida</button><input type="file" id="impfile" accept=".json,application/json" class="hidden"></div>';
     const el = $('help');
     el.innerHTML = h;
     el.querySelectorAll('.mtabs button').forEach(function (b) { b.onclick = function () { ui.helpTab = b.dataset.tab; ui.renderHelp(); }; });
     $('btnplay').onclick = function () { G.started = true; ui.close(); };
+    $('btnexp').onclick = function () { G.exportSave(); };
+    $('btnimp').onclick = function () { $('impfile').click(); };
+    $('impfile').onchange = function () { if (this.files[0]) G.importSave(this.files[0]); };
     const br = $('btnreset');
     br.onclick = function () {
       if (br._sure) { G.resetSave(); return; }
@@ -929,6 +961,12 @@
     $('home').addEventListener('click', onHomeClick);
     $('travel').addEventListener('click', onTravelClick);
     $('tavern').addEventListener('click', onTavernClick);
+    $('tip').addEventListener('click', function (ev) {
+      const b = ev.target.closest('button');
+      if (!b) return;
+      if (b.dataset.act !== 'x') invAct(b.dataset.act, b.dataset.src, b.dataset.k);
+      $('tip').className = 'hidden';
+    });
     $('town').addEventListener('click', onTownClick);
     root.setProperty('--baul', 'url(' + I.baul + ')');
     $('btnrespawn').onclick = function () { G.respawn(); };

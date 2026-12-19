@@ -20,6 +20,7 @@
   }
   addEventListener('mousedown', init);
   addEventListener('keydown', init);
+  addEventListener('touchstart', init);
 
   // Una nota: frecuencia, duración, forma de onda, volumen, cuánto sube o baja el tono, retraso.
   function tone(freq, dur, type, vol, slide, delay, out, attack) {

@@ -208,6 +208,16 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.3 (18 de diciembre de 2026)
+
+- **Respaldo:** el proyecto vive en un repositorio de GitHub, y en el manual hay botones para exportar la partida a un archivo e importarla.
+- **Celular:** controles táctiles (palanca izquierda para moverse, derecha para apuntar y atacar), botones en pantalla, interfaz que se encoge en pantallas chicas y ficha con botones al tocar un objeto del inventario. Cambia sola entre mouse y dedos.
+- **Variedad visual:** los tres jefes tienen cuerpo propio; los calabozos salen en tres estilos (cripta, mina abandonada, templo hundido); en El Reverso crecen hongos gigantes en lugar de árboles y los adornos del suelo toman su color.
+
+**Pendiente de esta versión**
+- Publicarlo en una dirección web para poder abrirlo desde el celular (por ejemplo con GitHub Pages).
+- Probarlo en un teléfono de verdad: solo se probó simulando el tamaño y los toques.
+
 ## Ideas apartadas para después
 
 Materia prima para el plan de trabajo. Las marcadas con (2ª prueba) salieron después de jugar el prototipo 0.2.

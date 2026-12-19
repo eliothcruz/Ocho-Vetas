@@ -173,14 +173,15 @@ G.enterDungeon = function (p) {
   const parent = G.wi, L = Math.max(1, p.lvl);
   G.dun = { parent: parent, x: p.x, y: p.y, lvl: L, cleared: false };
   // el calabozo usa los enemigos y el botín de la zona de afuera
-  G.dunWd = { name: 'Calabozo', seed: p.seed + (G.codex.dungeons || 0) * 7919 + 1, lvl: L, dungeon: true, boss: 'guardian', pal: G.DUN_PAL,
-    zones: G.WORLDS[parent].zones.map(function (Z, i) { return i === 0 ? { name: 'Entrada del calabozo', sub: 'Zona segura' } : Object.assign({}, Z, { name: 'Calabozo', sub: 'Peligro nivel ' + L }); }) };
+  const th = G.DUN_PALS[(p.seed + (G.codex.dungeons || 0)) % G.DUN_PALS.length]; // cripta, mina o templo
+  G.dunWd = { name: th.name, seed: p.seed + (G.codex.dungeons || 0) * 7919 + 1, lvl: L, dungeon: true, boss: 'guardian', pal: th,
+    zones: G.WORLDS[parent].zones.map(function (Z, i) { return i === 0 ? { name: 'Entrada del calabozo', sub: 'Zona segura' } : Object.assign({}, Z, { name: th.name, sub: 'Peligro nivel ' + L }); }) };
   G.ui.close();
   G.setWorld(2);
   G.P.mounted = false;
   G.placePlayer(G.world.spawn.x, G.world.spawn.y - 14);
   G.ui.lastZone = -1;
-  G.banner('CALABOZO', 'Peligro nivel ' + L + ' · cuidado con los pinchos', 'relic');
+  G.banner(th.name.toUpperCase(), 'Peligro nivel ' + L + ' · cuidado con los pinchos', 'relic');
   if (G.sfx) G.sfx('travel');
 };
 G.leaveDungeon = function () {
