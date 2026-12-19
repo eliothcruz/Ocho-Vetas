@@ -178,6 +178,9 @@
   addEventListener('mouseup', function (e) { if (e.button === 0) I.mouseDown = false; });
   cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   addEventListener('resize', resize);
+  // El navegador avisa cuando el juego se puede instalar como app; se guarda el aviso para el botón del manual.
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); G.installPrompt = e; if (G.ui.open === 'help') G.ui.renderHelp(); });
+  addEventListener('appinstalled', function () { G.installPrompt = null; G.toast('Ocho Vetas quedó instalado como app.', 4000); });
   addEventListener('beforeunload', function () { G.save(); });
 
   // ---------- partículas de ambiente ----------

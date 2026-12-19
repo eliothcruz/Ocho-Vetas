@@ -773,6 +773,7 @@
       '<li>Un día completo dura 7 minutos. De noche se ve menos, pero el botín es el mismo.</li>' +
       '<li>La mochila guarda ' + G.bagMax() + ' objetos y el baúl de tu casa ' + G.stashMax() + '. Lo que no cabe en la mochila se queda en el suelo.</li>' +
       '<li>El juego se guarda solo cada 15 segundos y al cerrar la página, dentro del navegador. Con <b>Exportar partida</b> (abajo) la respaldas en un archivo; con <b>Importar</b> la recuperas, también en otro equipo o en el celular.</li>' +
+      '<li><b>Como app:</b> si lo abres desde la dirección web, se puede instalar: en Android y en computadora con el botón Instalar como app de aquí abajo (o el menú del navegador); en iPhone, desde Safari con Compartir y luego Agregar a inicio. Ya instalado abre a pantalla completa y funciona sin internet.</li>' +
       '<li><b>En celular:</b> el lado izquierdo de la pantalla mueve y el derecho apunta y ataca; un toque corto a la derecha apunta solo al enemigo más cercano. Al tocar un objeto del inventario salen sus botones.</li></ul>';
   }
 
@@ -925,11 +926,12 @@
     let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.3 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
-      '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button><button id="btnexp">Exportar partida</button><button id="btnimp">Importar partida</button><button id="btnreset">Borrar partida</button><input type="file" id="impfile" accept=".json,application/json" class="hidden"></div>';
+      '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') + '<button id="btnexp">Exportar partida</button><button id="btnimp">Importar partida</button><button id="btnreset">Borrar partida</button><input type="file" id="impfile" accept=".json,application/json" class="hidden"></div>';
     const el = $('help');
     el.innerHTML = h;
     el.querySelectorAll('.mtabs button').forEach(function (b) { b.onclick = function () { ui.helpTab = b.dataset.tab; ui.renderHelp(); }; });
     $('btnplay').onclick = function () { G.started = true; ui.close(); };
+    if ($('btninst')) $('btninst').onclick = function () { const p = G.installPrompt; G.installPrompt = null; if (p) p.prompt(); ui.renderHelp(); };
     $('btnexp').onclick = function () { G.exportSave(); };
     $('btnimp').onclick = function () { $('impfile').click(); };
     $('impfile').onchange = function () { if (this.files[0]) G.importSave(this.files[0]); };

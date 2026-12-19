@@ -6,7 +6,9 @@ RPG de exploración y botín para un jugador, en 2D con pixel art visto desde ar
 
 **En el navegador o en el celular:** https://eliothcruz.github.io/Ocho-Vetas/
 
-**Sin internet:** descarga la carpeta y abre `index.html` con doble clic. No necesita instalar nada.
+**Como app:** desde esa dirección se puede instalar. En Android y en computadora, con el botón "Instalar como app" del manual o el menú del navegador; en iPhone, desde Safari con Compartir y Agregar a inicio. Instalado abre a pantalla completa y funciona sin conexión.
+
+**Sin internet y sin instalar:** descarga la carpeta y abre `index.html` con doble clic. No necesita instalar nada.
 
 La partida se guarda en cada navegador por separado. Para pasarla de un equipo a otro, usa Exportar partida e Importar partida en el manual (tecla H).
 

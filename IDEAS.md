@@ -216,6 +216,7 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
 
 **Pendiente de esta versión**
 - Publicado con GitHub Pages en https://eliothcruz.github.io/Ocho-Vetas/ (el repositorio se hizo público para eso).
+- Se puede instalar como app desde esa dirección (icono propio, pantalla completa, funciona sin internet).
 - Probarlo en un teléfono de verdad: solo se probó simulando el tamaño y los toques.
 
 ## Ideas apartadas para después

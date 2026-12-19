@@ -4,6 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ocho Vetas</title>
+<meta name="theme-color" content="#0d0b12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ocho Vetas">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<script>
+  // Solo cuando se sirve por internet (no al abrir el archivo con doble clic): permite instalarlo como app y jugar sin conexión.
+  if (location.protocol === 'https:') {
+    var mf = document.createElement('link'); mf.rel = 'manifest'; mf.href = 'manifest.webmanifest'; document.head.appendChild(mf);
+    if ('serviceWorker' in navigator) addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  }
+</script>
 <style>
   html, body { margin: 0; height: 100%; background: #0d0b12; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; color: #e8e4f0; user-select: none; font-size: 14px; }
   canvas#game { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; cursor: crosshair; }
