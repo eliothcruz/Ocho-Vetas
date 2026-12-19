@@ -190,6 +190,7 @@ G.travelTo = function (p) {
 };
 G.goWorld = function (wi) {
   G.ui.close();
+  if (wi === 1) G.codex.reverso = 1;
   G.setWorld(wi);
   G.P.x = G.world.spawn.x; G.P.y = G.world.spawn.y; G.P.mounted = false;
   G.placePlayer(G.P.x, G.P.y - 14);
@@ -471,7 +472,7 @@ G.craft = function (id) {
   if (g.potions) P.potions += g.potions;
   if (g.mat) G.gainMat(g.mat, 1);
   if (g.buff) G.addBuff(g.buff, g.t);
-  if (g.cons) G.gainCons(g.cons, 1);
+  if (g.cons) { G.gainCons(g.cons, 1); G.codex.cooked = (G.codex.cooked || 0) + 1; }
   if (g.item) G.acquire(G.rollItem({ lvl: G.clamp(G.codex.maxLv || 1, 1, 8), luck: P.stats.luck / 100 + 0.5, cls: g.item, minRar: g.minRar || 0, exact: true, q: 0 }));
   if (G.sfx) G.sfx('craft');
   G.codex.crafted = (G.codex.crafted || 0) + 1;
@@ -508,6 +509,7 @@ G.harvestPlot = function (i) {
   if (!G.plotReady(pl)) return false;
   const C = G.CROPS[pl.c];
   G.gainMat(C.gives || pl.c, C.n);
+  G.codex.harv = (G.codex.harv || 0) + 1;
   G.home.plots[i] = { c: pl.c, t: 0 };
   return true;
 };
@@ -669,6 +671,57 @@ G.onKill = function (e) {
   }
 };
 
+// ---------- la guía ----------
+G.guideNear = function (list, test) { // lo más cercano a ti que cumpla
+  const P = G.P;
+  let best = null, bd = 1e12;
+  for (const q of (list || [])) { if (!test(q)) continue; const d = (q.x - P.x) * (q.x - P.x) + (q.y - P.y) * (q.y - P.y); if (d < bd) { bd = d; best = q; } }
+  return best;
+};
+G.guideStep = function () { const g = G.codex.guide; return g && !g.end && G.opts.guide !== false ? G.GUIDE[g.i] : null; };
+G.guideTarget = function () { const s = G.guideStep(); return s && s.to && G.wi !== 2 ? s.to() : null; }; // dentro de un calabozo no señala nada
+G.guideHow = function (s) { return Array.isArray(s.how) ? s.how[G.touch && G.touch.using ? 1 : 0] : s.how; };
+G.rewTxt = function (r) {
+  const out = [];
+  if (r.gold) out.push(r.gold + ' de oro');
+  if (r.potions) out.push(r.potions + (r.potions > 1 ? ' pociones' : ' poción'));
+  for (const k in (r.mats || {})) out.push(r.mats[k] + ' de ' + G.MATL[k].name.toLowerCase());
+  for (const k in (r.cons || {})) out.push(r.cons[k] + ' × ' + G.CONS[k].name.toLowerCase());
+  return out.join(' · ');
+};
+function guideGive(r) {
+  if (r.gold) G.P.gold += r.gold;
+  if (r.potions) G.P.potions += r.potions;
+  for (const k in (r.mats || {})) G.gainMat(k, r.mats[k]);
+  for (const k in (r.cons || {})) G.gainCons(k, r.cons[k]);
+}
+let guideT = 0;
+function guideTick(dt) {
+  guideT -= dt;
+  if (guideT > 0) return;
+  guideT = 0.5;
+  const C = G.codex, N = G.GUIDE.length;
+  if (!C.guide) { // partida que empieza, o que viene de antes de que hubiera guía: lo que ya está hecho al principio se salta
+    C.guide = { i: 0 };
+    while (C.guide.i < N && G.GUIDE[C.guide.i].done()) C.guide.i++;
+    if (C.guide.i >= N) C.guide.end = 1;
+    else if (C.guide.i > 0 && G.opts.guide !== false) G.toast('<b style="color:#5aff8a">Guía:</b> ya llevas ' + C.guide.i + ' de ' + N + ' pasos. Sigue: <b>' + G.GUIDE[C.guide.i].t + '</b>', 7000);
+    return;
+  }
+  const g = C.guide;
+  if (g.end || G.P.dead || !G.GUIDE[g.i].done()) return;
+  const first = G.GUIDE[g.i];
+  let extra = -1;
+  while (g.i < N && G.GUIDE[g.i].done()) { guideGive(G.GUIDE[g.i].rew); g.i++; extra++; } // si lo que sigue ya lo tenías hecho, también se cobra
+  if (g.i >= N) g.end = 1;
+  if (G.opts.guide !== false) {
+    G.banner(g.end ? 'GUÍA COMPLETA' : 'PASO CUMPLIDO', first.t + ' · ' + G.rewTxt(first.rew), 'gold');
+    if (extra > 0) G.toast('<b style="color:#5aff8a">Guía:</b> ' + extra + (extra > 1 ? ' pasos más que ya tenías hechos' : ' paso más que ya tenías hecho') + ', con su premio.', 5000);
+    if (G.sfx) G.sfx('level');
+  }
+  G.save();
+}
+
 // ---------- lo que corre en cada paso ----------
 let slowT = 0;
 G.updateSystems = function (dt) {
@@ -677,6 +730,7 @@ G.updateSystems = function (dt) {
   updateAlly(dt);
   farmTick(dt);
   if (P.consCd > 0) P.consCd -= dt;
+  guideTick(dt);
   let sig = ''; // al empezar o acabarse un efecto que cambia estadísticas, se recalculan
   for (const k in G.BUFFS) if (G.BUFFS[k].st && G.hasBuff(k)) sig += k;
   if (sig !== G.buffSig) { G.buffSig = sig; G.calcStats(); }

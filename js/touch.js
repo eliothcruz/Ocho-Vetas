@@ -97,6 +97,7 @@
     tap(bClose, function () { G.ui.close(); G.ui.bigMap = false; });
     tap(bar, function (ev) { const a = ev.target.dataset.a; if (a && G.started) G.ui.toggle(a); });
     tap(G.$('pslot'), function () { G.usePotion(); });
+    tap(G.$('guia'), function () { G.$('guia').classList.toggle('open'); });
     for (let i = 0; i < G.BAR_N; i++) tap(G.$('c' + i), function () { G.useBar(i); });
     tap(G.$('mslot'), function () { G.toggleMount(); });
     tap(G.$('mini'), function () { G.ui.bigMap = !G.ui.bigMap; });

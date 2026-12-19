@@ -1014,3 +1014,56 @@ G.SETS.reverso = { name: 'Armadura del Reverso', boss: 'reinaf', pieces: ['r_pie
   unlock: [['r_pies', 'r_guantes'], ['r_cabeza', 'r_capa'], ['r_pecho', 'r_mano']], cost: [{ gold: 6000, ess: 1 }, { gold: 15000, ess: 2 }, { gold: 40000, ess: 4 }],
   tiers: [[2, { dmg: 22 }], [4, { hpPct: 30, armPct: 25 }], [6, { spd: 25, crit: 20, leech: 5, power: 30 }]] };
 G.UNIQ_KEYS = Object.keys(G.UNIQUES).filter(function (k) { return !G.UNIQUES[k].set; });
+
+// ---------- La guía: pasos de uno en uno para quien empieza ----------
+// t = qué hacer; how = cómo (un texto, o [con teclado, con los dedos]); done() = ya se cumplió; prog() = [llevas, de cuántos];
+// to() = hacia dónde señalar (algo con x, y) o nada; rew = premio (gold, potions, mats, cons).
+// Van en orden y de uno en uno: no poner pasos que dependan de la suerte, porque atoran todo lo que sigue.
+(function () {
+  const n = function (o) { return o ? Object.keys(o).length : 0; };
+  const camp = function (test) { return G.wi === 0 ? G.guideNear(G.world.props, test) : null; };
+  const act = function (test) { return G.guideNear(G.world.acts, test); };
+  const anyHead = function () { return Object.keys(G.BOSSES).some(function (id) { return G.headTier(id) >= 0; }); };
+  const ready = function (id) { return !G.BOSSES[id].final && G.bossReq(id, 0).ok; };
+  G.GUIDE = [
+    { t: 'Ponte una pieza de armadura', how: ['Los enemigos sueltan objetos. Abre la mochila con Tab y haz clic en uno para ponértelo.', 'Los enemigos sueltan objetos. Abre la Mochila y toca uno para ponértelo.'],
+      done: function () { let k = 0; for (const sl in G.P.equip) if (G.P.equip[sl]) k++; return k >= 2; }, rew: { gold: 40 } },
+    { t: 'Vence a 10 enemigos', how: 'Avisan con un signo rojo antes de pegar: ese es el momento de esquivar.',
+      done: function () { return G.codex.kills >= 10; }, prog: function () { return [Math.min(10, G.codex.kills), 10]; }, rew: { gold: 60, potions: 1 } },
+    { t: 'Enciende una fogata de viajero', how: 'Están junto a los caminos y se encienden al pasar. Después puedes viajar entre ellas y el campamento.',
+      done: function () { return n(G.codex.ways) >= 1; }, to: function () { return act(function (p) { return p.act === 'travel' && p.zone && !(G.codex.ways || {})[p.id]; }); }, rew: { gold: 80 } },
+    { t: 'Sube el campamento a Aldea', how: 'En el ayuntamiento, con 250 de oro. Da más espacio y el filtro que vende solo lo que no quieres.',
+      done: function () { return G.camp.lvl >= 2; }, to: function () { return camp(function (p) { return p.k === 'hall'; }); }, rew: { mats: { madera: 10 } } },
+    { t: 'Construye el huerto', how: ['En tu casa. Pide 10 de madera: se tala con E frente a un árbol.', 'En tu casa. Pide 10 de madera: se tala con el botón dorado frente a un árbol.'],
+      done: function () { return G.home.huerto >= 1; }, to: function () { return camp(function (p) { return p.k === 'house'; }); }, rew: { mats: { bayas: 4, hongos: 4 } } },
+    { t: 'Siembra y cosecha algo', how: 'En tu casa eliges qué sembrar en cada parcela. Cuando brille en el huerto, acércate y coséchalo.',
+      done: function () { return (G.codex.harv || 0) >= 1; }, to: function () { return camp(function (p) { return p.k === (G.home.plots.some(function (pl) { return pl; }) ? 'huerto' : 'house'); }); }, rew: { mats: { trigo: 4, carne: 2 } } },
+    { t: 'Cocina algo para tu barra', how: ['En tu casa. Lo que cocines se guarda y se usa con las teclas 1 a 4.', 'En tu casa. Lo que cocines se guarda y se usa tocando su casilla, abajo.'],
+      done: function () { if (G.codex.cooked) return true; for (const k in G.cons) if (G.cons[k] > 0) return true; return false; }, to: function () { return camp(function (p) { return p.k === 'house'; }); }, rew: { cons: { caldo: 1 } } },
+    { t: 'Supera un calabozo', how: 'Son las entradas de piedra con antorchas. Hay que vencer al guardián del fondo.',
+      done: function () { return (G.codex.dungeons || 0) >= 1; }, to: function () { return act(function (p) { return p.act === 'dungeon'; }); }, rew: { gold: 200 } },
+    { t: 'Doma una bestia', how: 'En las guaridas (puntos rosas del mapa). Baja la vida de la bestia sin matarla y acércate con su comida.',
+      done: function () { return G.beasts.length >= 1 || (G.codex.tamed || 0) >= 1; }, to: function () { return G.guideNear(G.world.dens || [], function () { return true; }); }, rew: { mats: { manjar: 1 } } },
+    { t: 'Contrata un compañero', how: 'Con la tabernera del campamento. Pelea a tu lado además de tu bestia.',
+      done: function () { return n(G.allies.owned) >= 1; }, to: function () { return G.wi === 0 ? G.guideNear(G.npcs, function (q) { return q.role === 'tabernera'; }) : null; }, rew: { gold: 150 } },
+    { t: 'Encuentra una cueva oculta', how: 'No salen en el mapa hasta que pasas cerca. Sigue la flecha: esta primera te la señalo yo.',
+      done: function () { return n(G.codex.caves) >= 1; }, to: function () { return G.guideNear(G.world.caves || [], function () { return true; }); }, rew: { gold: 200 } },
+    { t: 'Gana un artefacto', how: 'Entra a la cueva y vence a su custodio, al fondo. El artefacto se queda contigo para siempre.',
+      done: function () { return n(G.codex.arts) >= 1; }, to: function () { return G.guideNear(G.world.caves || [], function (q) { return (G.codex.caves || {})[q.cave] && !G.hasArt(q.cave); }); }, rew: { gold: 300, cons: { granpocion: 1 } } },
+    { t: 'Reúne lo que pide un jefe en bronce', how: ['Cada altar pide sus 3 artefactos y 6 trofeos de caza. El Tablero de jefes, junto al ayuntamiento, dice qué te falta y vende pistas de cuevas.', 'Cada altar pide sus 3 artefactos y 6 trofeos de caza. El Tablero de jefes, junto al ayuntamiento (o Mochila, Trofeos), dice qué te falta y vende pistas.'],
+      done: function () { return anyHead() || Object.keys(G.BOSSES).some(ready); },
+      prog: function () { let best = 0; for (const id in G.BOSSES) { if (G.BOSSES[id].final) continue; const r = G.bossReq(id, 0); let k = 0; for (const a of r.arts) if (a.ok) k++; for (const q of r.troph) if (q.have >= q.need) k++; best = Math.max(best, k); } return [best, 9]; },
+      to: function () { return camp(function (p) { return p.k === 'trofeos' && !p.chain; }); }, rew: { gold: 400 } },
+    { t: 'Invoca y vence a tu primer jefe', how: 'Ve a su altar (punto rojo) e invócalo en bronce. La barra de arriba dice cómo se le vence. Lleva pociones y algo cocinado.',
+      done: anyHead, to: function () { return G.guideNear(G.world.altars || [], function (q) { return ready(q.boss); }); }, rew: { gold: 600, cons: { granpocion: 2 } } },
+    { t: 'Vence al Señor del Yermo', how: 'Se invoca con las cabezas de los tres jefes, en el altar más lejano. Al caer abre el portal.',
+      done: function () { return G.headTier('yermo') >= 0 || !!(G.codex.boss && G.codex.boss[G.WORLDS[0].boss]); },
+      prog: function () { let k = 0; for (const h of G.BOSSES.yermo.heads) if (G.headTier(h) >= 0) k++; return [k, 3]; },
+      to: function () { return G.wi === 0 ? G.guideNear(G.world.altars || [], function (q) { return q.boss === 'yermo'; }) : null; }, rew: { gold: 1000 } },
+    { t: 'Cruza el portal a El Reverso', how: 'Está junto al altar del Señor del Yermo. Allá todo es más fuerte, y el botín también.',
+      done: function () { return !!G.codex.reverso || G.wi === 1 || (G.wi === 2 && G.dun && G.dun.parent === 1); }, to: function () { return act(function (p) { return p.act === 'portal'; }); }, rew: { gold: 500 } },
+    { t: 'Baja a La Grieta', how: 'Su entrada está en El Reverso, en el claro al que llegas al cruzar el portal. No tiene fondo: cada profundidad es más dura y da mejor botín.',
+      done: function () { return (G.codex.rift || 0) >= 1; }, to: function () { return act(function (p) { return p.act === (G.wi === 1 ? 'rift' : 'portal'); }); }, rew: { gold: 800 } }
+  ];
+})();
+

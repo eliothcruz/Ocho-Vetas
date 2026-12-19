@@ -149,6 +149,15 @@
       $('buffs')._k = bk;
       $('buffs').innerHTML = act.map(function (a) { const m = Math.floor(a[1] / 60), sec = a[1] % 60; return '<span style="--c:' + G.BUFFS[a[0]].c + '" title="' + G.BUFFS[a[0]].desc + '"><i></i>' + G.BUFFS[a[0]].name + ' ' + m + ':' + (sec < 10 ? '0' : '') + sec + '</span>'; }).join('');
     }
+    // la guía: el paso que toca, cómo se hace y su premio
+    const gs = G.guideStep(), gel = $('guia');
+    let gk = '';
+    if (gs) { const pr = gs.prog ? gs.prog() : null; gk = G.codex.guide.i + (pr ? '|' + pr[0] : '') + (G.touch.using ? 't' : 'k'); }
+    if (gel._k !== gk) {
+      gel._k = gk;
+      gel.classList.toggle('hidden', !gs);
+      if (gs) { const pr = gs.prog ? gs.prog() : null; gel.innerHTML = '<small>GUÍA · ' + (G.codex.guide.i + 1) + ' de ' + G.GUIDE.length + '</small><b>' + gs.t + (pr ? ' <u>' + pr[0] + '/' + pr[1] + '</u>' : '') + '</b><span>' + G.guideHow(gs) + '</span><em>Premio: ' + G.rewTxt(gs.rew) + '</em>'; }
+    }
     // desafios: icono, barra y cuanto llevas
     const ch = G.codex.ch || [];
     let ck = '';
@@ -232,6 +241,8 @@
     for (const q of (w.altars || [])) dot(q.x, q.y, '#ff5a3a', R - 1);                                   // altares de los jefes
     dot(w.boss.x, w.boss.y, '#ff5a3a', R, true); // el jefe (o el altar del jefe final) siempre se señala, para saber hacia dónde ir
     dot(w.spawn.x, w.spawn.y, '#ffd84a', R, true);
+    const gt = G.guideTarget();
+    if (gt) dot(gt.x, gt.y, ((G.time * 3) | 0) & 1 ? '#5aff8a' : '#ffffff', R, true); // hacia donde manda la guía (parpadea)
     dot(P.x, P.y, '#ffffff', R - 1);
     // sol o luna, segun la hora
     const night = G.nightK > 0.5;
@@ -991,8 +1002,15 @@
 
   // Texto según cómo se esté jugando: con teclado o con los dedos.
   function K(teclado, dedos) { return G.touch.using ? dedos : teclado; }
+  function guideHTML() {
+    const g = G.codex.guide || { i: 0 }, on = G.opts.guide !== false;
+    let h = '<div class="gbox"><div class="ghead"><b>La guía</b><span>' + (g.end ? 'completa' : 'paso ' + (g.i + 1) + ' de ' + G.GUIDE.length) + '</span><button id="btnguide">' + (on ? 'Ocultar la guía' : 'Mostrar la guía') + '</button></div>' +
+      '<p>Te lleva de un paso al siguiente: el paso actual sale bajo el minimapa' + K('', ' (tócalo para ver cómo se hace)') + ', una <b style="color:#5aff8a">flecha verde</b> junto a ti apunta hacia donde toca ir y el mismo punto parpadea en el minimapa. Cada paso da un premio.</p><ol class="gsteps">';
+    G.GUIDE.forEach(function (s, i) { h += '<li class="' + (g.end || i < g.i ? 'ok' : i === g.i ? 'now' : '') + '"><b>' + s.t + '</b>' + (i === g.i && !g.end ? '<span>' + G.guideHow(s) + '</span>' : '') + '<em>' + G.rewTxt(s.rew) + '</em></li>'; });
+    return h + '</ol></div>';
+  }
   function tabJugar() {
-    return '<p>Explora, pelea y junta botín. Cada objeto combina un tipo, uno de <b>8 materiales</b> (cada material tiene su propio poder), <b>8 niveles</b> y <b>5 rarezas</b>. Entre más lejos del campamento, más peligro y mejor botín.</p>' +
+    return guideHTML() + '<p>Explora, pelea y junta botín. Cada objeto combina un tipo, uno de <b>8 materiales</b> (cada material tiene su propio poder), <b>8 niveles</b> y <b>5 rarezas</b>. Entre más lejos del campamento, más peligro y mejor botín.</p>' +
       '<div class="keysgrid">' + (G.touch.using ?
       '<div><kbd>Lado izquierdo</kbd><span>Palanca para moverte</span></div><div><kbd>Lado derecho</kbd><span>Palanca para apuntar; mientras la tocas, atacas</span></div>' +
       '<div><kbd>Toque corto</kbd><span>A la derecha: apunta solo al enemigo más cercano</span></div><div><kbd>Esquivar</kbd><span>Un instante no te pueden pegar</span></div>' +
@@ -1229,7 +1247,7 @@
 
   ui.renderHelp = function () {
     const first = !G.started;
-    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.11 · manual</div><div class="mtabs">';
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.12 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'jefes' ? tabJefes() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
       '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') +
@@ -1239,6 +1257,7 @@
     el.innerHTML = h;
     el.querySelectorAll('.mtabs button').forEach(function (b) { b.onclick = function () { ui.helpTab = b.dataset.tab; ui.renderHelp(); }; });
     $('btnplay').onclick = function () { G.started = true; ui.close(); };
+    if ($('btnguide')) $('btnguide').onclick = function () { G.opts.guide = G.opts.guide === false; G.save(); ui.renderHelp(); };
     if ($('btninst')) $('btninst').onclick = function () { const p = G.installPrompt; G.installPrompt = null; if (p) p.prompt(); ui.renderHelp(); };
     if ($('btnexit')) { $('btnexit').onclick = function () { location.href = location.pathname; }; return; }
     $('btnexp').onclick = function () { G.exportSave(); };

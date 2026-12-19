@@ -208,6 +208,16 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.12 — La guía de inicio (2026-12-19)
+
+El usuario se había perdido con las cuevas y los trofeos ("no entendí cuáles eran") y aprobó hacer la guía.
+
+- **17 pasos, de uno en uno** (`G.GUIDE`): armadura, 10 enemigos, fogata de viajero, subir a Aldea, huerto, sembrar y cosechar, cocinar, calabozo, domar, compañero, primera cueva, primer artefacto, juntar lo de un jefe, primer jefe, Señor del Yermo, portal y La Grieta.
+- **El paso actual** sale en una tarjeta bajo el minimapa, con cómo se hace y su premio. En celular solo el título; al tocarla se abre.
+- **Hacia dónde ir:** una flecha verde junto al personaje y un punto que parpadea en el minimapa; ya cerca, una marca sobre el objetivo. La primera cueva oculta la señala directamente.
+- **Partidas que ya iban avanzadas:** lo hecho al principio se salta; lo que ya estaba hecho más adelante se cobra de corrido con su premio.
+- En el manual (pestaña Cómo jugar) está la lista completa y el botón para ocultarla. El modo de prueba no lleva guía.
+
 ## Qué cambió en la versión 1.11 — Barra de consumibles y cabezas colgando (2026-12-19)
 
 Pedido del usuario: que lo cocinado se guarde ("sí me gustaría que los guardemos"), "una barra abajo como de varios objetos", más recetas ("nada más agregaste 5, nos vamos a quedar cortos") y que las cabezas de los jefes se vean colgando, "como decapitada", sin la caja de color.

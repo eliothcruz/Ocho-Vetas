@@ -780,6 +780,7 @@ G.setupTest = function (n) {
   G.mats = { madera: 3000, piedra: 3000, bayas: 50, carne: 50, hongos: 50, cristal: 900, manjar: 10, trigo: 20, flor: 10, menta: 10, loto: 3 };
   // la granja ya construida, con una parcela de cada cosa en distinto punto de crecimiento
   G.home.huerto = 3; G.home.corral = 2;
+  G.codex.guide = { i: 0, end: 1 }; // sin guía: aquí se viene a ver contenido
   for (const k in G.CONS) G.gainCons(k, 3); // tres de cada consumible; los cuatro primeros ya van en la barra
   G.home.plots = ['trigo', 'flor', 'menta', 'loto', 'bayas', 'raiz'].map(function (c, i) { return { c: c, t: G.CROPS[c].secs * [1, 1, 0.6, 0.97, 0.1, 0.5][i] }; });
   G.calcStats();

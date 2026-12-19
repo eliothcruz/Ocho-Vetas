@@ -125,6 +125,7 @@
       if (Array.isArray(d.stash)) G.stash = d.stash.filter(validItem);
       if (d.opts && isFinite(d.opts.autoSell)) G.opts.autoSell = G.clamp(Math.floor(d.opts.autoSell), -1, 2);
       if (d.opts && d.opts.mute) G.opts.mute = true;
+      if (d.opts && d.opts.guide === false) G.opts.guide = false;
       if (d.mats) for (const k of G.MATL_KEYS) if (d.mats[k] > 0) G.mats[k] = Math.floor(d.mats[k]);
       if (d.cons) for (const k in G.CONS) if (d.cons[k] > 0) G.cons[k] = Math.floor(d.cons[k]);
       if (Array.isArray(d.bar)) G.bar = G.bar.map(function (v, i) { return G.CONS[d.bar[i]] ? d.bar[i] : null; });
@@ -814,6 +815,20 @@
       const lab = p.cave ? G.CAVES[p.cave].name : 'Altar · ' + G.BOSSES[p.boss].name, ly = p.y - (p.cave ? 37 : 43);
       ctx.fillStyle = '#1a1420'; ctx.fillText(lab, p.x + 0.5, ly + 0.5);
       ctx.fillStyle = p.cave ? (G.hasArt(p.cave) ? '#b0a890' : '#ffb04a') : '#ff8a6a'; ctx.fillText(lab, p.x, ly);
+    }
+    const gt = G.guideTarget();
+    if (gt && !P.dead) { // la guía: una flecha verde junto a ti hacia donde toca ir; ya cerca, una marca sobre el objetivo
+      const dx = gt.x - P.x, dy = gt.y - P.y, d = Math.hypot(dx, dy);
+      const tri = function (a, b, c2, e2, f2, g2, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c2, e2); ctx.lineTo(f2, g2); ctx.closePath(); ctx.fill(); };
+      if (d > 80) {
+        const a = Math.atan2(dy, dx), rr = 24 + Math.sin(G.time * 5) * 2;
+        ctx.save(); ctx.translate(P.x + Math.cos(a) * rr, P.y - 6 + Math.sin(a) * rr); ctx.rotate(a);
+        tri(7, 0, -4, -6, -4, 6, '#1a1420'); tri(5, 0, -3, -4, -3, 4, '#5aff8a'); tri(3, 0, -2, -2, -2, 2, '#d8ffe0');
+        ctx.restore();
+      } else {
+        const mx = Math.round(gt.x), my = Math.round(gt.y - (gt.k ? 46 : gt.role ? 26 : 34) + Math.sin(G.time * 5) * 2);
+        tri(mx - 6, my - 7, mx + 6, my - 7, mx, my + 2, '#1a1420'); tri(mx - 4, my - 6, mx + 4, my - 6, mx, my, '#5aff8a');
+      }
     }
     for (const c of [G.comp, G.ally]) { // flechita verde sobre tus compañeros, para no confundirlos con enemigos
       if (!c) continue;
