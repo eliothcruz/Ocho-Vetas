@@ -200,7 +200,11 @@ G.genWorld = function (Wd) {
       break;
     }
   }
-  place('trofeos', SN + 0.42, 5.6, { half: true }); // la percha donde se cuelgan las cabezas de los jefes
+  place('trofeos', SN + 0.42, 5.6, { half: true }).act = 'troph'; // la percha de las cabezas de los jefes: también es el tablero de caza
+  props[props.length - 1].label = 'Tablero de jefes';
+  // cuatro torres sobre la muralla, entre las puertas (se ven cuando las construyes), y la taberna junto a la tabernera
+  for (let k = 0; k < 4; k++) { const ta = A + k * Q + 0.3, tx = Math.floor(c + Math.cos(ta) * 10.1), ty = Math.floor(c + Math.sin(ta) * 10.1); props.push({ k: 'torre', x: tx * 16 + 8, y: ty * 16 + 17, tx: tx, ty: ty, cond: 'torres' }); }
+  place('taberna', SM - 0.5, 8, { block: [0, 1], half: true });
   } else { // el otro mundo: un claro con el portal de regreso y una fogata de viajero ya encendida
     o[(ct - 2) * W + ct] = 0;
     props.push({ k: 'portal', x: ct * 16 + 8, y: (ct - 2) * 16 + 16, tx: ct, ty: ct - 2, act: 'portal', label: 'Volver por el portal', light: { r: 70, c: 3, a: 1, dy: -12 } });
@@ -359,6 +363,7 @@ G.setWorld = function (wi) {
   G.loot = []; G.projs = []; G.fx = []; G.texts = []; G.parts = []; G.active = []; G.hazards = [];
   G.regrow = []; G.harv = {};
   if (G.spr) G.buildSprites();
+  G.noActUntil = performance.now() + 1200; // tras cambiar de mundo se ignoran los toques repetidos: así no vuelves a entrar por accidente
 };
 
 // ---------- calabozo ----------

@@ -69,7 +69,7 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, w: G.W, wi: inDun ? G.dun.parent : G.wi, started: G.started, day: G.dayT,
         p: { x: inDun ? G.dun.x : P.x, y: inDun ? G.dun.y + 6 : P.y, hp: P.hp, lvl: P.lvl, xp: P.xp, gold: P.gold, potions: P.potions, equip: P.equip, bag: P.bag, buffs: buffs },
         codex: G.codex, expAll: expAll, camp: G.camp, stash: G.stash, opts: G.opts,
-        mats: G.mats, beasts: G.beasts, beastUse: G.beastUse, home: G.home, allies: G.allies, troph: G.troph }));
+        mats: G.mats, beasts: G.beasts, beastUse: G.beastUse, home: G.home, allies: G.allies, troph: G.troph, build: G.build }));
     } catch (err) { /* sin espacio o sin permiso: se sigue jugando sin guardar */ }
   };
   // Respaldo de la partida en un archivo, y de vuelta.
@@ -117,6 +117,11 @@
       Object.assign(G.codex, d.codex || {});
       G.codex.relics = (G.codex.relics || []).filter(function (k) { return G.RELICS[k]; });
       if (d.camp && d.camp.lvl >= 1) G.camp.lvl = Math.min(G.CAMP.length, Math.floor(d.camp.lvl));
+      if (d.build) { for (const k of G.BUILD_KEYS) if (d.build[k] > 0) G.build[k] = G.clamp(Math.floor(d.build[k]), 0, G.BUILD[k].lv.length - 1); }
+      else { // partida de antes de los edificios: conserva lo que ya daba su nivel de campamento
+        if (G.camp.lvl >= 3) G.build.mercado = 2;
+        if (G.camp.lvl >= 4) G.build.fragua = G.camp.lvl >= 5 ? 3 : 2;
+      }
       if (Array.isArray(d.stash)) G.stash = d.stash.filter(validItem);
       if (d.opts && isFinite(d.opts.autoSell)) G.opts.autoSell = G.clamp(Math.floor(d.opts.autoSell), -1, 2);
       if (d.opts && d.opts.mute) G.opts.mute = true;
@@ -256,7 +261,7 @@
     for (let i = 0; i < 3; i++) { zt[i] += (target[i] - zt[i]) * k; amb[i] = dc[i] * zt[i]; }
     G.nightK = G.wi === 2 ? 1 : G.clamp((1 - (dc[0] + dc[1]) / 2) / 0.64, 0, 1);
     revealT -= dt;
-    if (revealT <= 0) { revealT = 0.2; G.reveal(P.x, P.y, 13); }
+    if (revealT <= 0) { revealT = 0.2; G.reveal(P.x, P.y, G.sightR()); }
     slowT -= dt;
     if (slowT <= 0) { // cada 2 s: reaparecen enemigos y cofres lejos del jugador
       slowT = 2;
@@ -690,9 +695,11 @@
     const campLvl = G.camp.lvl, ways = G.codex.ways || {}, bossDown = G.bossDown();
     for (const p of w.props) {
       if (!inView(p, 60) || (p.min && p.min > campLvl)) continue;
-      if ((p.req === 'boss' && !bossDown) || (p.cond === 'huerto' && G.home.huerto < 1)) continue;
+      if ((p.req === 'boss' && !bossDown) || (p.cond === 'huerto' && G.home.huerto < 1) || (p.cond === 'torres' && G.build.torres < 1)) continue;
       drawList.push({ y: p.k === 'huerto' ? p.y - 22 : p.y, k: 1, ref: p });
       if (p.k === 'hall' && campLvl >= 2) light(p.x, p.y - 10, 50, 0, 0.75, 0.5);
+      else if (p.k === 'torre' && G.build.torres >= 3) light(p.x, p.y - (G.build.torres >= 4 ? 46 : 30), 60, G.build.torres >= 4 ? 0 : 6, 0.9, 0.7);
+      else if (p.k === 'taberna' && G.build.taberna >= 1) light(p.x, p.y - 12, 44, 0, 0.7, 0.5);
       else if (p.k === 'wayfire') { if (!p.zone || ways[p.id]) light(p.x, p.y - 10, 84 * (1 + Math.sin(G.time * 9 + p.x) * 0.05), 4, 1, 0.9); }
       else if (p.k === 'altar') { if (G.time >= p.ready) light(p.x, p.y - 10, 36, 6, 0.8, 0.6); }
       if (p.light) {
@@ -709,9 +716,13 @@
     drawList.sort(function (a, b) { return a.y - b.y; });
     for (const d of drawList) {
       switch (d.k) {
-        case 0: { const list = S.obj[d.o], img = list[d.v % list.length]; ctx.drawImage(img, d.x * 16 + 8 - (img.width >> 1), d.ty * 16 + 16 - img.height); break; }
+        case 0: { const list = d.o === 7 ? S.walls[G.build.muralla] : S.obj[d.o], img = list[d.v % list.length]; ctx.drawImage(img, d.x * 16 + 8 - (img.width >> 1), d.ty * 16 + 16 - img.height); break; }
         case 1: {
-          const p = d.ref, s = S.prop[p.k];
+          const p = d.ref;
+          let s = S.prop[p.k];
+          // edificios que cambian al mejorarlos
+          if (p.k === 'forge') s = s[G.vtier(G.build.fragua)]; else if (p.k === 'stall') s = s[G.vtier(G.build.mercado)]; else if (p.k === 'taberna') s = s[G.build.taberna];
+          else if (p.k === 'house') s = s[G.clamp(G.home.casa, 1, 3) - 1]; else if (p.k === 'torre') s = s[G.build.torres - 1];
           const img = p.k === 'hall' ? s[G.hallTier()] : p.k === 'wayfire' && p.zone && !(G.codex.ways || {})[p.id] ? S.prop.wayfireOff : p.k === 'altar' && G.time < p.ready ? S.prop.altarOff : Array.isArray(s) ? s[((G.time * 7 + p.x) | 0) % s.length] : s;
           if (p.k !== 'bench' && p.k !== 'banner' && p.k !== 'bannerB' && p.k !== 'torch' && p.k !== 'huerto') ctx.drawImage(S.shadow, Math.round(p.x - img.width * 0.55), Math.round(p.y - 5), Math.round(img.width * 1.1), 8); ctx.drawImage(img, Math.round(p.x - img.width / 2), Math.round(p.y - img.height));
           if (p.k === 'trofeos') { // las cabezas de los jefes que has vencido, con el color de la mejor dificultad
@@ -763,6 +774,12 @@
       if (!inView(n, 60)) continue;
       ctx.fillStyle = '#1a1420'; ctx.fillText(n.name, n.x + 0.5, n.y - 13.5);
       ctx.fillStyle = '#ffe9a8'; ctx.fillText(n.name, n.x, n.y - 14);
+    }
+    for (const p of (w.caves || []).concat(w.altars || [])) { // nombre sobre las cuevas de artefacto y los altares de los jefes
+      if (!inView(p, 40)) continue;
+      const lab = p.cave ? G.CAVES[p.cave].name : 'Altar · ' + G.BOSSES[p.boss].name, ly = p.y - (p.cave ? 37 : 43);
+      ctx.fillStyle = '#1a1420'; ctx.fillText(lab, p.x + 0.5, ly + 0.5);
+      ctx.fillStyle = p.cave ? (G.hasArt(p.cave) ? '#b0a890' : '#ffb04a') : '#ff8a6a'; ctx.fillText(lab, p.x, ly);
     }
     for (const c of [G.comp, G.ally]) { // flechita verde sobre tus compañeros, para no confundirlos con enemigos
       if (!c) continue;
@@ -828,7 +845,7 @@
   G.buildSprites();
   G.ui.init();
   G.touch.init();
-  G.reveal(G.P.x, G.P.y, 13);
+  G.reveal(G.P.x, G.P.y, G.sightR());
   if (G.mapGrew) G.toast('El mapa ahora es mucho más grande: vuelves al campamento y hay que descubrirlo de nuevo. Conservas todo lo demás.', 9000);
   G.step(0);
   if (!G.started) G.ui.show('help');

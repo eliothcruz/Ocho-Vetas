@@ -68,7 +68,7 @@ G.calcStats = function () {
   }
   for (const k of G.codex.relics) { const r = G.RELICS[k]; if (r) s[r.stat] += r.v; }
   // resonancia: varias piezas del mismo material
-  let armPct = 0, hpPct = 0;
+  let armPct = G.campStat('armPct', 0), hpPct = 0; // la muralla del campamento da armadura
   s.reson = [];
   for (let m = 0; m < 8; m++) {
     const n = cnt[m], tier = n >= G.RESON.need[1] ? 2 : n >= G.RESON.need[0] ? 1 : 0;
@@ -917,7 +917,7 @@ G.findNear = function () {
 };
 G.interact = function () {
   const P = G.P, n = G.near;
-  if (P.dead || !n) return;
+  if (P.dead || !n || performance.now() < (G.noActUntil || 0)) return;
   if (n.type === 'chest') {
     const c = n.ref;
     c.open = true; c.respawn = G.time + 240; G.codex.chests++;

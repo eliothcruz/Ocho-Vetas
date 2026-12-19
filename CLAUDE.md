@@ -33,7 +33,8 @@ RPG de exploración y botín para un jugador, 2D pixel art visto desde arriba. P
 - El manual del juego (tecla H) se arma en `js/ui.js` leyendo `js/data.js`; si se agrega un campo nuevo a los datos, mostrarlo ahí.
 - La luz, el día y la noche y las partículas de ambiente están en `js/main.js` (mapa de luz que se multiplica sobre la escena).
 - Preferencia del usuario para la interfaz: más imagen y menos texto (corazones, iconos, tarjetas de botín).
-- El campamento tiene niveles (`G.CAMP` en `js/data.js`); lo que cambia con el nivel se lee con `G.campStat(clave, valorPorDefecto)`. El baúl es `G.stash`, las opciones `G.opts`.
+- El campamento tiene 8 niveles (`G.CAMP` en `js/data.js`) y edificios que se mejoran por separado (`G.BUILD`; `G.build` guarda el escalón de cada uno, 0 = el primero; `G.upgradeBuild`). Lo que dan el nivel y los edificios se lee siempre con `G.campStat(clave, valorPorDefecto)`. La muralla se dibuja con `S.walls[G.build.muralla]`; fragua, mercado, taberna, casa y torres tienen un dibujo por aspecto y `G.render` elige cuál. Si se agrega un edificio, ponerlo al final del bloque del campamento en `G.genWorld`, para no mover lo demás.
+- Tras cambiar de mundo (`G.setWorld`) se ignora `G.interact` por un momento (`G.noActUntil`) y al salir de un calabozo quedas a unos pasos de la entrada: en teléfono un toque repetido volvía a entrar. El baúl es `G.stash`, las opciones `G.opts`.
 - En el campamento los edificios son altos y tapan lo que queda detrás: las cosas y la gente van a un lado (`freeBeside` en `js/world.js`), no entre el edificio y la plaza.
 - El guardado va en `localStorage` con la clave `ochovetas_save_v1`. Todos los campos agregados después de la primera versión son opcionales al cargar. Si cambia el tamaño del mapa (`G.W`), al cargar se descarta la posición y lo descubierto, y se conserva lo demás. Si cambia el formato de los objetos, mantener compatibilidad o subir la versión de la clave.
 

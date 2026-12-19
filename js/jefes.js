@@ -15,6 +15,11 @@ G.gainTrophy = function (k, n, x, y) {
   if (!t) return;
   G.troph[k] = G.trophN(k) + n;
   if (x !== undefined) G.text(x, y, '+' + n + ' ' + t.name, t.fine ? '#ffd84a' : '#ffb86a', !!t.fine);
+  const F = G.codex.firsts = G.codex.firsts || {};
+  if (!F.troph && !G.codex.test) { // la primera vez, explicar para qué sirven
+    F.troph = 1;
+    G.toast('<b style="color:#ffd84a">Tu primer trofeo de caza.</b> Los altares de los jefes los piden para invocarlos. Qué llevas y qué falta está en el <b>tablero de jefes</b>, junto al ayuntamiento, o en Mochila → Trofeos.', 11000);
+  }
   if (G.ui && G.ui.trophCard) G.ui.trophCard(k, n);
 };
 G.hasArt = function (cave) { return !!(G.codex.arts && G.codex.arts[cave]); };
@@ -52,6 +57,28 @@ G.dropTrophies = function (e) {
   if (G.TROPHIES[k] && Math.random() < G.TROPHY_P[0]) G.gainTrophy(k, 1, x, y);
   if (e.elite && G.TROPHIES[k + '_e'] && Math.random() < G.TROPHY_P[1]) G.gainTrophy(k + '_e', 1, x, y - 8);
   if (e.def.mini && !e.def.cust && G.dun && !G.dun.cave && G.dun.style !== undefined) G.gainTrophy('g_' + G.dun.style, 1, x, y);
+};
+
+// Pistas: por oro, el tablero de jefes marca en tu mapa la cueva sin encontrar más cercana al campamento.
+G.HINT_COST = [0, 150, 400, 1000, 2500];   // según la zona de la cueva
+G.nextHint = function () {
+  const C = G.codex;
+  let best = null;
+  for (const k of G.CAVE_KEYS) if (!(C.caves && C.caves[k]) && (!best || G.CAVES[k].zone < G.CAVES[best].zone)) best = k;
+  return best;
+};
+G.buyHint = function () {
+  const k = G.nextHint(), P = G.P;
+  if (!k) return false;
+  const cost = G.HINT_COST[G.CAVES[k].zone];
+  if (P.gold < cost) { G.toast('Te faltan ' + G.fmt(cost - P.gold) + ' de oro.', 2500); return false; }
+  P.gold -= cost;
+  G.codex.caves = G.codex.caves || {};
+  G.codex.caves[k] = 1;
+  G.banner('CUEVA MARCADA', G.CAVES[k].name + ' · búscala en el mapa: es el punto ámbar', 'relic');
+  if (G.sfx) G.sfx('level');
+  G.save();
+  return true;
 };
 
 // ---------- cuevas y altares en el mapa ----------
@@ -473,7 +500,7 @@ G.updateZones = function (dt) {
 G.testLevel = function () { const m = /[?&]prueba(?:=(\d))?/.exec(location.search); return m ? G.clamp(+(m[1] || 1), 1, 3) : 0; };
 G.setupTest = function (n) {
   const P = G.P, C = G.codex, q = n - 1;
-  P.lvl = [26, 34, 42][q]; P.gold = 60000; P.potions = 30;
+  P.lvl = [26, 34, 42][q]; P.gold = 600000; P.potions = 30;
   const mk = function (base, mat, u) {
     const it = u ? G.rollUnique(u) : G.rollItem({ lvl: 8, exact: true, base: base, mat: mat, rar: n >= 2 ? 4 : 3 });
     it.lvl = 8; if (q) it.q = q; else delete it.q;
@@ -488,7 +515,7 @@ G.setupTest = function (n) {
   for (const k in G.TROPHIES) G.troph[k] = 30;
   for (const p of G.world.acts) if (p.act === 'travel' && p.zone) C.ways[p.id] = 1;
   C.test = n;
-  G.mats = { madera: 200, piedra: 200, bayas: 50, carne: 50, hongos: 50, cristal: 50, manjar: 10 };
+  G.mats = { madera: 3000, piedra: 3000, bayas: 50, carne: 50, hongos: 50, cristal: 900, manjar: 10 };
   G.calcStats();
   P.hp = P.stats.maxHp;
   G.started = true;

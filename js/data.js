@@ -375,7 +375,8 @@ G.ALLIES = {
   arquero:   { name: 'Arquero', role: 'Dispara flechas desde lejos', cost: 600, kind: 'ranged', atk: 0.9, cd: 1, head: 'normal', held: ['arco', 1], pal: { h: '#4a6a3a', b: '#5a7a4a', d: '#3a2a1a', l: '#4a4030', s: '#e8b890' } },
   curandera: { name: 'Curandera', role: 'Te cura cada 6 segundos y pega poco', cost: 900, kind: 'healer', atk: 0.4, cd: 1.3, heal: 0.06, head: 'hat', held: ['baston', 3], pal: { h: '#f0e8d8', b: '#3fbf7f', d: '#f2c230', l: '#2a6a4a', s: '#f0c8a0' } }
 };
-G.ALLY_MAX = 5;
+G.ALLY_MAX = 8;   // tope absoluto; hasta dónde suben hoy lo marca la taberna (G.allyMax)
+G.allyMax = function () { return G.campStat('allyMax', 5); };
 G.allies = { owned: {}, use: null };   // owned = { clave: nivel }; use = quién te acompaña
 
 // ---------- Calabozos ----------
@@ -471,17 +472,81 @@ G.PITY_EPIC = 200;   // y si salen 200 sin un Épico, el siguiente es Épico
 // forge (multiplica lo que cobra la herrera), fuseUp (probabilidad de subir la rareza al fusionar).
 // Lo que un nivel no menciona se hereda del nivel anterior.
 G.CAMP = [
-  { name: 'Campamento', cost: 0, stash: 60, bag: 40, potion: 30,
+  { name: 'Campamento', cost: 0, stash: 60, bag: 40,
     perks: ['Baúl de 60 espacios junto a tu casa', 'La herrera fusiona 3 objetos iguales en 1 del siguiente nivel'] },
   { name: 'Aldea', cost: 250, stash: 100, bag: 46, filter: true,
     perks: ['Baúl de 100 espacios', 'Mochila de 46 espacios', 'Filtro de botín: lo que elijas se vende solo al recogerlo', 'El ayuntamiento pasa de carpa a casa de madera'] },
-  { name: 'Poblado', cost: 900, stash: 140, bag: 52, sell: 1.2, potion: 25,
-    perks: ['Baúl de 140 espacios', 'Mochila de 52 espacios', 'El mercader paga 20% más por tus objetos', 'Pociones a 25 de oro'] },
-  { name: 'Villa', cost: 3000, mats: { madera: 30, piedra: 30 }, stash: 180, bag: 58, forge: 0.8,
-    perks: ['Baúl de 180 espacios', 'Mochila de 58 espacios', 'La herrera cobra 20% menos', 'Ayuntamiento de piedra con torre'] },
-  { name: 'Ciudadela', cost: 9000, mats: { madera: 60, piedra: 60, cristal: 10 }, stash: 220, bag: 64, fuseUp: 0.2,
-    perks: ['Baúl de 220 espacios', 'Mochila de 64 espacios', 'Al fusionar, 20% de probabilidad de que el objeto suba de rareza'] }
+  { name: 'Poblado', cost: 900, stash: 140, bag: 52,
+    perks: ['Baúl de 140 espacios', 'Mochila de 52 espacios'] },
+  { name: 'Villa', cost: 3000, mats: { madera: 30, piedra: 30 }, stash: 180, bag: 58,
+    perks: ['Baúl de 180 espacios', 'Mochila de 58 espacios', 'Ayuntamiento de piedra con torre'] },
+  { name: 'Ciudadela', cost: 9000, mats: { madera: 60, piedra: 60, cristal: 10 }, stash: 220, bag: 64,
+    perks: ['Baúl de 220 espacios', 'Mochila de 64 espacios'] },
+  { name: 'Fortaleza', cost: 20000, mats: { madera: 100, piedra: 100, cristal: 20 }, stash: 260, bag: 70,
+    perks: ['Baúl de 260 espacios', 'Mochila de 70 espacios'] },
+  { name: 'Bastión', cost: 45000, mats: { madera: 150, piedra: 150, cristal: 40 }, stash: 300, bag: 76,
+    perks: ['Baúl de 300 espacios', 'Mochila de 76 espacios', 'El ayuntamiento se vuelve una torre del homenaje'] },
+  { name: 'Capital de las Vetas', cost: 100000, mats: { madera: 200, piedra: 200, cristal: 80 }, stash: 340, bag: 82,
+    perks: ['Baúl de 340 espacios', 'Mochila de 82 espacios'] }
 ];
+// ---------- Edificios del campamento ----------
+// Cada uno se mejora por separado en el ayuntamiento, con oro y recursos. need = nivel del campamento que pide esa mejora.
+// G.build guarda en qué escalón va cada uno (0 = el primero de su lista). Cada escalón dice todo lo que da:
+// armPct (% de armadura), sight (casillas extra de mapa que descubres), forge (cuánto cobra la herrera), fuseUp (probabilidad de
+// subir de rareza al fusionar), sell (cuánto paga el mercader), potion (precio de la poción), allyMax y allyDisc (compañeros).
+G.BUILD = {
+  muralla: { name: 'Muralla', what: 'Rodea el campamento. Mientras mejor el muro, más armadura tienes en todas partes.', lv: [
+    { name: 'Empalizada de palos' },
+    { name: 'Madera reforzada', cost: 600, mats: { madera: 40 }, need: 2, armPct: 5 },
+    { name: 'Muro de piedra', cost: 2500, mats: { madera: 20, piedra: 80 }, need: 3, armPct: 10 },
+    { name: 'Muro almenado', cost: 9000, mats: { piedra: 160 }, need: 5, armPct: 16 },
+    { name: 'Muralla de obsidiana', cost: 30000, mats: { piedra: 200, cristal: 60 }, need: 7, armPct: 24 }] },
+  torres: { name: 'Torres', zero: true, what: 'Cuatro torres sobre la muralla. Sus vigías descubren más mapa a tu paso y avistan las cuevas ocultas desde más lejos.', lv: [
+    { name: 'Sin torres' },
+    { name: 'Atalayas de madera', cost: 800, mats: { madera: 60 }, need: 2, sight: 3 },
+    { name: 'Torres de piedra', cost: 4000, mats: { madera: 30, piedra: 100 }, need: 4, sight: 6 },
+    { name: 'Torreones', cost: 14000, mats: { piedra: 200, cristal: 10 }, need: 6, sight: 9 },
+    { name: 'Torres de obsidiana', cost: 40000, mats: { piedra: 200, cristal: 80 }, need: 8, sight: 13 }] },
+  fragua: { name: 'Fragua', what: 'Donde trabaja la herrera. Baja lo que cobra por subir de nivel un objeto y, al fusionar, da probabilidad de que suba de rareza.', lv: [
+    { name: 'Fragua de campaña' },
+    { name: 'Fragua', cost: 500, mats: { piedra: 30 }, need: 2, forge: 0.9 },
+    { name: 'Herrería', cost: 2400, mats: { madera: 30, piedra: 60 }, need: 3, forge: 0.8, fuseUp: 0.1 },
+    { name: 'Gran herrería', cost: 8000, mats: { piedra: 120, cristal: 10 }, need: 5, forge: 0.7, fuseUp: 0.2 },
+    { name: 'Forja maestra', cost: 26000, mats: { piedra: 160, cristal: 50 }, need: 7, forge: 0.6, fuseUp: 0.35 }] },
+  mercado: { name: 'Mercado', what: 'El puesto del mercader. Paga más por lo que vendes y baja el precio de las pociones.', lv: [
+    { name: 'Puesto', sell: 1, potion: 30 },
+    { name: 'Puesto surtido', cost: 400, mats: { madera: 30 }, need: 2, sell: 1.1, potion: 28 },
+    { name: 'Tienda', cost: 2000, mats: { madera: 60, piedra: 20 }, need: 3, sell: 1.2, potion: 25 },
+    { name: 'Almacén', cost: 7000, mats: { madera: 100, piedra: 60 }, need: 5, sell: 1.35, potion: 22 },
+    { name: 'Gran mercado', cost: 24000, mats: { madera: 150, piedra: 100, cristal: 20 }, need: 7, sell: 1.5, potion: 18 }] },
+  taberna: { name: 'Taberna', what: 'Donde se contratan compañeros. Sube el nivel al que pueden llegar y baja lo que cuesta subirlos.', lv: [
+    { name: 'Mesa de la tabernera', allyMax: 5, allyDisc: 1 },
+    { name: 'Taberna', cost: 1200, mats: { madera: 50 }, need: 2, allyMax: 6, allyDisc: 0.9 },
+    { name: 'Posada', cost: 6000, mats: { madera: 90, piedra: 50 }, need: 4, allyMax: 7, allyDisc: 0.8 },
+    { name: 'Gran posada', cost: 20000, mats: { madera: 150, piedra: 100, cristal: 15 }, need: 6, allyMax: 8, allyDisc: 0.7 }] }
+};
+G.BUILD_KEYS = Object.keys(G.BUILD);
+G.build = { muralla: 0, torres: 0, fragua: 0, mercado: 0, taberna: 0 };
+// Cómo se ve un edificio de cinco escalones: tres aspectos (0-1, 2-3, 4).
+G.vtier = function (i) { return i >= 4 ? 2 : i >= 2 ? 1 : 0; };
+// Qué da un escalón de un edificio, en palabras.
+G.buildTxt = function (k, i) {
+  const L = G.BUILD[k].lv[i], out = [];
+  if (L.armPct) out.push('+' + L.armPct + '% de armadura');
+  if (L.sight) out.push('+' + L.sight + ' casillas de mapa a tu paso');
+  if (L.forge) out.push('subir de nivel cuesta ' + Math.round((1 - L.forge) * 100) + '% menos');
+  if (L.fuseUp) out.push(Math.round(L.fuseUp * 100) + '% de subir de rareza al fusionar');
+  if (L.sell > 1) out.push('el mercader paga ' + Math.round((L.sell - 1) * 100) + '% más');
+  if (L.potion && L.potion < 30) out.push('pociones a ' + L.potion);
+  if (L.allyMax > 5) out.push('compañeros hasta nivel ' + L.allyMax);
+  if (L.allyDisc < 1) out.push('subirlos cuesta ' + Math.round((1 - L.allyDisc) * 100) + '% menos');
+  return out.join(' · ') || 'sin beneficio todavía';
+};
+G.buildNext = function (k) { return G.BUILD[k].lv[G.build[k] + 1] || null; };
+G.canBuild = function (k) {
+  const n = G.buildNext(k);
+  return !!n && G.camp.lvl >= n.need && G.P.gold >= n.cost && (!n.mats || G.canPay(n.mats));
+};
 // Estado del campamento, el baúl y las opciones del jugador (se guardan con la partida).
 G.camp = { lvl: 1 };
 G.stash = [];
@@ -489,11 +554,13 @@ G.opts = { autoSell: -1 }; // rareza más alta que se vende sola al recogerla (-
 G.campStat = function (key, def) {
   let v = def;
   for (let i = 0; i < G.camp.lvl && i < G.CAMP.length; i++) if (G.CAMP[i][key] !== undefined) v = G.CAMP[i][key];
+  for (const k of G.BUILD_KEYS) { const b = G.BUILD[k].lv[G.build[k]][key]; if (b !== undefined) v = b; } // lo que dan los edificios
   return v;
 };
 G.bagMax = function () { return G.campStat('bag', 40); };
 G.stashMax = function () { return G.campStat('stash', 60) + G.homeStat('casa', 'stash', 0); };
-G.hallTier = function () { return G.camp.lvl >= 4 ? 2 : G.camp.lvl >= 2 ? 1 : 0; };
+G.hallTier = function () { return G.camp.lvl >= 7 ? 3 : G.camp.lvl >= 4 ? 2 : G.camp.lvl >= 2 ? 1 : 0; };
+G.sightR = function () { return 13 + G.campStat('sight', 0); }; // casillas de mapa que descubres a tu alrededor
 
 // ---------- Reliquias ----------
 // odds: 1 entre N por enemigo de esa zona (los élite cuentan x15). No se equipan: dan un bono permanente.

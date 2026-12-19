@@ -82,6 +82,7 @@ G.findNearExtra = function () {
   for (const p of w.acts) {
     if (p.req === 'boss' && !G.bossDown()) continue;
     if (p.act === 'altar' && G.time < p.ready) continue;
+    if (p.cond === 'torres') continue;
     const d = Math.hypot(p.x - P.x, p.y - 4 - P.y);
     if (p.act === 'travel' && p.zone && !C.ways[p.id] && d < 38) { // encender una fogata de viajero al pasar
       C.ways[p.id] = 1;
@@ -90,7 +91,7 @@ G.findNearExtra = function () {
       if (G.sfx) G.sfx('level');
       G.save();
     }
-    if (p.act === 'cave' && d < 80 && !(C.caves && C.caves[p.cave])) { // una cueva de artefacto queda marcada en el mapa al encontrarla
+    if (p.act === 'cave' && d < 80 + G.campStat('sight', 0) * 10 && !(C.caves && C.caves[p.cave])) { // una cueva de artefacto queda marcada en el mapa al encontrarla
       C.caves = C.caves || {}; C.caves[p.cave] = 1;
       G.banner('CUEVA DESCUBIERTA', G.CAVES[p.cave].name + ' · quedó marcada en tu mapa', 'relic');
       if (G.sfx) G.sfx('level');
@@ -138,6 +139,23 @@ G.interactExtra = function (n) {
   } else G.ui.show(p.act);
 };
 
+// ---------- mejorar un edificio del campamento ----------
+G.upgradeBuild = function (k) {
+  const n = G.buildNext(k), P = G.P;
+  if (!n) return false;
+  if (G.camp.lvl < n.need) { G.toast('Eso pide el campamento en nivel ' + n.need + ' (' + G.CAMP[n.need - 1].name + ').', 3000); return false; }
+  if (P.gold < n.cost) { G.toast('Te faltan ' + G.fmt(n.cost - P.gold) + ' de oro.', 2500); return false; }
+  if (n.mats && !G.canPay(n.mats)) { G.toast('Te faltan recursos: se juntan talando árboles y picando rocas.', 3000); return false; }
+  if (n.mats) G.pay(n.mats);
+  P.gold -= n.cost;
+  G.build[k]++;
+  G.calcStats();
+  if (G.sfx) G.sfx('level');
+  G.banner(n.name.toUpperCase(), G.BUILD[k].name + ' mejorada · ' + G.buildTxt(k, G.build[k]), 'gold');
+  G.save();
+  return true;
+};
+
 // ---------- viaje rápido y portal ----------
 // Destinos de este mundo: el centro y las fogatas de viajero que ya encendiste.
 G.travelDests = function () {
@@ -159,7 +177,7 @@ G.placePlayer = function (x, y) {
   if (G.comp) { G.comp.x = P.x - 12; G.comp.y = P.y + 6; }
   if (G.ally) { G.ally.x = P.x + 12; G.ally.y = P.y + 6; }
   G.inCamp = G.levelAt(P.x, P.y) === 0; G.atHome = G.inCamp && G.wi === 0;
-  G.reveal(P.x, P.y, 13);
+  G.reveal(P.x, P.y, G.sightR());
 };
 G.travelTo = function (p) {
   G.ui.close();
@@ -202,7 +220,7 @@ G.leaveDungeon = function () {
   G.ui.close();
   G.setWorld(d.parent);
   G.dun = null;
-  G.placePlayer(d.x, d.y - 8);
+  G.placePlayer(d.x, d.y + 24); // sales a unos pasos de la entrada: para volver a entrar hay que acercarse, no basta un toque repetido
   G.ui.lastZone = -1;
   if (G.sfx) G.sfx('travel');
   G.save();
@@ -251,7 +269,7 @@ G.trapOn = function () { return (G.time % G.DUNGEON.trapEvery) < G.DUNGEON.trapO
 
 // ---------- compañeros humanos (se contratan en la taberna) ----------
 G.allyLvl = function (k) { return G.allies.owned[k] || 0; };
-G.allyUpCost = function (k) { const l = G.allyLvl(k); return 250 * l * l; };
+G.allyUpCost = function (k) { const l = G.allyLvl(k); return Math.round(250 * l * l * G.campStat('allyDisc', 1)); };
 G.allyDmg = function (k) {
   const A = G.ALLIES[k], top = G.clamp(G.codex.maxLv || 1, 1, 8);
   return 10 * A.atk * (1 + 0.25 * (G.allyLvl(k) - 1)) * G.LV[top - 1] * (G.tier() ? 4 : 1);
@@ -267,7 +285,7 @@ G.hireAlly = function (k) {
 };
 G.upAlly = function (k) {
   const P = G.P, l = G.allyLvl(k), cost = G.allyUpCost(k);
-  if (!l || l >= G.ALLY_MAX) return;
+  if (!l || l >= G.allyMax()) return;
   if (P.gold < cost) { G.toast('Te faltan ' + G.fmt(cost - P.gold) + ' de oro.', 2000); return; }
   P.gold -= cost; G.allies.owned[k] = l + 1;
   if (G.sfx) G.sfx('craft');

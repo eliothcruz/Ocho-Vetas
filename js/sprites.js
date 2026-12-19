@@ -708,6 +708,120 @@
     return outline(c, OUT);
   }
 
+  // ---------- el campamento por niveles: murallas, torres y edificios ----------
+  // Un tramo de muralla (una casilla). lvl: 0 palos, 1 madera reforzada, 2 piedra, 3 piedra con almenas, 4 obsidiana.
+  function wallSprite(lvl, seed) {
+    if (lvl === 0) return palisade(seed);
+    const r = G.rngFrom(seed);
+    if (lvl === 1) { // tablones parejos con dos cinchos de hierro
+      const c = mk(16, 28), x = c.getContext('2d'), w = '#6a4426';
+      for (let k = 0; k < 4; k++) {
+        const x0 = k * 4;
+        px(x, w, [[x0, 4, 4, 24], [x0 + 1, 2, 2, 2]]); px(x, tint(w, 0.3), [[x0, 4, 1, 24], [x0 + 1, 2, 1, 2]]); px(x, tint(w, -0.35), [[x0 + 3, 5, 1, 23]]);
+        px(x, tint(w, -0.5), [[x0 + 1 + ((r() * 2) | 0), 12 + ((r() * 10) | 0), 1, 2]]);
+      }
+      for (const y of [8, 19]) { px(x, '#5a5a66', [[0, y, 16, 2]]); px(x, '#8a8a98', [[0, y, 16, 1]]); px(x, '#c8c8d0', [[2, y, 1, 1], [10, y, 1, 1]]); }
+      return outline(c, OUT);
+    }
+    const obs = lvl === 4, tall = lvl >= 3, h = tall ? 32 : 26, c = mk(16, h), x = c.getContext('2d');
+    const st = obs ? '#3a2a4a' : '#8a8a96', L = tint(st, obs ? 0.3 : 0.28), D = tint(st, -0.3), top = tall ? 7 : 3;
+    px(x, st, [[0, top, 16, h - top]]);
+    for (let j = top; j < h; j += 5) { // hiladas de bloques, alternadas
+      px(x, D, [[0, j + 4, 16, 1]]);
+      for (let i = (((j - top) / 5) & 1) * 4 + 1; i < 16; i += 8) px(x, D, [[i, j, 1, 4]]);
+    }
+    px(x, L, [[0, top, 16, 2]]); px(x, tint(st, 0.12), [[0, top + 2, 16, 1]]); px(x, tint(st, -0.2), [[0, h - 5, 16, 4]]); px(x, tint(st, -0.45), [[0, h - 1, 16, 1]]); // remate claro arriba, sombra en la base
+    for (let k = 0; k < 2; k++) px(x, tint(st, 0.15), [[1 + ((r() * 12) | 0), top + 2 + ((r() * (h - top - 6)) | 0), 2, 1]]);
+    if (tall) { // almenas
+      px(x, st, [[0, 1, 5, 7], [8, 1, 5, 7]]); px(x, L, [[0, 1, 5, 1], [8, 1, 5, 1], [0, 1, 1, 6], [8, 1, 1, 6]]); px(x, D, [[4, 2, 1, 6], [12, 2, 1, 6]]);
+      px(x, '#14101c', [[7, 14, 2, 6]]);
+    }
+    if (obs) { px(x, '#ff6a2a', [[3, 11, 1, 3], [4, 14, 1, 3], [11, 18, 1, 4], [12, 22, 1, 2], [5, 24, 2, 1]]); px(x, '#8a6ac0', [[0, 1, 5, 1], [8, 1, 5, 1]]); px(x, '#fff0a0', [[4, 14, 1, 1]]); }
+    return outline(c, OUT);
+  }
+  // Una torre de la muralla. lvl: 1 atalaya de madera, 2 piedra, 3 torreón con tejado y luz, 4 obsidiana con brasero.
+  function towerSprite(lvl, f) {
+    if (lvl === 1) {
+      const c = mk(24, 46), x = c.getContext('2d'), w = '#7a5230', L = tint(w, 0.3), D = tint(w, -0.35);
+      px(x, w, [[3, 20, 3, 25], [18, 20, 3, 25]]); px(x, L, [[3, 20, 1, 25], [18, 20, 1, 25]]); px(x, D, [[5, 21, 1, 24], [20, 21, 1, 24]]);
+      line(x, 5, 24, 18, 40, D); line(x, 18, 24, 5, 40, D);
+      px(x, '#5a3a20', [[10, 22, 1, 23], [13, 22, 1, 23]]); for (let j = 25; j < 44; j += 4) px(x, '#8a5a34', [[10, j, 4, 1]]); // escalera
+      px(x, w, [[1, 16, 22, 5]]); px(x, L, [[1, 16, 22, 1]]); px(x, D, [[1, 20, 22, 1]]);
+      px(x, w, [[2, 9, 2, 7], [20, 9, 2, 7], [2, 12, 20, 1]]);
+      for (let j = 0; j < 7; j++) { const half = 3 + Math.round(j * 1.5); px(x, j === 0 ? tint('#a8502e', 0.3) : j === 6 ? tint('#a8502e', -0.4) : '#a8502e', [[12 - half, 2 + j, half * 2, 1]]); }
+      return outline(c, OUT);
+    }
+    const obs = lvl === 4, h = lvl === 2 ? 46 : 54, c = mk(26, h), x = c.getContext('2d');
+    const st = obs ? '#3a2a4a' : '#9a9aa6', L = tint(st, 0.28), D = tint(st, -0.32), roof = lvl === 3 ? 12 : 0, top = roof + 7;
+    px(x, st, [[5, top, 16, h - top]]); px(x, L, [[5, top, 2, h - top]]); px(x, D, [[19, top, 2, h - top]]);
+    for (let j = top + 4; j < h; j += 5) { px(x, D, [[5, j, 16, 1]]); for (let i = 8 + ((j / 5) & 1) * 4; i < 20; i += 8) px(x, D, [[i, j - 4, 1, 4]]); }
+    px(x, tint(st, -0.5), [[5, h - 1, 16, 1]]);
+    px(x, st, [[3, top - 2, 20, 5]]); px(x, L, [[3, top - 2, 20, 1]]); px(x, D, [[3, top + 2, 20, 1]]);      // cornisa
+    px(x, st, [[3, top - 6, 4, 5], [11, top - 6, 4, 5], [19, top - 6, 4, 5]]); px(x, L, [[3, top - 6, 4, 1], [11, top - 6, 4, 1], [19, top - 6, 4, 1]]); // almenas
+    px(x, '#14101c', [[11, top + 9, 4, 8]]); px(x, lvl >= 3 ? '#ffd84a' : '#3a3444', [[12, top + 10, 2, 6]]);   // ventana
+    px(x, '#3a2414', [[10, h - 9, 6, 9]]); px(x, '#6a4426', [[11, h - 8, 4, 8]]);                                  // puerta
+    if (lvl === 3) { // tejado en punta y banderín
+      for (let j = 0; j < 12; j++) { const half = 1 + j; px(x, j === 11 ? '#2a4070' : '#3a5a9a', [[13 - half, 1 + j, half * 2, 1]]); px(x, '#5a7ac0', [[13 - half, 1 + j, 2, 1]]); }
+      px(x, '#5a3a20', [[13, 0, 1, 2]]);
+    }
+    if (obs) { // grietas de brasa y brasero encendido
+      px(x, '#ff6a2a', [[8, top + 6, 1, 4], [9, top + 10, 1, 4], [17, top + 18, 1, 5], [16, top + 23, 1, 3]]);
+      px(x, '#8a6ac0', [[3, top - 6, 4, 1], [11, top - 6, 4, 1], [19, top - 6, 4, 1]]);
+      px(x, '#5a5a66', [[9, top - 5, 8, 2]]); px(x, '#ff7a1a', [[10, top - 8 - f, 6, 3 + f]]); px(x, '#ffd84a', [[11, top - 7, 4, 2]]); px(x, '#fff0a0', [[12, top - 9 - f, 2, 2]]);
+    }
+    return outline(c, OUT);
+  }
+  // La fragua mejorada: taller de piedra con chimenea y el fuego a la vista. tier 1 = herrería, 2 = forja maestra.
+  function forgeBig(frame, tier) {
+    const c = mk(34, 40), x = c.getContext('2d'), s = tier === 2 ? '#4a4458' : '#6a6470', roof = tier === 2 ? '#3a2a4a' : '#5a4030';
+    px(x, s, [[23, 2, 7, 14]]); px(x, tint(s, 0.28), [[23, 2, 1, 14], [22, 1, 9, 2]]); px(x, tint(s, -0.35), [[29, 3, 1, 13]]);        // chimenea
+    px(x, s, [[2, 18, 30, 21]]); px(x, tint(s, 0.28), [[2, 18, 1, 21]]); px(x, tint(s, -0.35), [[31, 19, 1, 20], [2, 38, 30, 1]]);
+    for (let j = 22; j < 38; j += 4) { px(x, tint(s, -0.25), [[2, j, 30, 1]]); for (let i = 5 + ((j >> 2) & 1) * 4; i < 31; i += 8) px(x, tint(s, -0.25), [[i, j - 3, 1, 3]]); }
+    for (let j = 0; j < 10; j++) { const inset = Math.round((9 - j) * 0.6); px(x, j === 0 ? tint(roof, 0.3) : j === 9 ? tint(roof, -0.4) : j % 3 === 2 ? tint(roof, -0.2) : roof, [[inset, 9 + j, 34 - inset * 2, 1]]); }
+    px(x, '#1a1018', [[5, 23, 14, 14]]); px(x, '#3a3440', [[4, 22, 16, 1]]);                                                               // boca del horno
+    px(x, '#b03010', [[6, 28, 12, 9]]); px(x, '#ff7a1a', [[7, 30 + frame, 10, 7 - frame]]); px(x, '#ffd84a', [[9, 32, 6, 5]]); px(x, '#fff0a0', [[11, 34 - frame, 2, 2]]);
+    px(x, '#3a3444', [[22, 30, 8, 3], [24, 33, 4, 4], [22, 36, 8, 2]]); px(x, '#6a6a78', [[22, 30, 8, 1]]);                               // yunque
+    if (tier === 2) { px(x, '#ff6a2a', [[3, 20, 1, 4], [30, 24, 1, 5]]); px(x, '#f2c230', [[4, 22, 16, 1]]); px(x, '#8a6ac0', [[22, 1, 9, 1]]); }
+    return outline(c, OUT);
+  }
+  // El mercado mejorado: tienda con toldo. tier 1 = tienda de madera, 2 = gran mercado de piedra.
+  function shopSprite(tier) {
+    const c = building(tier === 2 ? { w: 40, h: 42, top: 6, roofH: 14, wall: '#9a9aa6', roof: '#c8862a', stone: true, win: [5, 30], door: 10, flag: '#d84a3a' } : { w: 38, h: 38, top: 4, roofH: 13, wall: '#a87a4a', roof: '#8a3a2a', win: [5, 28], door: 10 });
+    const x = c.getContext('2d'), w = c.width, y0 = c.height - (tier === 2 ? 22 : 20);
+    for (let j = 0; j < 6; j++) for (let i = 3; i < w - 3; i++) { // toldo a rayas sobre la puerta
+      if (j === 5 && ((i + 1) % 4) > 1) continue;
+      let col = ((i >> 2) & 1) ? '#d84a3a' : '#f0e8d8';
+      if (j >= 4) col = tint(col, -0.25); else if (j === 0) col = tint(col, 0.3);
+      x.fillStyle = col; x.fillRect(i, y0 + j, 1, 1);
+    }
+    px(x, '#9a6e42', [[3, c.height - 6, 9, 5], [w - 12, c.height - 6, 9, 5]]); px(x, '#c08a50', [[3, c.height - 7, 9, 1], [w - 12, c.height - 7, 9, 1]]); // mostradores
+    px(x, '#d84a3a', [[5, c.height - 10, 2, 3]]); px(x, '#f2c230', [[8, c.height - 9, 3, 2]]); px(x, '#3fbf7f', [[w - 10, c.height - 10, 2, 3]]); px(x, '#b070ff', [[w - 7, c.height - 9, 3, 2]]);
+    return outline(c, OUT);
+  }
+  // La taberna. tier 0 = solo la mesa de la tabernera; 1 taberna, 2 posada, 3 gran posada de dos pisos.
+  function tavernSprite(tier) {
+    if (tier === 0) {
+      const c = mk(34, 20), x = c.getContext('2d');
+      px(x, '#9a6e42', [[4, 8, 18, 3]]); px(x, '#c08a50', [[4, 8, 18, 1]]); px(x, '#6e4a2a', [[5, 11, 2, 8], [19, 11, 2, 8]]);
+      px(x, '#e8e0c8', [[7, 5, 3, 3], [14, 5, 3, 3]]); px(x, '#f2c230', [[7, 4, 3, 1], [14, 4, 3, 1]]); px(x, '#8a8a96', [[10, 6, 1, 2], [17, 6, 1, 2]]);
+      px(x, '#7a5230', [[25, 6, 7, 13]]); px(x, '#9a6e42', [[25, 6, 2, 13]]); px(x, '#5a5a66', [[25, 9, 7, 1], [25, 15, 7, 1]]); px(x, '#5a3a20', [[26, 5, 5, 1]]);
+      return outline(c, OUT);
+    }
+    const o = tier === 1 ? { w: 36, h: 36, top: 6, roofH: 13, wall: '#9a6a3a', roof: '#4a7a3a', win: [5, 26], chimney: true }
+      : tier === 2 ? { w: 40, h: 40, top: 7, roofH: 14, wall: '#a87a4a', roof: '#3a6a4a', win: [5, 30], door: 10, chimney: true }
+        : { w: 42, h: 50, top: 8, roofH: 15, wall: '#b08a5a', roof: '#2a5a4a', win: [5, 32], door: 10, chimney: true, flag: '#f2c230' };
+    const c = building(o), x = c.getContext('2d');
+    if (tier === 3) { const y = o.top + o.roofH + 4; px(x, '#3a2414', [[17, y - 1, 8, 8]]); px(x, '#ffd84a', [[18, y, 6, 6]]); px(x, '#3a2414', [[20, y, 1, 6], [18, y + 3, 6, 1]]); px(x, tint(o.wall, -0.4), [[2, y + 14, o.w - 4, 1]]); }
+    const sx = o.w - 9, sy = c.height - 20;                                                   // letrero con un tarro
+    px(x, '#5a3a20', [[sx - 2, sy, 9, 1]]); px(x, '#7a5230', [[sx, sy + 1, 6, 7]]); px(x, '#f2c230', [[sx + 1, sy + 2, 3, 4]]); px(x, '#f0e8d8', [[sx + 1, sy + 2, 3, 1]]); px(x, '#f2c230', [[sx + 4, sy + 3, 1, 2]]);
+    return outline(c, OUT);
+  }
+  // Un tramo de muralla de tres casillas, para mostrarla en el ayuntamiento.
+  function wallIcon(lvl) {
+    const a = wallSprite(lvl, 51), c = mk(a.width * 3, a.height), x = c.getContext('2d');
+    x.drawImage(a, 0, 0); x.drawImage(wallSprite(lvl, 52), a.width, 0); x.drawImage(wallSprite(lvl, 53), a.width * 2, 0);
+    return c;
+  }
   // --- piezas del campamento ---
   const WOODP = { b: '#9a6e42', d: '#5a3a20', n: '#6a6a78', m: '#6a6a78', k: '#2a2030', s: '#8a8a94', g: '#55555f', r: '#a84a32', h: '#7a5230' };
   const BARREL = ['..oooooo..', '.obbbbbbo.', 'obbbbbbbbo', 'onnnnnnnno', 'obbbbbbbbo', 'obbbbbbbbo', 'obbbbbbbbo', 'obbbbbbbbo', 'onnnnnnnno', 'obbbbbbbbo', '.obbbbbbo.', '..oooooo..'];
@@ -1263,7 +1377,8 @@
       S.obj[5] = [obsidian(41, WP.crystal), obsidian(42, WP.crystal), obsidian(43, WP.crystal)];
     }
     S.obj[2] = [rockSprite(11, '#7a7a86'), rockSprite(12, '#84808a'), rockSprite(13, '#6e7480')];
-    S.obj[7] = [palisade(51), palisade(52), palisade(53)];
+    S.walls = [0, 1, 2, 3, 4].map(function (l) { return [wallSprite(l, 51), wallSprite(l, 52), wallSprite(l, 53)]; }); // la muralla en cada nivel
+    S.obj[7] = S.walls[0];
     const PC = WP && WP.pillar;
     S.obj[8] = [pillar(61, PC), pillar(62, PC), pillar(63, PC), pillar(64, PC)];
 
@@ -1297,19 +1412,28 @@
     S.prop.bonfire = frames(3, bonfire);
     S.prop.fire = S.prop.bonfire;
     S.prop.torch = frames(3, torch);
-    S.prop.forge = frames(2, forge);
-    S.prop.stall = stall();
+    // edificios que cambian al mejorarlos: tres aspectos cada uno (la taberna, cuatro)
+    S.prop.forge = [frames(2, forge), frames(2, function (i) { return forgeBig(i, 1); }), frames(2, function (i) { return forgeBig(i, 2); })];
+    S.prop.stall = [stall(), shopSprite(1), shopSprite(2)];
+    S.prop.taberna = [0, 1, 2, 3].map(tavernSprite);
+    S.prop.torre = [1, 2, 3, 4].map(function (l) { return frames(2, function (i) { return towerSprite(l, i); }); });
     S.prop.tent = tent('#c8643a', '#f0e8d8');
     S.prop.tentB = tent('#3a6ab0', '#f2c230');
     S.prop.tent2 = tent('#6a5a6a', '#3a2e3c');
     S.prop.banner = frames(2, function (i) { return banner(i, '#c83a3a'); });
     S.prop.bannerB = frames(2, function (i) { return banner(i, '#3a6ab0'); });
-    S.prop.house = building({ w: 36, h: 36, top: 6, roofH: 14, wall: '#b08a5a', roof: '#a8502e', win: [5, 26], chimney: true });
+    // tu casa: cabaña, casa y casona (se mejora en la propia casa)
+    S.prop.house = [
+      building({ w: 36, h: 36, top: 6, roofH: 14, wall: '#b08a5a', roof: '#a8502e', win: [5, 26], chimney: true }),
+      building({ w: 40, h: 40, top: 7, roofH: 15, wall: '#c09a6a', roof: '#b0502e', win: [5, 30], door: 10, chimney: true }),
+      building({ w: 42, h: 46, top: 9, roofH: 16, wall: '#a8a8b4', roof: '#a8502e', stone: true, win: [5, 32], door: 10, chimney: true, flag: '#3a6ab0' })
+    ];
     // el ayuntamiento cambia con el nivel del campamento: carpa, casa de madera, casona de piedra con torre
     S.prop.hall = [
       tent('#a83a3a', '#f2c230'),
       building({ w: 40, h: 40, top: 8, roofH: 15, wall: '#a87a4a', roof: '#3a5a9a', win: [5, 30], door: 10, flag: '#c83a3a' }),
-      building({ w: 42, h: 48, top: 12, roofH: 17, wall: '#9a9aa6', roof: '#3a5a9a', stone: true, win: [31], door: 10, tower: true, flag: '#f2c230' })
+      building({ w: 42, h: 48, top: 12, roofH: 17, wall: '#9a9aa6', roof: '#3a5a9a', stone: true, win: [31], door: 10, tower: true, flag: '#f2c230' }),
+      building({ w: 48, h: 56, top: 14, roofH: 19, wall: '#7a7490', roof: '#4a2a6a', stone: true, win: [33, 40], door: 12, tower: true, flag: '#f2c230' })
     ];
     S.prop.baul = tpl(BAUL, { b: '#3a5a9a', n: '#c8c8d0', y: '#f2c230' });
     S.prop.stable = building({ w: 36, h: 34, top: 2, roofH: 14, wall: '#a8502e', roof: '#5a4030', door: 14, win: [] });
@@ -1421,5 +1545,14 @@
       G.ui_icons.invoc[k] = S.prop['invoc_' + k][0].toDataURL();
     }
     G.ui_icons.hall = S.prop.hall.map(function (c) { return c.toDataURL(); });
+    // cómo se ve cada edificio en cada escalón, para el ayuntamiento
+    const url = function (c) { return c.toDataURL(); }, three = function (list) { return [0, 1, 2, 3, 4].map(function (i) { return url(list[G.vtier(i)]); }); };
+    G.ui_icons.build = {
+      muralla: [0, 1, 2, 3, 4].map(function (l) { return url(wallIcon(l)); }),
+      torres: [url(wallIcon(0))].concat(S.prop.torre.map(function (f) { return url(f[0]); })),
+      fragua: three(S.prop.forge.map(function (f) { return f[0]; })),
+      mercado: three(S.prop.stall),
+      taberna: S.prop.taberna.map(url)
+    };
   };
 })();

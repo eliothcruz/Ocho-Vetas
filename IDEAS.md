@@ -208,6 +208,26 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.7 — El campamento, segunda entrega (2026-12-19)
+
+El usuario quería que mejorar el campamento cambiara cómo se ve todo, al estilo de Clash of Clans: "ahorita son como palitos... que el siguiente nivel sean muros, o como obsidiana... hasta tus propias torres".
+
+- **8 niveles de campamento** (antes 5): Campamento, Aldea, Poblado, Villa, Ciudadela, Fortaleza, Bastión y Capital de las Vetas. Dan baúl y mochila (hasta 340 y 82) y marcan hasta dónde se puede mejorar cada edificio.
+- **Edificios que se mejoran por separado** en el ayuntamiento, con oro y recursos. Cada mejora cambia su aspecto y da algo:
+  - **Muralla:** palos, madera reforzada, piedra, piedra con almenas y obsidiana. Da armadura (hasta +24%).
+  - **Torres:** cuatro sobre la muralla; de madera, de piedra, torreones con tejado y de obsidiana con brasero. Descubren más mapa a tu paso y avistan cuevas desde más lejos.
+  - **Fragua:** la herrera cobra menos y al fusionar hay probabilidad de subir de rareza.
+  - **Mercado:** el mercader paga más y las pociones bajan de precio.
+  - **Taberna:** edificio nuevo; los compañeros llegan hasta nivel 8 y subirlos cuesta menos.
+- **Tu casa** también cambia de aspecto con sus mejoras (cabaña, casa, casona) y el ayuntamiento tiene una cuarta forma.
+- **Partidas anteriores:** conservan lo que su nivel de campamento ya daba (mercado y fragua arrancan mejorados).
+
+También en esta versión, por lo que reportó al probar la 1.6:
+- **Salir de un calabozo y que "se reiniciara":** al salir quedabas pegado a la entrada con el botón de entrar listo, y un segundo toque volvía a meterte a un calabozo nuevo. Ahora sales a unos pasos y hay una pausa corta tras cambiar de lugar.
+- **"No entendí cuáles eran las cuevas ni los trofeos":** las cuevas y los altares llevan su nombre encima, cada trofeo sale en una tarjeta al ganarlo, los altares se ven siempre en el mapa, y la percha de la plaza es ahora el **tablero de jefes**: qué pide cada jefe, cuánto llevas, y pistas de pago que marcan en el mapa la siguiente cueva.
+
+**Pendiente:** la entrega 3 (la cadena de jefes en El Reverso). Sin balancear a mano.
+
 ## Qué cambió en la versión 1.6 — La cadena de jefes, primera entrega (2026-12-19)
 
 El usuario venció a los dos jefes "rapidísimo, nada más esquivándolos" y pidió algo como los jefes de Ark: reunir artefactos y trofeos para invocarlos. Esta entrega cubre el primer mundo completo.
@@ -263,7 +283,7 @@ Materia prima para el plan de trabajo. Las marcadas con (2ª prueba) salieron de
 - Llegar a ~100 objetos base (más armas, escudos, capas, guantes, herramientas).
 - Calidades tipo "maestro artesano" además de la rareza. (hecho en la 1.5: estrellas)
 - Conjuntos de equipo con nombre propio. (hecho en la 1.6: la Armadura del Yermo; falta la del Reverso)
-- Campamento al estilo Clash of Clans: más niveles, murallas que cambian de material, torres y edificios que se mejoran por separado. (pedido el 2026-12-19; entrega 2 de la cadena de jefes)
+- Campamento al estilo Clash of Clans: más niveles, murallas que cambian de material, torres y edificios que se mejoran por separado. (hecho en la 1.7)
 - La cadena de jefes en El Reverso: 9 cuevas, 3 jefes y su final con armadura propia. (entrega 3)
 - Más objetos únicos, y únicos que solo suelte un jefe en particular.
 - Recolección de recursos (minar, talar) y crafteo con recetas. (2ª prueba: recetas)

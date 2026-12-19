@@ -38,7 +38,7 @@ El manual completo está dentro del juego (tecla H) y se arma con los números r
 - 36 enemigos, con versiones élite, 9 custodios de cueva y jefes de calabozo.
 - La cadena de jefes del primer mundo: 9 cuevas ocultas con artefactos, trofeos de caza, 3 jefes que se invocan en bronce, plata u oro, y un jefe final que desbloquea su armadura.
 - Bestias domables que sirven de montura o compañero, y compañeros que se contratan.
-- Campamento que sube de nivel, baúl, fusión de objetos, recetas, granja y desafíos.
+- Campamento de 8 niveles con edificios que se mejoran por separado y cambian de aspecto (muralla de palos a obsidiana, torres, fragua, mercado, taberna), baúl, fusión de objetos, recetas, granja y desafíos.
 - Para el final: La Grieta (un calabozo sin fondo), 12 objetos únicos de doble material, objetos de hasta tres estrellas y bonos por juntar piezas del mismo material.
 
 ## Modo de prueba

@@ -2,7 +2,7 @@
 // Hace que el juego instalado como app funcione sin internet.
 // Siempre intenta primero la red (así llegan las actualizaciones) y guarda una copia;
 // si no hay conexión, usa la copia guardada.
-const COPIA = 'ochovetas-v2';
+const COPIA = 'ochovetas-v3';
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'iconos/icono-192.png', 'iconos/icono-512.png',
   'js/util.js', 'js/data.js', 'js/sprites.js', 'js/items.js', 'js/world.js', 'js/entities.js', 'js/systems.js', 'js/jefes.js', 'js/audio.js', 'js/touch.js', 'js/ui.js', 'js/main.js'];
 
