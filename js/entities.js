@@ -285,6 +285,7 @@ G.hitEnemy = function (e, dmg, o) {
     if (G.time - (e.blkT || 0) > 0.5) { e.blkT = G.time; G.text(e.x, e.y - 24, 'Escudo', '#cfd8e8'); if (G.sfx) G.sfx('block'); }
   }
   if (o.canCrit && Math.random() * 100 < S.crit + (o.base.crit || 0)) { crit = true; dmg *= o.base.critMul || 2; }
+  if (e.ar && e.def.arena) dmg = G.bossHit(e, dmg, o); // canalización, armadura por partes o coraza frontal
   if (e.floor > 0 && e.hp - dmg < e.floor) dmg = Math.max(0, e.hp - e.floor); // un jefe de arena no baja de su corte hasta la siguiente ronda
   e.hp -= dmg; e.flash = 0.1;
   if (G.sfx) G.sfx(crit ? 'crit' : 'hit');

@@ -157,8 +157,7 @@
     const bs = G.bossRef, bb = $('bossbar'), bon = !!bs && !bs.dead && G.wi === 2;
     if (bb._on !== bon) { bb._on = bon; bb.classList.toggle('hidden', !bon); document.body.classList.toggle('boss', bon); }
     if (bon) {
-      const A = bs.ar || {}, T = G.dun.tier || 0, gates = G.BOSS_GATES[T], part = bs.def.mech.parts ? G.ENEMIES[bs.def.mech.parts.key].name.toLowerCase() : '';
-      const state = A.mode === 'open' ? '¡Expuesto! Pégale · ' + Math.max(0, Math.ceil(A.t)) + ' s' : A.kind === 'wave' ? 'Inmune · vence a su horda: quedan ' + (A.left || 0) : A.kind === 'both' ? 'Inmune · rompe sus defensas y vence a su horda: quedan ' + (A.left || 0) : 'Inmune · rompe: ' + (A.left || 0) + ' × ' + part;
+      const T = G.dun.tier || 0, gates = G.BOSS_GATES[T], state = G.bossState(bs);
       const key = bs.key + T + state + Math.round(200 * bs.hp / bs.maxHp);
       if (bb._k !== key) {
         bb._k = key;
@@ -169,7 +168,7 @@
         }
         bb.querySelector('.bfill').style.width = G.clamp(100 * bs.hp / bs.maxHp, 0, 100) + '%';
         bb.querySelector('.bbs').textContent = state;
-        bb.classList.toggle('open', A.mode === 'open');
+        bb.classList.toggle('open', G.bossOpen(bs));
       }
     }
     // zona y peligro: el nombre y un rombo por cada nivel de peligro
@@ -1134,7 +1133,7 @@
       '<li><b>3 jefes</b>, cada uno con su altar (punto rojo en el mapa). Un altar pide sus <b>3 artefactos</b> (se quedan contigo) y <b>6 trofeos</b> de caza (se gastan en cada invocación).</li>' +
       '<li>Cada jefe se invoca en <b style="color:' + G.TIERS[0].c + '">bronce</b>, <b style="color:' + G.TIERS[1].c + '">plata</b> u <b style="color:' + G.TIERS[2].c + '">oro</b>, desde el principio. Cada dificultad pide 6 trofeos distintos y da mejor premio. Al vencerlo ganas su <b>cabeza</b> de ese color, que se cuelga en la plaza.</li>' +
       '<li>El <b>jefe final</b> pide las tres cabezas en esa dificultad o mejor (no se gastan) y desbloquea piezas de su armadura. El de Las Ocho Vetas abre además el portal a El Reverso.</li></ul>';
-    h += '<h3>Cómo son las peleas</h3><p>En una <b>arena cerrada</b>: entras con tu bestia y tu compañero y no hay salida hasta que uno de los dos caiga. Si caes, vuelves al altar y hay que invocarlo otra vez (los trofeos ya se gastaron). El jefe alterna entre <b>protegido</b> (inmune mientras queden sus defensas y su horda) y <b>expuesto</b>; además su vida no baja de ciertos cortes hasta la siguiente ronda: ' + G.BOSS_GATES.map(function (g, i) { return (g.length + 1) + ' rondas en ' + G.TIERS[i].name.toLowerCase(); }).join(', ') + '. En cada ronda llega una horda con <b>campeones</b>, monstruos grandes que pelean como élites; en plata el primero de cada grupo es élite y en oro llega uno más de cada tipo. En plata y oro el jefe ataca ' + Math.round((1 - G.BOSS_PACE[1]) * 100) + '% y ' + Math.round((1 - G.BOSS_PACE[2]) * 100) + '% más seguido.</p>';
+    h += '<h3>Cómo son las peleas</h3><p>En una <b>arena cerrada</b>: entras con tu bestia y tu compañero y no hay salida hasta que uno de los dos caiga. Si caes, vuelves al altar y hay que invocarlo otra vez (los trofeos ya se gastaron). <b>Cada jefe se vence de otra manera</b> (abajo dice cómo): unos son inmunes hasta que rompes sus defensas o vences a su horda; a otros siempre se les puede pegar, pero hay que romper su armadura pieza por pieza, cortar su hechizo, rodearlos, esperar a que tomen cuerpo o encontrar a la verdadera. La barra de arriba dice en cada momento qué toca hacer. Su vida no baja de ciertos cortes hasta la siguiente ronda: ' + G.BOSS_GATES.map(function (g, i) { return (g.length + 1) + ' rondas en ' + G.TIERS[i].name.toLowerCase(); }).join(', ') + '. En cada ronda llega una horda con <b>campeones</b>, monstruos grandes que pelean como élites; en plata el primero de cada grupo es élite y en oro llega uno más de cada tipo. En plata y oro el jefe ataca ' + Math.round((1 - G.BOSS_PACE[1]) * 100) + '% y ' + Math.round((1 - G.BOSS_PACE[2]) * 100) + '% más seguido.</p>';
     G.CHAINS.forEach(function (CH, ci) {
       const wd = G.WORLDS[G.chainWorld(ci)], caves = G.CAVE_KEYS.filter(function (k) { return CH.bosses.indexOf(G.CAVES[k].boss) >= 0; }), ids = CH.bosses.concat([CH.final]);
       h += '<h2>' + wd.name + '</h2><h3>Cuevas y artefactos</h3><p>' + img(G.ui_icons.cueva[CH.bosses[0]], 'big') + ' Más largas que un calabozo (' + G.CAVE_ROOMS[0] + ' a ' + G.CAVE_ROOMS[1] + ' salas), con más élites y tres guardias en la boca. Al fondo, el custodio con su escolta: pelea como el élite de su especie y cada tanto llama refuerzos. La primera vez da el artefacto; cada vez, su marca (un trofeo de oro).</p><table class="mt"><tr><th></th><th>Artefacto</th><th>Cueva</th><th>Zona</th><th>Custodio</th><th>Lo pide</th></tr>';
@@ -1194,7 +1193,7 @@
 
   ui.renderHelp = function () {
     const first = !G.started;
-    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.8 · manual</div><div class="mtabs">';
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.9 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'jefes' ? tabJefes() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
       '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') +

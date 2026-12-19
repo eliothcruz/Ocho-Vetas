@@ -388,7 +388,7 @@ G.updateZones = function (dt) {
     if (d.slam && dist < d.range && e.cd <= 0) { e.wind = d.wind; e.sx = P.x; e.sy = P.y; e.sr = d.slam; return; }
     if (d.hatch && e.owner) { // un capullo suelta una cría cada tanto mientras siga en pie
       e.hatchT = (e.hatchT === undefined ? d.hatch[1] * (0.4 + Math.random() * 0.6) : e.hatchT) - dt;
-      if (e.hatchT <= 0) { e.hatchT = d.hatch[1]; if (owned(e.owner) - owned(e.owner, true) < 7) spawnOwned(d.hatch[0], e.x, e.y + 12, e.owner, false, false); }
+      if (e.hatchT <= 0) { e.hatchT = d.hatch[1]; let n = 0; for (const o of G.enemies) if (o.owner === e.owner && !o.dead && o.key === d.hatch[0]) n++; if (n < 9) spawnOwned(d.hatch[0], e.x, e.y + 12, e.owner, false, false); }
     }
     if (d.shot) {
       e.shotT = (e.shotT === undefined ? d.shot[0] * (0.3 + Math.random()) : e.shotT) - dt;
@@ -396,7 +396,21 @@ G.updateZones = function (dt) {
     }
   };
 
-  // Empieza una ronda: se vuelve inmune y saca sus defensas (parts), su horda (wave) o las dos cosas (both).
+  // Llega una horda a la arena. need = hay que vencerla para dejar expuesto al jefe.
+  function spawnWave(e, need) {
+    const M = e.def.mech, A = e.ar, T = G.dun.tier, AR = G.world.arena;
+    if (!M.waves) return;
+    const list = M.waves[A.wave % M.waves.length];
+    let k = 0;
+    A.wave++;
+    for (const w of list) for (let i = 0; i < w[1] + (T === 2 ? 1 : 0); i++) {
+      const a = (k++) * 2.4 + A.cycle;
+      spawnOwned(w[0], AR.x + Math.cos(a) * (AR.R - 44), AR.y + Math.sin(a) * (AR.R - 44), e, T >= 1 && i === 0 && !!G.ENEMIES[w[0]].en, need);
+    }
+  }
+  const mine = function (e, test) { let n = 0; for (const o of G.enemies) if (o.owner === e && !o.dead && test(o)) n++; return n; };
+  const dropMine = function (e, test) { for (const o of G.enemies) if (o.owner === e && !o.dead && test(o)) { o.owner = null; o.noLoot = true; G.killEnemy(o); } e.kids = mine(e, function () { return true; }); };
+  // Estilo 'shield': empieza una ronda. Se vuelve inmune y saca sus defensas (parts), su horda (wave) o las dos cosas (both).
   function arenaRound(e) {
     const M = e.def.mech, A = e.ar, T = G.dun.tier, AR = G.world.arena;
     A.mode = 'shield'; A.chk = 0.4; A.leap = 0;
@@ -407,19 +421,11 @@ G.updateZones = function (dt) {
       const Pd = M.parts, n = Pd.n[T], off = A.cycle * 0.4 + 0.39;
       for (let i = 0; i < n; i++) { const a = off + i / n * 6.283; spawnOwned(Pd.key, AR.x + Math.cos(a) * Pd.rad, AR.y + Math.sin(a) * Pd.rad * 0.92, e, false, true); }
     }
-    if (A.kind !== 'parts') {
-      const list = M.waves[A.wave % M.waves.length];
-      let k = 0;
-      A.wave++;
-      for (const w of list) for (let i = 0; i < w[1] + (T === 2 ? 1 : 0); i++) {
-        const a = (k++) * 2.4 + A.cycle;
-        spawnOwned(w[0], AR.x + Math.cos(a) * (AR.R - 44), AR.y + Math.sin(a) * (AR.R - 44), e, T >= 1 && i === 0 && !!G.ENEMIES[w[0]].en, true);
-      }
-    }
+    if (A.kind !== 'parts') spawnWave(e, true);
     A.cycle++;
   }
   function doKit(e, k, T) {
-    const P = G.P, AR = G.world.arena, n = Array.isArray(k.n) ? k.n[T] : (k.n || 1), mult = e.mult;
+    const P = G.P, AR = G.world.arena, A = e.ar, n = Array.isArray(k.n) ? k.n[T] : (k.n || 1), mult = e.mult;
     if (k.t === 'zones') { // golpes que te persiguen, uno tras otro
       for (let i = 0; i < n; i++) G.addZone({ x: P.x, y: P.y, r: k.r, wait: i * k.gap, track: i > 0, delay: k.delay, dmg: e.dmg * 0.8, mult: mult, c: k.c, pool: k.pool });
     } else if (k.t === 'rain') { // golpes repartidos por toda la arena
@@ -430,7 +436,7 @@ G.updateZones = function (dt) {
       for (let i = 0; i < n; i++) G.enemyShoot(e, off + i / n * 6.283, 1, 0, k.spd, e.dmg * 0.55);
       G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 26, t: 0, dur: 0.3, c: e.def.pc });
     } else if (k.t === 'adds') { // refuerzos que no hace falta vencer
-      if (owned(e) - owned(e, true) >= k.max) return;
+      if (mine(e, function (o) { return !o.need && !o.def.part && !o.def.decoy && o.key !== 'cria'; }) >= k.max) return;
       for (const w of (T >= 1 && k.list2 ? k.list2 : k.list)) for (let i = 0; i < w[1]; i++) { const a = Math.random() * 6.283; spawnOwned(w[0], e.x + Math.cos(a) * 44, e.y + Math.sin(a) * 44, e, false, false); }
     } else if (k.t === 'blink') {
       const a = Math.random() * 6.283, r = 30 + Math.random() * (AR.R - 80);
@@ -439,60 +445,302 @@ G.updateZones = function (dt) {
       G.burst(e.x, e.y - 10, e.def.pc, 14, 70);
     } else if (k.t === 'leap') { // salta hacia donde estás: aviso grande, y cae ahí
       const tx = P.x, ty = P.y;
-      e.wind = 0; e.sr = 0; e.ar.leap = k.delay;
+      e.wind = 0; e.sr = 0; A.leap = k.delay;
       G.addZone({ x: tx, y: ty, r: k.r, delay: k.delay, dmg: e.dmg * 1.2, mult: mult, c: '#ff4628', then: function () { if (!e.dead) { G.burst(e.x, e.y - 8, e.def.pc, 12, 70); e.x = tx; e.y = ty; e.lunge = 0.15; e.cd = 0.8; } } });
+    } else if (k.t === 'breath') { // aliento en línea hacia donde mira; mientras lo escupe no gira
+      A.lock = k.dur;
+      for (let i = 0; i < n; i++) G.addZone({ x: e.x + Math.cos(e.fa) * (34 + i * 24), y: e.y + Math.sin(e.fa) * (34 + i * 24), r: k.r + i, wait: 0.25 + i * 0.12, delay: k.delay, dmg: e.dmg, mult: mult, c: k.c, pool: k.pool });
+      say(e, '¡Aliento!', '#9fe0ff');
+    } else if (k.t === 'tail') { // coletazo a quien se le queda pegado por detrás
+      const a = Math.atan2(P.y - e.y, P.x - e.x);
+      if (Math.cos(a - e.fa) < -0.1 && Math.hypot(P.x - e.x, P.y - e.y) < 64) G.addZone({ x: P.x, y: P.y, r: k.r, delay: k.delay, dmg: e.dmg * 0.9, mult: mult, c: k.c });
     }
   }
-  // El jefe de una arena. Alterna entre protegido (inmune, con defensas u horda en pie) y expuesto (se le puede pegar
-  // durante unos segundos, o hasta que pierda la vida que marca el siguiente corte de G.BOSS_GATES).
+
+  // ---------- el truco de cada jefe de estilo 'duel' ----------
+  // start = al empezar la pelea; reset = al empezar cada ronda; tick = en cada paso; tags = qué ataques del repertorio valen ahora.
+  const GIM = {
+    // Heraldo: cada tanto canaliza una tormenta. Se rompe haciéndole daño a tiempo; si no, cae sobre toda la arena.
+    channel: {
+      start: function (e, A, T) { A.chan = null; A.chT = e.def.mech.chan.every[T] * 0.6; },
+      reset: function (e, A, T) { A.chan = null; A.chT = e.def.mech.chan.every[T] * 0.5; },
+      tick: function (e, A, T, dt) {
+        const C = e.def.mech.chan, AR = G.world.arena;
+        if (!A.chan) {
+          A.chT -= dt;
+          if (A.chT <= 0) { A.chan = { t: C.dur[T], dur: C.dur[T], dealt: 0, need: e.maxHp * C.need[T] }; e.wind = 0; say(e, '¡Canaliza la tormenta!', '#8adcff'); if (G.sfx) G.sfx('rare'); }
+          return;
+        }
+        A.chan.t -= dt;
+        if (A.chan.dealt >= A.chan.need) { // la rompiste
+          A.chan = null; A.chT = C.every[T]; e.stun = 3.5;
+          say(e, '¡Tormenta rota!');
+          G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 60, t: 0, dur: 0.5, c: '#ffd84a' });
+          if (G.sfx) G.sfx('level');
+        } else if (A.chan.t <= 0) { // cayó la tormenta
+          A.chan = null; A.chT = C.every[T];
+          for (let i = 0; i < C.n[T]; i++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (AR.R - 16); G.addZone({ x: AR.x + Math.cos(a) * r, y: AR.y + Math.sin(a) * r, r: 22, wait: Math.random() * 0.9, delay: 0.9, dmg: e.dmg * 1.1, mult: e.mult, c: '#5ac8ff' }); }
+          for (let i = 0; i < 20; i++) G.enemyShoot(e, i / 20 * 6.283, 1, 0, 95, e.dmg * 0.6);
+          e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.04);
+          say(e, '¡Tormenta!', '#ff8a8a');
+          G.shake = Math.max(G.shake, 0.3);
+        }
+      },
+      tags: function (e, A, tags) { if (!A.chan) tags.free = 1; }
+    },
+    // Señor del Yermo: armadura por partes pegada al cuerpo. Mientras quede alguna, casi no le entra el daño.
+    armor: {
+      forge: function (e, A) {
+        dropMine(e, function (o) { return o.att; });
+        A.shN = 0;
+        for (const p of e.def.mech.armor) { const m = spawnOwned(p.key, e.x + p.off[0], e.y + p.off[1], e, false, false); m.att = true; m.attO = p.off; if (p.key !== 'pl_yelmo') A.shN++; }
+        A.armor = e.def.mech.armor.length; A.helm = 1; A.broken = 0; A.chk = 0.3;
+        e.dmg = e.dmg0;
+      },
+      start: function (e, A) { e.dmg0 = e.dmg; GIM.armor.forge(e, A); },
+      reset: function (e, A) { GIM.armor.forge(e, A); say(e, 'Vuelve a forjar su armadura', '#ff8a8a'); },
+      tick: function (e, A, T, dt) {
+        A.chk -= dt;
+        if (A.chk > 0) return;
+        A.chk = 0.15;
+        let n = 0, sh = 0, helm = 0;
+        for (const o of G.enemies) if (o.owner === e && o.att && !o.dead) { n++; if (o.key === 'pl_yelmo') helm = 1; else sh++; }
+        if (n < A.armor) {
+          if (n === 0) { say(e, '¡Sin armadura!'); e.stun = Math.max(e.stun, e.def.mech.stagger || 2); G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 60, t: 0, dur: 0.5, c: '#ffd84a' }); if (G.sfx) G.sfx('level'); }
+          else { say(e, '¡Pieza rota!', '#ffd0a0'); e.stun = Math.max(e.stun, 0.8); }
+        }
+        A.armor = n; A.helm = helm; A.broken = A.shN - sh;
+        e.dmg = e.dmg0 * (1 - 0.18 * A.broken); // cada hombrera rota le quita fuerza
+      },
+      tags: function (e, A, tags) { if (A.helm) tags.helm = 1; }
+    },
+    // Colmena: de sus capullos salen crías que caminan hacia ella y la curan.
+    feed: {
+      grow: function (e, A, T) {
+        const F = e.def.mech.feed, AR = G.world.arena, have = mine(e, function (o) { return o.key === F.key; });
+        for (let i = have; i < F.n[T]; i++) { const a = A.cycle * 0.7 + i / F.n[T] * 6.283; spawnOwned(F.key, AR.x + Math.cos(a) * F.rad, AR.y + Math.sin(a) * F.rad * 0.92, e, false, false); }
+      },
+      start: function (e, A, T) { GIM.feed.grow(e, A, T); A.chk = 0.3; },
+      reset: function (e, A, T) { GIM.feed.grow(e, A, T); say(e, 'Le brotan capullos', '#ff8a8a'); },
+      tick: function (e, A, T, dt) { A.chk -= dt; if (A.chk <= 0) { A.chk = 0.3; A.left = mine(e, function (o) { return o.key === e.def.mech.feed.key; }); } }
+    },
+    // Barquero: alterna entre cuerpo y espectro. Como espectro es intocable y te persigue.
+    shift: {
+      start: function (e, A, T) { A.form = 'solid'; A.formT = 6; A.touch = 0; }, // la primera vez se desvanece pronto
+      reset: function (e, A, T) { A.form = 'solid'; A.formT = 0.01; e.ghostly = false; }, // cada ronda empieza como espectro
+      tick: function (e, A, T, dt, dist) {
+        const S = e.def.mech.shift;
+        A.formT -= dt;
+        if (A.formT <= 0) {
+          if (A.form === 'solid') { A.form = 'ghost'; A.formT = S.ghost[T]; e.inv = true; e.ghostly = true; e.wind = 0; e.sr = 0; e.poison = null; e.burn = null; say(e, 'Se vuelve espectro', '#7affd0'); G.burst(e.x, e.y - 10, '#7affd0', 20, 80); }
+          else { A.form = 'solid'; A.formT = S.solid[T]; e.inv = false; e.ghostly = false; e.stun = e.def.mech.stagger || 1.5; say(e, '¡Tomó cuerpo!'); G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 50, t: 0, dur: 0.5, c: '#ffd84a' }); if (G.sfx) G.sfx('level'); }
+          A.kitT = e.def.mech.kit.map(function (k) { return k.first !== undefined ? k.first : k.every * 0.5; });
+        }
+        if (A.form === 'ghost') { A.touch -= dt; if (dist < 17 && A.touch <= 0) { A.touch = 0.9; G.hurtPlayer(e.dmg * 0.5, e); } }
+      },
+      tags: function (e, A, tags) { tags[A.form] = 1; }
+    },
+    // Sierpe: coraza por delante. Gira para encararte, salvo mientras escupe su aliento.
+    flank: {
+      start: function (e) { e.fa = Math.atan2(G.P.y - e.y, G.P.x - e.x); },
+      reset: function () {},
+      tick: function (e, A, T, dt, dist, dx, dy) {
+        if (!(A.lock > 0)) {
+          const d = Math.atan2(Math.sin(Math.atan2(dy, dx) - e.fa), Math.cos(Math.atan2(dy, dx) - e.fa)), st = e.def.mech.turn[T] * dt;
+          e.fa += G.clamp(d, -st, st);
+        }
+        e.face = Math.cos(e.fa) >= 0 ? 1 : -1;
+      }
+    },
+    // Reina: se divide en reflejos idénticos. Solo una es la verdadera.
+    decoy: {
+      split: function (e, A, T) {
+        const D = e.def.mech.decoy, AR = G.world.arena, n = D.n[T], rot = Math.random() * 6.283, slot = (Math.random() * (n + 1)) | 0;
+        A.decoys = 0; // (para que quitar los viejos no cuente como romperlos)
+        dropMine(e, function (o) { return o.def.decoy; });
+        for (let i = 0; i <= n; i++) {
+          const a = rot + i / (n + 1) * 6.283, x = AR.x + Math.cos(a) * D.rad, y = AR.y + Math.sin(a) * D.rad * 0.9;
+          if (i === slot) { e.x = x; e.y = y; } else spawnOwned(D.key, x, y, e, false, false).shotT = D.shot * (0.4 + Math.random() * 0.6);
+        }
+        A.decoys = n; A.mark = e.hp; A.shotT = D.shot * (0.4 + Math.random() * 0.6); A.chk = 0.2;
+        e.wind = 0; e.sr = 0;
+        say(e, '¿Cuál soy?', '#ff8ad8');
+      },
+      start: function (e, A, T) { GIM.decoy.split(e, A, T); },
+      reset: function (e, A, T) { GIM.decoy.split(e, A, T); },
+      tick: function (e, A, T, dt, dist, dx, dy) {
+        if (!(A.decoys > 0)) return;
+        const D = e.def.mech.decoy, P = G.P;
+        A.shotT -= dt;
+        if (A.shotT <= 0) { A.shotT = D.shot; G.enemyShoot(e, Math.atan2(dy, dx), 1, 0, 150, e.dmg * 0.45); } // dispara igual que sus reflejos
+        A.chk -= dt;
+        if (A.chk > 0 && e.hp >= A.mark - 0.5) return;
+        A.chk = 0.15;
+        const left = mine(e, function (o) { return o.def.decoy; });
+        for (let i = left; i < A.decoys; i++) G.addZone({ x: P.x, y: P.y, r: 20, delay: 0.55, dmg: e.dmg, mult: e.mult, c: '#ff5ad0' }); // rompiste un reflejo: te cuesta un golpe
+        A.decoys = left;
+        if (e.hp < A.mark - 0.5 || left === 0) { // le diste a la verdadera (o ya no quedan reflejos)
+          A.decoys = 0;
+          dropMine(e, function (o) { return o.def.decoy; });
+          e.stun = e.def.mech.stagger || 2.5;
+          say(e, '¡Era la verdadera!');
+          G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 60, t: 0, dur: 0.5, c: '#ffd84a' });
+          if (G.sfx) G.sfx('level');
+        }
+      }
+    }
+  };
+  // Una pieza de armadura pegada al cuerpo de su jefe.
+  AI.attach = function (e) {
+    const b = e.owner;
+    if (!b || b.dead) { e.noLoot = true; G.killEnemy(e); return; }
+    e.x = b.x + e.attO[0]; e.y = b.y + e.attO[1];
+  };
+  // Una cría de la Colmena: no te ataca; camina hacia ella y la cura.
+  AI.feeder = function (e, dt, dist, dx, dy, sp) {
+    const b = e.owner;
+    if (!b || b.dead) { e.noLoot = true; G.killEnemy(e); return; }
+    const bx = b.x - e.x, by = b.y - e.y, d = Math.hypot(bx, by);
+    if (d < b.r + 8) {
+      const v = b.maxHp * b.def.mech.feed.heal[G.dun.tier || 0];
+      b.hp = Math.min(b.maxHp, b.hp + v);
+      G.text(b.x, b.y - 46, '+' + Math.round(v), '#7be07b', true);
+      G.burst(e.x, e.y - 4, '#7be07b', 8, 50);
+      e.noLoot = true; G.killEnemy(e);
+      return;
+    }
+    e.face = bx >= 0 ? 1 : -1;
+    steer(e, Math.atan2(by, bx), sp, dt);
+  };
+  // Un reflejo de la Reina: se queda quieto y dispara como ella.
+  AI.decoy = function (e, dt, dist, dx, dy) {
+    const b = e.owner;
+    if (!b || b.dead) { e.noLoot = true; G.killEnemy(e); return; }
+    e.shotT -= dt;
+    if (e.shotT <= 0) { e.shotT = b.def.mech.decoy.shot; G.enemyShoot(e, Math.atan2(dy, dx), 1, 0, 150, b.dmg * 0.45); }
+  };
+  // Lo que cambia un golpe al cuerpo de un jefe: rompe su canalización, da en su armadura o rebota en su coraza.
+  G.bossHit = function (e, dmg, o) {
+    const A = e.ar, M = e.def.mech, P = G.P;
+    if (A.chan) A.chan.dealt += dmg;
+    const note = function (txt) { if (G.time - (e.blkT || 0) > 0.6) { e.blkT = G.time; G.text(e.x, e.y - 30 - (e.def.scale || 1) * 6, txt, '#cfd8e8'); if (G.sfx) G.sfx('block'); } };
+    if (M.gim === 'armor' && A.armor > 0) { // la pieza del lado desde el que pegas se lleva la mitad del golpe
+      let best = null, bd = 1e9;
+      for (const q of G.enemies) if (q.owner === e && q.att && !q.dead) { const d = Math.hypot(q.x - P.x, q.y + 12 - P.y); if (d < bd) { bd = d; best = q; } }
+      if (best && !o.viaArmor) G.hitEnemy(best, dmg * 0.5, { proc: false, viaArmor: true, c: '#ffd0a0' });
+      note('Armadura');
+      return dmg * 0.12;
+    }
+    if (M.gim === 'flank' && e.stun <= 0 && Math.cos(Math.atan2(P.y - e.y, P.x - e.x) - (e.fa || 0)) > 0.25) { note('Coraza'); return dmg * (e.def.frontGuard || 0.12); }
+    return dmg;
+  };
+  // ¿Se le puede pegar de lleno ahora mismo? Y qué hay que hacer, en palabras (para la barra de arriba).
+  G.bossOpen = function (e) { const A = e.ar || {}; return !e.inv && !(A.armor > 0) && !(A.decoys > 0); };
+  G.bossState = function (e) {
+    const A = e.ar || {}, M = e.def.mech;
+    if (M.style !== 'duel') {
+      const part = M.parts ? G.ENEMIES[M.parts.key].name.toLowerCase() : '';
+      return A.mode === 'open' ? '¡Expuesto! Pégale · ' + Math.max(0, Math.ceil(A.t)) + ' s' : A.kind === 'wave' ? 'Inmune · vence a su horda: quedan ' + (A.left || 0) : A.kind === 'both' ? 'Inmune · rompe sus defensas y vence a su horda: quedan ' + (A.left || 0) : 'Inmune · rompe: ' + (A.left || 0) + ' × ' + part;
+    }
+    if (A.pause > 0) return 'Se rehace · llega su horda';
+    if (M.gim === 'channel') return A.chan ? 'Canaliza una tormenta: hazle daño para romperla · ' + Math.min(99, Math.floor(100 * A.chan.dealt / A.chan.need)) + '% · ' + Math.max(0, Math.ceil(A.chan.t)) + ' s' : 'Pégale · rompe su próxima tormenta';
+    if (M.gim === 'armor') return A.armor > 0 ? 'Armadura: pégale del lado de cada pieza · quedan ' + A.armor : '¡Sin armadura! Pégale';
+    if (M.gim === 'feed') return 'Sus crías la curan: intercéptalas o rompe los capullos · quedan ' + (A.left || 0);
+    if (M.gim === 'shift') return A.form === 'ghost' ? 'Espectro: no se le puede pegar, esquiva · ' + Math.max(0, Math.ceil(A.formT)) + ' s' : 'Tomó cuerpo: pégale · ' + Math.max(0, Math.ceil(A.formT)) + ' s';
+    if (M.gim === 'flank') return A.lock > 0 ? '¡Escupe su aliento! Rodéala' : 'Coraza por delante: pégale de lado o por la espalda';
+    if (M.gim === 'decoy') return A.decoys > 0 ? 'Solo una es la verdadera · reflejos: ' + A.decoys : 'Pégale antes de que vuelva a dividirse';
+    return '';
+  };
+
+  // El jefe de una arena. Su vida no baja del siguiente corte de G.BOSS_GATES hasta que empieza la ronda que sigue.
+  // 'shield' (Madre de Raíces, Caudillo): alterna entre protegido (inmune, con defensas u horda en pie) y expuesto.
+  // 'duel' (los demás): siempre se le puede pegar, salvo unos segundos entre rondas; cada uno tiene su truco (GIM).
   AI.arena = function (e, dt, dist, dx, dy, sp) {
     const M = e.def.mech, AR = G.world.arena;
     if (!AR || !G.dun) { AI.brute(e, dt, dist, dx, dy, sp); return; }
-    const T = G.dun.tier || 0, gates = G.BOSS_GATES[T];
+    const T = G.dun.tier || 0, gates = G.BOSS_GATES[T], duel = M.style === 'duel', gim = duel ? GIM[M.gim] : null;
+    const kit0 = function (f) { return M.kit.map(function (k) { return k.first !== undefined ? k.first : k.every * f; }); };
     let A = e.ar;
-    if (!A) { A = e.ar = { cycle: 0, wave: 0, round: 0, mode: '', t: 0, chk: 0, kitT: [], left: 0, leap: 0 }; arenaRound(e); }
-    if (A.mode === 'shield') {
-      A.chk -= dt;
-      if (A.chk <= 0) {
-        A.chk = 0.2; A.left = owned(e, true);
-        if (A.left === 0) { // quedó expuesto
-          A.mode = 'open'; A.t = M.open[T];
-          e.inv = false; e.floor = A.round < gates.length ? e.maxHp * gates[A.round] : 0;
-          e.wind = 0; e.sr = 0;
-          if (M.stagger) e.stun = M.stagger;
-          A.kitT = M.kit.map(function (k) { return k.first !== undefined ? k.first : k.every * 0.5; });
-          say(e, '¡Ahora!');
-          G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 60, t: 0, dur: 0.5, c: '#ffd84a' });
-          if (G.sfx) G.sfx('level');
+    if (!A) {
+      A = e.ar = { cycle: 0, wave: 0, round: 0, mode: '', t: 0, chk: 0, kitT: [], left: 0, leap: 0, pause: 0, lock: 0 };
+      if (duel) { A.mode = 'duel'; e.inv = false; e.floor = gates.length ? e.maxHp * gates[0] : 0; A.kitT = kit0(0.7); A.hordeT = 6; gim.start(e, A, T); }
+      else arenaRound(e);
+    }
+    const tags = { any: 1 };
+    let hunting = false;
+    if (duel) {
+      if (A.pause > 0) { // entre rondas se rehace: inmune unos segundos mientras llega su horda
+        A.pause -= dt;
+        if (A.pause <= 0) { e.inv = false; e.floor = A.round < gates.length ? e.maxHp * gates[A.round] : 0; A.kitT = kit0(0.5); gim.reset(e, A, T); }
+        return;
+      }
+      if (A.hordeT > 0) { A.hordeT -= dt; if (A.hordeT <= 0) { spawnWave(e, false); say(e, '¡A mí!', '#ff8a8a'); } }
+      if (e.floor > 0 && e.hp <= e.floor + 0.5) { // perdió la vida de esta ronda
+        A.round++; A.cycle++; A.pause = M.pause || 3; A.chan = null; A.lock = 0; A.leap = 0;
+        e.inv = true; e.ghostly = false; e.wind = 0; e.sr = 0; e.poison = null; e.burn = null;
+        say(e, '¡Se rehace!', '#ff8a8a');
+        G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 70, t: 0, dur: 0.5, c: e.def.pc });
+        spawnWave(e, false);
+        return;
+      }
+      gim.tick(e, A, T, dt, dist, dx, dy, sp);
+      if (e.stun > 0 || e.dead) return;
+      if (gim.tags) gim.tags(e, A, tags);
+      const ghost = M.gim === 'shift' && A.form === 'ghost', posing = M.gim === 'decoy' && A.decoys > 0;
+      hunting = M.move === 'hunt' && !ghost && !posing;
+      if (A.lock > 0) A.lock -= dt;
+      else if (M.move === 'float' && !A.chan) { // se mantiene a distancia y te rodea
+        const a = Math.atan2(dy, dx);
+        if (dist < 75) steer(e, a + Math.PI, sp, dt); else if (dist > 150) steer(e, a, sp, dt);
+        else { if (Math.random() < dt * 0.4) e.strafe *= -1; steer(e, a + e.strafe * Math.PI / 2, sp * 0.6, dt); }
+      } else if (M.move === 'turn') { if (dist > 64) steer(e, Math.atan2(dy, dx), sp * 0.7, dt); }
+      else if (ghost) steer(e, Math.atan2(dy, dx), sp * 1.3, dt); // el espectro te persigue
+    } else {
+      if (A.mode === 'shield') {
+        A.chk -= dt;
+        if (A.chk <= 0) {
+          A.chk = 0.2; A.left = owned(e, true);
+          if (A.left === 0) { // quedó expuesto
+            A.mode = 'open'; A.t = M.open[T];
+            e.inv = false; e.floor = A.round < gates.length ? e.maxHp * gates[A.round] : 0;
+            e.wind = 0; e.sr = 0;
+            if (M.stagger) e.stun = M.stagger;
+            A.kitT = kit0(0.5);
+            say(e, '¡Ahora!');
+            G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 60, t: 0, dur: 0.5, c: '#ffd84a' });
+            if (G.sfx) G.sfx('level');
+            return;
+          }
+        }
+      } else {
+        A.t -= dt;
+        const gate = e.floor > 0 && e.hp <= e.floor + 0.5;
+        if (gate || A.t <= 0) {
+          if (gate) A.round++;
+          arenaRound(e);
+          say(e, A.kind === 'wave' ? '¡A mí, mi horda!' : 'Se protege', '#ff8a8a');
+          G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 70, t: 0, dur: 0.5, c: e.def.pc });
           return;
         }
       }
-    } else {
-      A.t -= dt;
-      const gate = e.floor > 0 && e.hp <= e.floor + 0.5;
-      if (gate || A.t <= 0) {
-        if (gate) A.round++;
-        arenaRound(e);
-        say(e, A.kind === 'wave' ? '¡A mí, mi horda!' : 'Se protege', '#ff8a8a');
-        G.fx.push({ type: 'ring', x: e.x, y: e.y - 6, r: 70, t: 0, dur: 0.5, c: e.def.pc });
-        return;
+      const open = A.mode === 'open';
+      tags[A.mode] = 1;
+      if (!open && A.kind === 'wave') tags.wave = 1;
+      hunting = M.move === 'hunt' ? (open || A.kind !== 'wave') : M.move === 'throne' ? open : false;
+      if (M.move === 'float') {
+        const a = Math.atan2(dy, dx), keep = open ? 70 : 110;
+        if (dist < keep * 0.7) steer(e, a + Math.PI, sp, dt); else if (dist > keep * 1.4) steer(e, a, sp, dt);
+        else { if (Math.random() < dt * 0.4) e.strafe *= -1; steer(e, a + e.strafe * Math.PI / 2, sp * 0.6, dt); }
+      } else if (M.move !== 'fixed' && !hunting) { // vuelve a su sitio (el trono, o el centro)
+        const hx = M.move === 'throne' ? e.hx : AR.x, hy = M.move === 'throne' ? e.hy : AR.y;
+        if (Math.hypot(hx - e.x, hy - e.y) > 6) steer(e, Math.atan2(hy - e.y, hx - e.x), sp * 2, dt);
+        e.wind = 0; e.sr = 0;
       }
     }
-    const open = A.mode === 'open';
-    const hunting = M.move === 'hunt' ? (open || A.kind !== 'wave') : M.move === 'throne' ? open : false;
-    if (M.move === 'float') { // se mantiene a distancia y te rodea
-      const a = Math.atan2(dy, dx), keep = open ? 70 : 110;
-      if (dist < keep * 0.7) steer(e, a + Math.PI, sp, dt); else if (dist > keep * 1.4) steer(e, a, sp, dt);
-      else { if (Math.random() < dt * 0.4) e.strafe *= -1; steer(e, a + e.strafe * Math.PI / 2, sp * 0.6, dt); }
-    } else if (M.move !== 'fixed' && !hunting) { // vuelve a su sitio (el trono, o el centro)
-      const hx = M.move === 'throne' ? e.hx : AR.x, hy = M.move === 'throne' ? e.hy : AR.y;
-      if (Math.hypot(hx - e.x, hy - e.y) > 6) steer(e, Math.atan2(hy - e.y, hx - e.x), sp * 2, dt);
-      e.wind = 0; e.sr = 0;
-    }
-    for (let i = 0; i < M.kit.length; i++) {
+    if (hunting) tags.hunt = 1;
+    for (let i = 0; i < M.kit.length; i++) { // su repertorio de ataques
       const k = M.kit[i];
-      if ((k.tier || 0) > T) continue;
-      if (!(k.on === 'any' || k.on === A.mode || (k.on === 'hunt' && hunting) || (k.on === 'wave' && !open && A.kind === 'wave'))) continue;
+      if ((k.tier || 0) > T || !tags[k.on]) continue;
       A.kitT[i] -= dt;
       if (A.kitT[i] > 0) continue;
       A.kitT[i] = k.every * G.BOSS_PACE[T] * (0.85 + Math.random() * 0.3);

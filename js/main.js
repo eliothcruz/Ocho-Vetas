@@ -341,6 +341,12 @@
   }
 
   function drawEnemy(e) {
+    if (e.att) { // una pieza de armadura pegada al cuerpo de su jefe
+      const st = G.spr.en[e.key], im = e.flash > 0 ? st.w : st.f[((G.time * 4) | 0) & 1];
+      ctx.drawImage(im, Math.round(e.x - im.width / 2), Math.round(e.y - im.height / 2));
+      e.top = e.y - im.height / 2; e.sc = 0.7;
+      return;
+    }
     const d = e.def, sc = (d.scale || 1) * (e.elite ? 1.15 : 1) * (e.mythic ? 1.2 : e.den ? 1.1 : 1);
     const set = G.spr.en[e.key + (e.mythic ? '_m' : e.den ? '_d' : e.elite && d.en ? '_e' : '')], held = e.elite && d.heldE ? d.heldE : d.held;
     if (e.mythic) { // una bestia mítica brilla
@@ -348,8 +354,8 @@
       ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, e.r + 5 + Math.sin(G.time * 6), (e.r + 5) * 0.45, 0, 0, 6.283); ctx.stroke();
       light(e.x, e.y - 6, 46, 6, 0.9, 0.7);
     }
-    if (e.elite || d.boss) { // aura
-      ctx.strokeStyle = d.boss ? 'rgba(255,106,42,0.8)' : 'rgba(255,216,74,0.8)'; ctx.lineWidth = 1;
+    if (e.elite || d.boss || d.decoy) { // aura
+      ctx.strokeStyle = d.boss || d.decoy ? 'rgba(255,106,42,0.8)' : 'rgba(255,216,74,0.8)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, e.r + 4 + Math.sin(G.time * 5), (e.r + 4) * 0.45, 0, 0, 6.283); ctx.stroke();
     }
     const moving = e.aggro || e.returning || Math.hypot(e.tx - e.x, e.ty - e.y) > 3;
@@ -358,6 +364,8 @@
     if (e.wind > 0) squash *= 0.92;
     if (e.lunge > 0) ox = e.face * 3;
     if (d.ghost) ctx.globalAlpha = 0.82;
+    if (e.ghostly) ctx.globalAlpha = 0.38;                                              // el Barquero en forma de espectro
+    if (d.decoy) ctx.globalAlpha = 0.84 + 0.14 * Math.sin(G.time * 9 + e.hx);            // un reflejo de la Reina titila apenas
     let dir = 'down', pose = null;
     if (e.aggro) dir = dirOf(G.P.x - e.x, G.P.y - e.y); else if (moving) dir = dirOf(e.tx - e.x, e.ty - e.y);
     if (held && !(e.frozen && e.stun > 0)) pose = enemyPose(e, sc);
@@ -376,19 +384,29 @@
     if (e.burn) { ctx.fillStyle = (G.time * 12 | 0) & 1 ? '#ff7a1a' : '#ffd84a'; ctx.fillRect(Math.round(e.x - 3 + Math.sin(G.time * 20) * 2), Math.round(top + 1), 2, 3); ctx.fillRect(Math.round(e.x + 2), Math.round(top + 4 + Math.cos(G.time * 17) * 2), 2, 2); light(e.x, e.y - 6, 22, 0, 0.5); }
     if (e.poison) { ctx.fillStyle = '#7be07b'; ctx.fillRect(Math.round(e.x + 3), Math.round(top + 2 + ((G.time * 14) % 6)), 2, 2); ctx.fillRect(Math.round(e.x - 5), Math.round(top + 5 + ((G.time * 11) % 5)), 1, 2); }
     if (e.slow > 0 && !e.frozen) { ctx.fillStyle = '#9fe0ff'; ctx.fillRect(Math.round(e.x - 2), Math.round(e.y + 5), 4, 1); }
-    if (e.inv) { // protegido: una burbuja alrededor
+    if (d.frontGuard && e.fa !== undefined && e.stun <= 0) { // la coraza de la Sierpe: un arco hacia donde mira
+      ctx.strokeStyle = 'rgba(200,240,255,' + (0.6 + 0.2 * Math.sin(G.time * 5)) + ')'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(e.x, e.y - 8, e.r + 14, e.fa - 1.25, e.fa + 1.25); ctx.stroke();
+    }
+    if (e.inv && !e.ghostly) { // protegido: una burbuja alrededor
       ctx.strokeStyle = 'rgba(170,225,255,' + (0.55 + 0.25 * Math.sin(G.time * 6)) + ')'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.ellipse(e.x, e.y + 6 - h / 2, e.r + 10, h / 2 + 4, 0, 0, 6.283); ctx.stroke();
     }
     if (d.part) light(e.x, e.y - 8, 30, 3, 0.5);
-    if (d.boss) light(e.x, e.y - 10, 90, 2, 0.8, 0.5);
+    if (d.boss || d.decoy) light(e.x, e.y - 10, 90, 2, 0.8, 0.5);
     else if (d.ghost) light(e.x, e.y - 8, 26, 4, 0.5);
   }
   // Barra de vida, nombre y aviso de ataque: se dibujan después de la luz para que siempre se lean.
   function drawEnemyInfo(e) {
     const d = e.def, top = e.top;
     if (top === undefined) return;
-    const show = (e.aggro || e.hp < e.maxHp) && !d.arena, by = Math.round(top - 5); // el jefe de una arena lleva su barra grande arriba
+    if (e.ar && e.ar.chan) { // canalización del Heraldo: el aro se vacía con el tiempo y se llena de verde con tu daño
+      const ch = e.ar.chan, cy = e.y - 12;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(13,11,18,0.7)'; ctx.beginPath(); ctx.arc(e.x, cy, 30, 0, 6.283); ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#8adcff'; ctx.beginPath(); ctx.arc(e.x, cy, 30, -1.571, -1.571 + 6.283 * Math.max(0, ch.t / ch.dur)); ctx.stroke();
+      ctx.strokeStyle = '#7be07b'; ctx.beginPath(); ctx.arc(e.x, cy, 26, -1.571, -1.571 + 6.283 * Math.min(1, ch.dealt / ch.need)); ctx.stroke();
+    }
+    const show = (e.aggro || e.hp < e.maxHp) && !d.arena && !d.decoy, by = Math.round(top - 5); // el jefe de una arena lleva su barra grande arriba
     if (show) {
       const bw = Math.round(14 * e.sc), bx = Math.round(e.x - bw / 2);
       ctx.fillStyle = '#1a1420'; ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
@@ -624,10 +642,10 @@
     // suelo, bordes entre suelos y adornos
     const x0 = Math.max(0, Math.floor(cx / 16) - 1), x1 = Math.min(W - 1, Math.floor((cx + vw) / 16) + 1);
     const y0 = Math.max(0, Math.floor(cy / 16)), y1 = Math.min(W - 1, Math.floor((cy + vh) / 16) + 3);
-    const af = (G.time * 1.6) | 0, fam = G.GFAM, pr = G.GPRIO, T = G.GT;
+    const af = (G.time * 1.6) | 0, fam = G.GFAM, pr = G.GPRIO, T = G.GT, cpal = G.campPal();
     drawList.length = 0;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const i = y * W + x, g = w.g[i], set = S.ground[g], px = x * 16, py = y * 16;
+      const i = y * W + x, g = w.g[i], set = g === T.PLAZA && S.plazaT && w.lv[i] === 0 ? S.plazaT[cpal] : S.ground[g], px = x * 16, py = y * 16;
       ctx.drawImage(G.GANIM[g] ? set[(af + x + y) & 1] : set[w.v[i]], px, py);
       const f = fam[g], p = pr[g], ev = (x + y) & 1;
       let n;
@@ -711,7 +729,7 @@
     if (G.ally) drawList.push({ y: G.ally.y + 5, k: 7 });
     for (const c of G.chests) if (inView(c, 20)) drawList.push({ y: c.y + 4, k: 2, ref: c });
     for (const n of G.npcs) if (inView(n, 20)) drawList.push({ y: n.y + 5, k: 3, ref: n });
-    for (const e of G.active) if (!e.dead && inView(e, 50)) drawList.push({ y: e.y + 5, k: 4, ref: e }); else e.top = undefined;
+    for (const e of G.active) if (!e.dead && inView(e, 50)) drawList.push({ y: (e.att && e.owner ? e.owner.y + 1 : e.y) + 5, k: 4, ref: e }); else e.top = undefined;
     drawList.push({ y: P.y + 5, k: 5 });
     drawList.sort(function (a, b) { return a.y - b.y; });
     for (const d of drawList) {
@@ -721,8 +739,10 @@
           const p = d.ref;
           let s = S.prop[p.k];
           // edificios que cambian al mejorarlos
-          if (p.k === 'forge') s = s[G.build.fragua]; else if (p.k === 'stall') s = s[G.build.mercado]; else if (p.k === 'taberna') s = s[G.build.taberna];
-          else if (p.k === 'house') s = s[G.clamp(G.home.casa, 1, 3) - 1]; else if (p.k === 'torre') s = s[G.build.torres - 1];
+          if (p.k === 'forge') s = s[G.build.fragua]; else if (p.k === 'stall') s = s[G.build.mercado]; else if (p.k === 'taberna') s = s[G.build.taberna][cpal];
+          else if (p.k === 'house') s = s[G.clamp(G.home.casa, 1, 3) - 1][cpal]; else if (p.k === 'torre') s = s[G.build.torres - 1];
+          else if (p.k === 'puesto2' || p.k === 'puesto3') s = s[G.build.mercado];
+          else if (p.cp && S.campT[p.k]) s = S.campT[p.k][cpal];
           const img = p.k === 'hall' ? s[G.hallTier()] : p.k === 'wayfire' && p.zone && !(G.codex.ways || {})[p.id] ? S.prop.wayfireOff : p.k === 'altar' && G.time < p.ready ? S.prop.altarOff : Array.isArray(s) ? s[((G.time * 7 + p.x) | 0) % s.length] : s;
           if (p.k !== 'bench' && p.k !== 'banner' && p.k !== 'bannerB' && p.k !== 'torch' && p.k !== 'huerto') ctx.drawImage(S.shadow, Math.round(p.x - img.width * 0.55), Math.round(p.y - 5), Math.round(img.width * 1.1), 8); ctx.drawImage(img, Math.round(p.x - img.width / 2), Math.round(p.y - img.height));
           if (p.k === 'trofeos') { // las cabezas de los jefes que has vencido, con el color de la mejor dificultad

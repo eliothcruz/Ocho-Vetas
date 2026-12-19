@@ -208,11 +208,14 @@ G.genWorld = function (Wd) {
   for (const q of props) if (q.k === 'bannerB' && Math.hypot(q.tx - tav.tx - 0.5, q.ty - tav.ty) < 3.2) q.hideIf = 'taberna'; // el estandarte que le quedaría encima se quita al construirla
   // al crecer, los edificios suman cosas a su alrededor (need = edificio y escalón desde el que se ven)
   place('puesto2', SM + 0.42, 8.3, { half: true }).need = ['mercado', 1];
+  props.push({ k: 'puesto3', x: (stall.tx - 2) * 16 + 16, y: (stall.ty - 1) * 16 + 16, tx: stall.tx - 2, ty: stall.ty - 1, need: ['mercado', 2] });
+  props.push({ k: 'cajas', x: (stall.tx + 4) * 16 + 8, y: (stall.ty + 1) * 16 + 16, tx: stall.tx + 4, ty: stall.ty + 1, need: ['mercado', 2] });
   props.push({ k: 'carreta', x: (stall.tx + 3) * 16 + 8, y: (stall.ty - 2) * 16 + 16, tx: stall.tx + 3, ty: stall.ty - 2, need: ['mercado', 3] }); // la carreta, a un lado del mercado, donde no la tape
   place('armero', SF + 0.44, 8.3).need = ['fragua', 2];
   place('terraza', SM - 0.78, 6.3, { half: true }).need = ['taberna', 2];
   const rack2 = place('trofeos', SN + 0.42, 4.3, { half: true }); // la percha de las cabezas del Reverso: aparece con la primera
   rack2.act = 'troph'; rack2.label = 'Tablero de jefes'; rack2.chain = 1;
+  for (const q of props) if (Math.hypot(q.tx - c, q.ty - c) < 13.5) q.cp = 1; // piezas del campamento: toman el material de su nivel
   } else { // el otro mundo: un claro con el portal de regreso y una fogata de viajero ya encendida
     o[(ct - 2) * W + ct] = 0;
     props.push({ k: 'portal', x: ct * 16 + 8, y: (ct - 2) * 16 + 16, tx: ct, ty: ct - 2, act: 'portal', label: 'Volver por el portal', light: { r: 70, c: 3, a: 1, dy: -12 } });

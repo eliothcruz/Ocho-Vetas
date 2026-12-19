@@ -208,6 +208,23 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.9 — Cada jefe distinto y el campamento entero cambia (2026-12-19)
+
+Pedido del usuario al ver la 1.8: "no quiero que todo se vea tan igual" (todos los jefes eran "rompe lo que tiene al lado y luego pégale") y más cambio visible en el campamento, "hasta la forma de las banderas, las sillas, el fuego".
+
+- **Una mecánica por jefe.** Dos estilos en `AI.arena`: `shield` (inmune hasta romper defensas u horda) y `duel` (siempre se le puede pegar; cada uno con su truco, `gim`).
+  - Madre de Raíces: raíces que vuelven a crecer (como estaba).
+  - Heraldo de la Tormenta: canaliza una tormenta; se rompe haciéndole daño a tiempo.
+  - Caudillo de la Horda: oleadas desde su trono (como estaba).
+  - Señor del Yermo: armadura por partes pegada al cuerpo (dos hombreras y el yelmo); cada pieza rota lo debilita.
+  - Colmena Carmesí: sus crías caminan hacia ella y la curan; se interceptan o se rompen los capullos.
+  - Barquero de la Marisma: alterna entre cuerpo y espectro intocable que te persigue.
+  - Sierpe del Glaciar: coraza por delante; se le pega de lado o por la espalda, sobre todo mientras escupe su aliento.
+  - Reina del Reverso: se divide en reflejos idénticos; hay que encontrar a la verdadera.
+- En los jefes `duel` las hordas de campeones llegan al empezar y en cada corte de vida, sin volverlo inmune.
+- **Campamento:** el material sale del nivel (`G.campPal`: madera, madera reforzada, piedra, piedra con tejado azul, obsidiana) y lo siguen el piso de la plaza, bancas, estandartes, fogata, antorchas, jardineras, pozo, establo, tu casa, el ayuntamiento y la taberna. El mercado suma un puesto, luego otro y cajas, además de la carreta.
+- Sin balancear a mano: en oro, con el equipo de `?prueba=3`, el programa de prueba muere muchísimas veces en los jefes de El Reverso.
+
 ## Qué cambió en la versión 1.8 — El Reverso y jefes más duros (2026-12-19)
 
 Pedido del usuario tras probar la 1.7: que fragua, mercado y taberna sigan la paleta de la muralla y crezcan de verdad; cambiar a la jefa planta ("no me gustó su diseño en absoluto"); jefes más difíciles ("lo intenté en oro y estaba bien sencillo... salieron 2 hordas... que sean monstruos grandotes que me pongan a competir"); y la cadena de jefes en El Reverso.
