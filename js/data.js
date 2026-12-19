@@ -315,23 +315,60 @@ G.HARVEST_OBJ = { 1: ['madera', 3, 1, 1, 'Talar'], 3: ['madera', 3, 1, 1, 'Talar
 G.HARVEST_DECO = { 5: ['bayas', 1, 1, 1, 'Recoger'], 4: ['hongos', 1, 1, 1, 'Recoger'], 12: ['hongos', 1, 1, 1, 'Recoger'] };
 G.REGROW = 300; // segundos para que vuelva a crecer lo recolectado
 
+// ---------- Consumibles: lo que se cocina se guarda (no ocupa mochila) y se usa desde la barra de abajo ----------
+// ic = [forma del icono, color]. Efecto: buff + t (segundos), heal (fracción de tu vida), y para lanzar, en un radio r:
+// blast (golpe de tu arma × tanto, y prende fuego), freeze (segundos congelados) o snare (segundos enredados).
+G.CONS = {
+  granpocion: { name: 'Gran poción', desc: 'Cura toda tu vida.', ic: ['flask', '#5aff8a'], heal: 1 },
+  tonico:     { name: 'Tónico de furia', desc: '+25% de daño durante 3 minutos.', ic: ['flask', '#ff5a3a'], buff: 'furia', t: 180 },
+  brebaje:    { name: 'Brebaje de brasa', desc: '+20% de probabilidad de crítico durante 3 minutos.', ic: ['flask', '#ff9a2a'], buff: 'brasa', t: 180 },
+  aceite:     { name: 'Aceite de filo', desc: '+20% de velocidad de ataque durante 3 minutos.', ic: ['vial', '#d8d8e8'], buff: 'filo', t: 180 },
+  infusion:   { name: 'Infusión de escarcha', desc: 'Te curas 2.5% de tu vida por segundo durante 2 minutos.', ic: ['cup', '#7fe0d0'], buff: 'savia', t: 120 },
+  vino:       { name: 'Vino de sangre', desc: '+8% de robo de vida durante 3 minutos.', ic: ['cup', '#c82a4a'], buff: 'sangre', t: 180 },
+  te:         { name: 'Té de la fortuna', desc: '+40 de suerte durante 5 minutos: mejor botín.', ic: ['cup', '#f2c230'], buff: 'fortuna', t: 300 },
+  unguento:   { name: 'Ungüento de espinas', desc: 'Durante 3 minutos, quien te pega recibe un golpe de tu arma.', ic: ['jar', '#6ac05a'], buff: 'espinas', t: 180 },
+  elixir:     { name: 'Elixir lunar', desc: 'Segunda vida: si caes en los próximos 10 minutos, te levantas una vez con la mitad de la vida.', ic: ['vial', '#c8b0ff'], buff: 'fenix', t: 600 },
+  caldo:      { name: 'Caldo del viajero', desc: '+20% de velocidad durante 3 minutos.', ic: ['bowl', '#7fd8f0'], buff: 'viento', t: 180 },
+  estofado:   { name: 'Estofado de roble', desc: 'Recibes 25% menos daño durante 3 minutos.', ic: ['bowl', '#c8904a'], buff: 'roble', t: 180 },
+  pan:        { name: 'Pan de gigante', desc: '+30% de vida máxima durante 5 minutos, y cura un tercio de tu vida.', ic: ['bread', '#e0a850'], buff: 'gigante', t: 300, heal: 0.33 },
+  bomba:      { name: 'Bomba de escarcha', desc: 'Congela 3 segundos a los enemigos que tengas cerca (1 segundo a los jefes).', ic: ['bomb', '#8fd8ff'], freeze: 3, r: 90 },
+  frasco:     { name: 'Frasco de fuego', desc: 'Estalla a tu alrededor: cinco golpes de tu arma a cada enemigo cercano, y los prende.', ic: ['bomb', '#ff6a2a'], blast: 5, r: 80 },
+  zarzas:     { name: 'Saco de zarzas', desc: 'Enreda 6 segundos a los enemigos cercanos: se mueven a la mitad.', ic: ['sack', '#6ac05a'], snare: 6, r: 110 }
+};
+G.cons = {};                       // cuántos traes de cada uno
+G.bar = [null, null, null, null];  // qué va en cada casilla de la barra
+G.BAR_N = 4;
+
 // ---------- Recetas (se hacen en tu casa) ----------
-// give: potions, mat (recurso), buff (efecto temporal) o item (objeto al azar de esa clase).
-G.RECIPES = [
-  { id: 'pocion', name: 'Poción', desc: 'Cura el 40% de tu vida.', cost: { hongos: 3, bayas: 2 }, give: { potions: 1 } },
-  { id: 'lote', name: 'Lote de pociones', desc: 'Tres pociones de una vez.', cost: { trigo: 3, hongos: 3, bayas: 2 }, give: { potions: 3 } },
-  { id: 'manjar', name: 'Manjar', desc: 'Comida irresistible: duplica la probabilidad de domar y es lo único que aceptan las bestias míticas.', cost: { bayas: 3, carne: 2, hongos: 2 }, give: { mat: 'manjar' } },
-  { id: 'tonico', name: 'Tónico de furia', desc: '+25% de daño durante 3 minutos.', cost: { hongos: 2, cristal: 1 }, give: { buff: 'furia', t: 180 } },
-  { id: 'caldo', name: 'Caldo del viajero', desc: '+20% de velocidad durante 3 minutos.', cost: { carne: 2, bayas: 2 }, give: { buff: 'viento', t: 180 } },
-  { id: 'estofado', name: 'Estofado de roble', desc: 'Recibes 25% menos daño durante 3 minutos.', cost: { trigo: 3, carne: 2 }, give: { buff: 'roble', t: 180 } },
-  { id: 'brebaje', name: 'Brebaje de brasa', desc: '+20% de probabilidad de crítico durante 3 minutos.', cost: { flor: 2, hongos: 2 }, give: { buff: 'brasa', t: 180 } },
-  { id: 'infusion', name: 'Infusión de escarcha', desc: 'Te curas 2.5% de tu vida por segundo durante 2 minutos.', cost: { menta: 2, bayas: 3 }, give: { buff: 'savia', t: 120 } },
-  { id: 'elixir', name: 'Elixir lunar', desc: 'Segunda vida: si caes en los próximos 10 minutos, te levantas una vez con la mitad de la vida.', cost: { loto: 1, cristal: 3, manjar: 1 }, give: { buff: 'fenix', t: 600 } },
-  { id: 'arma', name: 'Forjar un arma', desc: 'Un arma al azar del nivel de la zona más lejana a la que has llegado.', cost: { madera: 8, piedra: 8 }, give: { item: 'wpn' } },
-  { id: 'armadura', name: 'Forjar una armadura', desc: 'Una pieza de armadura al azar de ese mismo nivel.', cost: { madera: 4, piedra: 12 }, give: { item: 'arm' } },
-  { id: 'joya', name: 'Tallar una joya', desc: 'Un anillo, amuleto o talismán, al menos Poco común.', cost: { cristal: 6, piedra: 6 }, give: { item: 'acc', minRar: 1 } }
-];
-// Efectos temporales.
+// give: potions, mat (recurso), cons (consumible que se guarda) o item (objeto al azar de esa clase). grp = sección (G.RECIPE_GRPS).
+(function () {
+  const C = function (id, grp, cost) { return { id: id, grp: grp, name: G.CONS[id].name, desc: G.CONS[id].desc, cost: cost, give: { cons: id } }; };
+  G.RECIPES = [
+    { id: 'pocion', grp: 0, name: 'Poción', desc: 'Cura el 40% de tu vida.', cost: { hongos: 3, bayas: 2 }, give: { potions: 1 } },
+    { id: 'lote', grp: 0, name: 'Lote de pociones', desc: 'Tres pociones de una vez.', cost: { trigo: 3, hongos: 3, bayas: 2 }, give: { potions: 3 } },
+    C('granpocion', 0, { hongos: 4, trigo: 2, menta: 1 }),
+    C('tonico', 0, { hongos: 2, cristal: 1 }),
+    C('brebaje', 0, { flor: 2, hongos: 2 }),
+    C('aceite', 0, { flor: 1, piedra: 4 }),
+    C('infusion', 0, { menta: 2, bayas: 3 }),
+    C('vino', 0, { bayas: 4, flor: 1 }),
+    C('te', 0, { menta: 1, bayas: 3, cristal: 1 }),
+    C('unguento', 0, { menta: 1, hongos: 3 }),
+    C('elixir', 0, { loto: 1, cristal: 3, manjar: 1 }),
+    { id: 'manjar', grp: 1, name: 'Manjar', desc: 'Comida irresistible: duplica la probabilidad de domar y es lo único que aceptan las bestias míticas.', cost: { bayas: 3, carne: 2, hongos: 2 }, give: { mat: 'manjar' } },
+    C('caldo', 1, { carne: 2, bayas: 2 }),
+    C('estofado', 1, { trigo: 3, carne: 2 }),
+    C('pan', 1, { trigo: 4, carne: 2 }),
+    C('bomba', 2, { menta: 2, cristal: 1 }),
+    C('frasco', 2, { flor: 2, cristal: 1 }),
+    C('zarzas', 2, { trigo: 2, hongos: 2 }),
+    { id: 'arma', grp: 3, name: 'Forjar un arma', desc: 'Un arma al azar del nivel de la zona más lejana a la que has llegado.', cost: { madera: 8, piedra: 8 }, give: { item: 'wpn' } },
+    { id: 'armadura', grp: 3, name: 'Forjar una armadura', desc: 'Una pieza de armadura al azar de ese mismo nivel.', cost: { madera: 4, piedra: 12 }, give: { item: 'arm' } },
+    { id: 'joya', grp: 3, name: 'Tallar una joya', desc: 'Un anillo, amuleto o talismán, al menos Poco común.', cost: { cristal: 6, piedra: 6 }, give: { item: 'acc', minRar: 1 } }
+  ];
+})();
+G.RECIPE_GRPS = ['Pociones y tónicos', 'Comida', 'Para lanzar', 'Forja'];
+// Efectos temporales. st = estadísticas que cambia mientras dura (se suman en G.calcStats).
 G.BUFFS = {
   furia:     { name: 'Furia', desc: '+25% de daño', c: '#ff6a4a' },
   viento:    { name: 'Viento', desc: '+20% de velocidad', c: '#7fd8f0' },
@@ -340,7 +377,12 @@ G.BUFFS = {
   roble:     { name: 'Piel de roble', desc: 'recibes 25% menos daño', c: '#c8a070' },
   brasa:     { name: 'Brasa', desc: '+20% de probabilidad de crítico', c: '#ff8a3a' },
   savia:     { name: 'Savia', desc: 'te curas 2.5% por segundo', c: '#7fe0d0' },
-  fenix:     { name: 'Segunda vida', desc: 'si caes, te levantas una vez con la mitad de la vida', c: '#c8b0ff' }
+  fenix:     { name: 'Segunda vida', desc: 'si caes, te levantas una vez con la mitad de la vida', c: '#c8b0ff' },
+  gigante:   { name: 'Gigante', desc: '+30% de vida máxima', c: '#e0a850', st: { hpPct: 30 } },
+  sangre:    { name: 'Sangre', desc: '+8% de robo de vida', c: '#e04a6a', st: { leech: 8 } },
+  fortuna:   { name: 'Fortuna', desc: '+40 de suerte', c: '#f2c230', st: { luck: 40 } },
+  filo:      { name: 'Filo', desc: '+20% de velocidad de ataque', c: '#d8d8e8', st: { spd: 20 } },
+  espinas:   { name: 'Espinas', desc: 'quien te pega recibe un golpe de tu arma', c: '#6ac05a' }
 };
 
 // ---------- Tu casa y tu huerto (se mejoran con recursos) ----------

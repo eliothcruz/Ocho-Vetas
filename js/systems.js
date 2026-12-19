@@ -423,6 +423,44 @@ function updateComp(dt) {
   if (Math.hypot(P.x - c.x, P.y - c.y) > 260) { c.x = P.x - 12; c.y = P.y + 6; } // se quedó atrás: te alcanza
 }
 
+// ---------- consumibles: se guardan y se usan desde la barra de abajo ----------
+G.consN = function (id) { return G.cons[id] | 0; };
+G.gainCons = function (id, n) {
+  G.cons[id] = G.consN(id) + n;
+  if (G.bar.indexOf(id) < 0) { const i = G.bar.indexOf(null); if (i >= 0) G.bar[i] = id; } // lo nuevo va a la primera casilla libre
+};
+// Pone o quita un consumible de la barra. Si no hay casilla libre, ocupa la última.
+G.pinCons = function (id) {
+  const j = G.bar.indexOf(id);
+  if (j >= 0) { G.bar[j] = null; return; }
+  const i = G.bar.indexOf(null);
+  G.bar[i >= 0 ? i : G.bar.length - 1] = id;
+};
+G.useCons = function (id) {
+  const P = G.P, C = G.CONS[id];
+  if (!C || P.dead || G.consN(id) <= 0 || P.consCd > 0) return false;
+  if (C.heal && !C.buff && P.hp >= P.stats.maxHp) return false; // no se desperdicia
+  G.cons[id]--; P.consCd = 0.6;
+  const col = C.ic[1];
+  if (C.buff) { G.addBuff(C.buff, C.t); G.calcStats(); G.buffSig = null; }
+  if (C.heal) { const v = P.stats.maxHp * C.heal; G.heal(v); G.text(P.x, P.y - 18, '+' + Math.round(v), '#5aff8a', true); }
+  if (C.r) { // se lanza a tu alrededor
+    const wd = (P.equip.arma ? G.weaponDmg(P.equip.arma) : 10) * (1 + P.stats.dmg / 100) * G.dmgMult();
+    G.fx.push({ type: 'ring', x: P.x, y: P.y - 6, r: C.r, t: 0, dur: 0.45, c: col });
+    G.burst(P.x, P.y - 6, col, 34, 150); G.shake = Math.max(G.shake, 0.25);
+    for (const e of G.active.slice()) {
+      if (e.dead || e.inv || Math.hypot(e.x - P.x, e.y - P.y) > C.r + (e.r || 6)) continue;
+      const big = !!(e.def.boss || e.def.arena);
+      if (C.freeze) { e.stun = Math.max(e.stun, big ? 1 : C.freeze); e.slow = Math.max(e.slow, C.freeze + 2); G.burst(e.x, e.y - 6, col, 6, 40); }
+      if (C.snare) { e.slow = Math.max(e.slow, big ? 2 : C.snare); G.burst(e.x, e.y - 2, col, 6, 30); }
+      if (C.blast) { G.hitEnemy(e, wd * C.blast, { proc: false, c: col }); if (!e.dead) G.dot(e, 'burn', wd * 0.3, 3); }
+    }
+    if (G.sfx) G.sfx(C.blast ? 'crit' : 'rare');
+  } else { G.burst(P.x, P.y - 8, col, 14, 50); if (G.sfx) G.sfx('craft'); }
+  return true;
+};
+G.useBar = function (i) { const id = G.bar[i]; if (!id) return; if (G.consN(id) <= 0) { G.toast('Ya no te queda ' + G.CONS[id].name.toLowerCase() + '.', 1600); return; } G.useCons(id); };
+
 // ---------- tu casa: recetas, mejoras, descanso y huerto ----------
 G.recipeCost = function (r) { return G.costOf(r.cost, G.homeStat('casa', 'disc', 1)); };
 G.craft = function (id) {
@@ -433,6 +471,7 @@ G.craft = function (id) {
   if (g.potions) P.potions += g.potions;
   if (g.mat) G.gainMat(g.mat, 1);
   if (g.buff) G.addBuff(g.buff, g.t);
+  if (g.cons) G.gainCons(g.cons, 1);
   if (g.item) G.acquire(G.rollItem({ lvl: G.clamp(G.codex.maxLv || 1, 1, 8), luck: P.stats.luck / 100 + 0.5, cls: g.item, minRar: g.minRar || 0, exact: true, q: 0 }));
   if (G.sfx) G.sfx('craft');
   G.codex.crafted = (G.codex.crafted || 0) + 1;
@@ -637,6 +676,10 @@ G.updateSystems = function (dt) {
   updateComp(dt);
   updateAlly(dt);
   farmTick(dt);
+  if (P.consCd > 0) P.consCd -= dt;
+  let sig = ''; // al empezar o acabarse un efecto que cambia estadísticas, se recalculan
+  for (const k in G.BUFFS) if (G.BUFFS[k].st && G.hasBuff(k)) sig += k;
+  if (sig !== G.buffSig) { G.buffSig = sig; G.calcStats(); }
   if (G.wi === 2 && G.dun && !P.dead) { // trampas de pinchos
     const i = Math.floor(P.y / 16) * G.W + Math.floor(P.x / 16);
     if (G.world.dc[i] === 19 && G.trapOn()) { const m = G.enemyMult(G.dun.lvl); G.hurtPlayer(G.DUNGEON.trapDmg * m, { mult: m, dead: true }); }

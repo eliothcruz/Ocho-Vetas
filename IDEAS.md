@@ -208,6 +208,16 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.11 — Barra de consumibles y cabezas colgando (2026-12-19)
+
+Pedido del usuario: que lo cocinado se guarde ("sí me gustaría que los guardemos"), "una barra abajo como de varios objetos", más recetas ("nada más agregaste 5, nos vamos a quedar cortos") y que las cabezas de los jefes se vean colgando, "como decapitada", sin la caja de color.
+
+- **Consumibles que se guardan** (`G.CONS`, `G.cons`): tónicos, comida y cosas para lanzar ya no se toman al hacerlos. No ocupan mochila.
+- **Barra de abajo:** cuatro casillas junto al arma y la poción (teclas 1 a 4, o tocar la casilla). Lo nuevo entra solo a la primera libre; en tu casa o en la mochila se elige qué va en la barra. En celular las casillas vacías no se muestran.
+- **21 recetas** en cuatro secciones. Nuevas: gran poción, aceite de filo, vino de sangre, té de la fortuna, ungüento de espinas, pan de gigante, y tres para lanzar (bomba de escarcha, frasco de fuego, saco de zarzas).
+- **Cabezas de jefe:** cuelgan de una viga con ganchos, con su cuerda, un sello del color de la dificultad y el cuello cortado. En los paneles van sin caja, con el borde del color de la dificultad.
+- Ideas que quedaron fuera: más de cuatro casillas, pociones que suelten los enemigos, recetas que se descubran en vez de estar todas desde el inicio.
+
 ## Qué cambió en la versión 1.10 — Cultivos y pociones (2026-12-19)
 
 Pedido del usuario: "ya cuando vamos a tener los cultivos, para hacer pociones y todo eso". El huerto y las recetas ya existían; faltaba variedad y que se viera.

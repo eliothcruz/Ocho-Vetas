@@ -69,7 +69,7 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, w: G.W, wi: inDun ? G.dun.parent : G.wi, started: G.started, day: G.dayT,
         p: { x: inDun ? G.dun.x : P.x, y: inDun ? G.dun.y + 6 : P.y, hp: P.hp, lvl: P.lvl, xp: P.xp, gold: P.gold, potions: P.potions, equip: P.equip, bag: P.bag, buffs: buffs },
         codex: G.codex, expAll: expAll, camp: G.camp, stash: G.stash, opts: G.opts,
-        mats: G.mats, beasts: G.beasts, beastUse: G.beastUse, home: G.home, allies: G.allies, troph: G.troph, build: G.build }));
+        mats: G.mats, beasts: G.beasts, beastUse: G.beastUse, home: G.home, allies: G.allies, troph: G.troph, build: G.build, cons: G.cons, bar: G.bar }));
     } catch (err) { /* sin espacio o sin permiso: se sigue jugando sin guardar */ }
   };
   // Respaldo de la partida en un archivo, y de vuelta.
@@ -126,6 +126,8 @@
       if (d.opts && isFinite(d.opts.autoSell)) G.opts.autoSell = G.clamp(Math.floor(d.opts.autoSell), -1, 2);
       if (d.opts && d.opts.mute) G.opts.mute = true;
       if (d.mats) for (const k of G.MATL_KEYS) if (d.mats[k] > 0) G.mats[k] = Math.floor(d.mats[k]);
+      if (d.cons) for (const k in G.CONS) if (d.cons[k] > 0) G.cons[k] = Math.floor(d.cons[k]);
+      if (Array.isArray(d.bar)) G.bar = G.bar.map(function (v, i) { return G.CONS[d.bar[i]] ? d.bar[i] : null; });
       if (d.troph) for (const k in d.troph) if (G.TROPHIES[k] && d.troph[k] > 0) G.troph[k] = Math.floor(d.troph[k]);
       if (Array.isArray(d.beasts)) G.beasts = d.beasts.filter(function (b) { return b && G.BEASTS[b.sp]; });
       if (d.beastUse) { G.beastUse.mount = G.beasts[d.beastUse.mount] ? d.beastUse.mount : -1; G.beastUse.comp = G.beasts[d.beastUse.comp] ? d.beastUse.comp : -1; }
@@ -182,6 +184,7 @@
     else if (!G.ui.open) {
       if (k === ' ') I.dash = true;
       else if (k === 'q') G.usePotion();
+      else if (k >= '1' && k <= '4' && k.length === 1) G.useBar(+k - 1);
       else if (k === 'e') G.interact();
       else if (k === 'f') G.toggleMount();
       else if (k === 'r' && G.P.dead) G.respawn();
@@ -758,7 +761,7 @@
           }
           if (p.k === 'trofeos') { // las cabezas de los jefes que has vencido, con el color de la mejor dificultad
             const ch = G.CHAINS[p.chain || 0], ids = ch.bosses.concat([ch.final]);
-            ids.forEach(function (id, n) { const t = G.headTier(id); if (t >= 0) ctx.drawImage(S.head[id][t], Math.round(p.x - 29 + 4 + n * 12), Math.round(p.y - 19), 14, 14); });
+            ids.forEach(function (id, n) { const t = G.headTier(id); if (t >= 0) ctx.drawImage(S.headHang[id][t], Math.round(p.x - 46 + 8 + n * 19), Math.round(p.y - 36 + 8 + ((n & 1) ? 1 : 0))); });
           }
           break;
         }

@@ -84,6 +84,8 @@ G.calcStats = function () {
     s.sets.push({ id: sid, n: n });
     for (const t of G.SETS[sid].tiers) if (n >= t[0]) for (const k in t[1]) { if (k === 'armPct') armPct += t[1][k]; else if (k === 'hpPct') hpPct += t[1][k]; else s[k] += t[1][k]; }
   }
+  // tónicos y comidas que cambian estadísticas mientras duran
+  if (P.buffs) for (const k in G.BUFFS) { const st = G.BUFFS[k].st; if (st && (P.buffs[k] || 0) > G.time) for (const q in st) { if (q === 'armPct') armPct += st[q]; else if (q === 'hpPct') hpPct += st[q]; else s[q] += st[q]; } }
   s.arm *= 1 + armPct / 100; s.maxHp *= 1 + hpPct / 100;
   s.maxHp = Math.round(s.maxHp);
   s.block = Math.min(60, s.block);
@@ -199,6 +201,7 @@ G.hurtPlayer = function (dmg, src) {
   G.text(P.x, P.y - 18, '-' + dmg, '#ff5a5a', true);
   if (src && !src.dead) { // efectos de la armadura sobre quien te pega
     if (S.thPoison) G.dot(src, 'poison', S.thPoison, 3);
+    if (G.hasBuff('espinas') && src.maxHp && !src.inv) G.hitEnemy(src, (P.equip.arma ? G.weaponDmg(P.equip.arma) : 10) * (1 + S.dmg / 100) * 0.6, { proc: false, c: '#6ac05a' });
     if (S.thBurn) G.dot(src, 'burn', S.thBurn, 2.5);
     if (S.thSlow) src.slow = 1.5;
   }

@@ -214,7 +214,7 @@ G.genWorld = function (Wd) {
   props.push({ k: 'carreta', x: (stall.tx + 3) * 16 + 8, y: (stall.ty - 2) * 16 + 16, tx: stall.tx + 3, ty: stall.ty - 2, need: ['mercado', 3] }); // la carreta, a un lado del mercado, donde no la tape
   place('armero', SF + 0.44, 8.3).need = ['fragua', 2];
   place('terraza', SM - 0.78, 6.3, { half: true }).need = ['taberna', 2];
-  const rack2 = place('trofeos', SN + 0.42, 4.3, { half: true }); // la percha de las cabezas del Reverso: aparece con la primera
+  const rack2 = place('trofeos', SN + 0.5, 3.2, { half: true }); // la percha de las cabezas del Reverso: aparece con la primera
   rack2.act = 'troph'; rack2.label = 'Tablero de jefes'; rack2.chain = 1;
   for (const q of props) if (Math.hypot(q.tx - c, q.ty - c) < 13.5) q.cp = 1; // piezas del campamento: toman el material de su nivel
   } else { // el otro mundo: un claro con el portal de regreso y una fogata de viajero ya encendida

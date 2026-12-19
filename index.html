@@ -58,6 +58,24 @@
   .slot .n { position: absolute; right: 3px; bottom: 0; font: 800 15px 'Segoe UI', sans-serif; text-shadow: 0 0 3px #000, 0 0 3px #000; }
   .slot kbd { position: absolute; left: -6px; top: -7px; font-size: 11px; }
   .slot.off .ic { filter: grayscale(1) brightness(0.5); }
+  /* casillas de consumibles: tónicos, comida y cosas para lanzar */
+  .cslot { width: 46px; height: 46px; align-self: flex-end; background-size: 32px 32px; border-width: 2px; }
+  .cslot .n { font-size: 13px; right: 2px; }
+  .cslot.empty { opacity: 0.35; } .cslot.empty kbd { opacity: 0.6; }
+  .cslot.off { background-blend-mode: luminosity; background-color: rgba(23, 19, 31, 0.95); border-color: #2e2840; } .cslot.off .n { color: #ff6a6a; }
+  body.movil .cslot.empty { display: none; }
+  /* la barra y lo que traes, dentro de los paneles */
+  .cbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; background: #211c2c; border-radius: 6px; padding: 6px 10px; margin: 0 0 8px; }
+  .cbar > small { color: #9a94a8; font-size: 11.5px; }
+  .cbar div { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+  .cs { position: relative; width: 38px; height: 38px; box-sizing: border-box; background: #17131f; border: 2px solid #453c5c; border-radius: 6px; cursor: pointer; display: inline-block; }
+  .cs i { position: absolute; inset: 2px; background: no-repeat center; background-size: contain; image-rendering: pixelated; }
+  .cs b { position: absolute; right: 2px; bottom: -2px; font-size: 12px; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+  .cs kbd { position: absolute; left: -5px; top: -6px; font-size: 9.5px; padding: 0 4px; }
+  .cs.empty { border-style: dashed; cursor: default; opacity: 0.6; } .cs.on { border-color: #f2c230; } .cs.zero i { filter: grayscale(1) brightness(0.6); }
+  .cbar .sep { width: 1px; height: 30px; background: #453c5c; }
+  .rgrp { margin: 10px 0 4px; font-size: 12.5px; color: #f2c230; font-weight: 700; } .rgrp:first-child { margin-top: 0; }
+  .rrow .ri { flex: none; width: 28px; height: 28px; background: no-repeat center; background-size: contain; image-rendering: pixelated; } .rrow .have { color: #9a94a8; font-weight: 400; font-size: 11px; margin-left: 6px; }
   .slot .cd { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(13, 11, 18, 0.75); }
   .slot .gem { position: absolute; right: 3px; top: 3px; width: 8px; height: 8px; transform: rotate(45deg); border: 1px solid #1a1420; }
 
@@ -472,6 +490,10 @@
 <div id="hotbar">
   <div class="slot" id="wslot"><div class="gem" id="wgem"></div></div>
   <div class="slot" id="pslot"><i class="ic potion"></i><div class="cd" id="pcd"></div><span class="n" id="pots">0</span><kbd>Q</kbd></div>
+  <div class="slot cslot empty" id="c0"><span class="n"></span><kbd>1</kbd></div>
+  <div class="slot cslot empty" id="c1"><span class="n"></span><kbd>2</kbd></div>
+  <div class="slot cslot empty" id="c2"><span class="n"></span><kbd>3</kbd></div>
+  <div class="slot cslot empty" id="c3"><span class="n"></span><kbd>4</kbd></div>
   <div class="slot hidden" id="mslot"><kbd>F</kbd></div>
 </div>
 <canvas id="mini" width="150" height="150"></canvas>
@@ -491,6 +513,7 @@
       <div id="stats"></div>
       <div id="reson"></div>
       <div id="matsrow"></div>
+      <div id="invbar"></div>
     </div>
     <div class="right">
       <div id="campbar"></div>

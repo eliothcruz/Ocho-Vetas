@@ -117,6 +117,14 @@
     }
     setTxt($('pots'), String(P.potions));
     $('pslot').classList.toggle('off', P.potions <= 0);
+    for (let i = 0; i < G.BAR_N; i++) { // casillas de consumibles
+      const id = G.bar[i], n = id ? G.consN(id) : 0, el = $('c' + i), key = id ? id + n : '';
+      if (el._k === key) continue;
+      el._k = key;
+      el.style.backgroundImage = id ? 'url(' + G.ui_icons.cons[id] + ')' : 'none';
+      el.classList.toggle('empty', !id); el.classList.toggle('off', !!id && n <= 0);
+      el.firstChild.textContent = id ? n : ''; el.title = id ? G.CONS[id].name + ' · ' + G.CONS[id].desc : '';
+    }
     $('pcd').style.height = G.clamp(P.potCd, 0, 1) * 100 + '%';
     const wpn = P.equip.arma, ws = $('wslot'), key = wpn ? wpn.base + '|' + wpn.mat + '|' + wpn.rar : '';
     if (ws._k !== key) {
@@ -305,6 +313,7 @@
     $('bag').innerHTML = h;
     setTxt($('bagcount'), P.bag.length + ' / ' + G.bagMax());
     $('matsrow').innerHTML = matsHTML();
+    $('invbar').innerHTML = barHTML();
     $('campbar').innerHTML = G.atHome
       ? '<button data-act="pot" title="Comprar una poción"><i class="ic potion"></i>+1 · <i class="ic coin"></i>' + G.campStat('potion', 30) + '</button><button data-act="sell0" title="Vender todos los objetos comunes"><i class="sw"></i>Vender<i class="ic coin"></i></button><button data-act="sell1" title="Vender todos los objetos poco comunes"><i class="sw r1"></i>Vender<i class="ic coin"></i></button>'
       : '';
@@ -368,6 +377,7 @@
     tip.className = 'sheet';
   }
   function onInvClick(ev) {
+    if (barClick(ev)) { $('invbar').innerHTML = barHTML(); G.save(); return; }
     if (ev.target.closest('#trophbtn button')) { ui.show('troph'); return; }
     const P = G.P, btn = ev.target.closest('button');
     if (btn) {
@@ -683,12 +693,37 @@
   }
 
   // --- tu casa: recetas, mejoras, descanso y huerto ---
+  // La barra de consumibles y todo lo que traes: tocar uno lo pone o lo quita de la barra.
+  function barHTML() {
+    let h = '<div class="cbar"><div>';
+    for (let i = 0; i < G.BAR_N; i++) {
+      const id = G.bar[i], n = id ? G.consN(id) : 0;
+      h += '<span class="cs' + (id ? (n ? '' : ' zero') : ' empty') + '"' + (id ? ' data-act="barpin" data-id="' + id + '" title="' + G.CONS[id].name + ' — ' + G.CONS[id].desc + '"' : '') + '>' + (id ? '<i style="background-image:url(' + G.ui_icons.cons[id] + ')"></i><b>' + n + '</b>' : '') + '<kbd class="keys">' + (i + 1) + '</kbd></span>';
+    }
+    h += '</div><span class="sep"></span><div>';
+    let any = false;
+    for (const id in G.CONS) {
+      if (G.bar.indexOf(id) >= 0 || !G.consN(id)) continue;
+      any = true;
+      h += '<span class="cs" data-act="barpin" data-id="' + id + '" title="' + G.CONS[id].name + ' — ' + G.CONS[id].desc + '"><i style="background-image:url(' + G.ui_icons.cons[id] + ')"></i><b>' + G.consN(id) + '</b></span>';
+    }
+    h += '</div><small>' + (any || G.bar.some(function (v) { return v; }) ? 'Tu barra · ' + K('clic en', 'toca') + ' uno para ponerlo o quitarlo' : 'Tu barra · aquí se guarda lo que cocines en tu casa') + '</small></div>';
+    return h;
+  }
+  function barClick(ev) {
+    const el = ev.target.closest('[data-act=barpin]');
+    if (!el) return false;
+    G.pinCons(el.dataset.id);
+    return true;
+  }
   ui.renderHome = function () {
     const H = G.home, casa = G.HOME.casa[H.casa - 1], nc = G.homeNext('casa');
-    let h = '<div class="ptitle">Tu casa <span class="keys">Esc para cerrar</span></div><div class="matsrow big">' + matsHTML() + '</div><div class="hwrap"><div class="hcol"><h3>Recetas</h3><div class="rlist">';
+    let h = '<div class="ptitle">Tu casa <span class="keys">Esc para cerrar</span></div><div class="matsrow big">' + matsHTML() + '</div>' + barHTML() + '<div class="hwrap"><div class="hcol"><h3>Recetas <small class="dim">lo que hagas se guarda</small></h3><div class="rlist">';
+    let grp = -1;
     for (const r of G.RECIPES) {
-      const cost = G.recipeCost(r);
-      h += '<div class="rrow"><div class="fname"><b>' + r.name + '</b><small>' + r.desc + '</small></div><div class="costrow">' + costHTML(cost) + '</div><button data-act="craft" data-id="' + r.id + '"' + (G.canPay(cost) ? '' : ' class="off"') + '>Hacer</button></div>';
+      const cost = G.recipeCost(r), cid = r.give.cons;
+      if (r.grp !== grp) { grp = r.grp; h += '<div class="rgrp">' + G.RECIPE_GRPS[grp] + '</div>'; }
+      h += '<div class="rrow">' + (cid ? '<i class="ri" style="background-image:url(' + G.ui_icons.cons[cid] + ')"></i>' : '') + '<div class="fname"><b>' + r.name + (cid && G.consN(cid) ? '<span class="have">tienes ' + G.consN(cid) + '</span>' : '') + '</b><small>' + r.desc + '</small></div><div class="costrow">' + costHTML(cost) + '</div><button data-act="craft" data-id="' + r.id + '"' + (G.canPay(cost) ? '' : ' class="off"') + '>Hacer</button></div>';
     }
     h += '</div></div><div class="hcol"><h3>' + casa.name + ' <small class="dim">nivel ' + H.casa + ' de ' + G.HOME.casa.length + '</small></h3>';
     if (G.homeStat('casa', 'rest', false)) h += '<button data-act="rest">Descansar <small>(te cura y da +20% de experiencia por 10 minutos)</small></button>';
@@ -699,6 +734,7 @@
     $('home').innerHTML = h;
   };
   function onHomeClick(ev) {
+    if (barClick(ev)) { ui.renderHome(); G.save(); return; }
     const btn = ev.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.dataset.act, i = +btn.dataset.i;
@@ -960,11 +996,11 @@
       '<div class="keysgrid">' + (G.touch.using ?
       '<div><kbd>Lado izquierdo</kbd><span>Palanca para moverte</span></div><div><kbd>Lado derecho</kbd><span>Palanca para apuntar; mientras la tocas, atacas</span></div>' +
       '<div><kbd>Toque corto</kbd><span>A la derecha: apunta solo al enemigo más cercano</span></div><div><kbd>Esquivar</kbd><span>Un instante no te pueden pegar</span></div>' +
-      '<div><kbd>Botón dorado</kbd><span>Abrir, hablar, recolectar, domar y viajar; sale cuando hay algo cerca</span></div><div><kbd>Casillas de abajo</kbd><span>Toca la poción para curarte y la bestia para montar</span></div>' +
+      '<div><kbd>Botón dorado</kbd><span>Abrir, hablar, recolectar, domar y viajar; sale cuando hay algo cerca</span></div><div><kbd>Casillas de abajo</kbd><span>Toca la poción para curarte, tus tónicos para usarlos y la bestia para montar</span></div>' +
       '<div><kbd>Minimapa</kbd><span>Tócalo para ver el mundo entero</span></div><div><kbd>Arriba</kbd><span>Mochila, Códice y Manual</span></div>' :
       '<div><kbd>W A S D</kbd><span>Moverte</span></div><div><kbd>Mouse</kbd><span>Apuntar</span></div>' +
       '<div><kbd>Clic</kbd><span>Atacar (se puede dejar presionado)</span></div><div><kbd>Espacio</kbd><span>Esquivar: un instante no te pueden pegar</span></div>' +
-      '<div><kbd>Q</kbd><span>Tomar poción</span></div><div><kbd>E</kbd><span>Abrir, hablar, recolectar, domar y viajar</span></div>' +
+      '<div><kbd>Q</kbd><span>Tomar poción</span></div><div><kbd>1 2 3 4</kbd><span>Usar lo de tu barra: tónicos, comida y cosas para lanzar</span></div><div><kbd>E</kbd><span>Abrir, hablar, recolectar, domar y viajar</span></div>' +
       '<div><kbd>Tab</kbd><span>Inventario</span></div><div><kbd>C</kbd><span>Códice (tu colección)</span></div>' +
       '<div><kbd>M</kbd><span>Mapa del mundo entero</span></div><div><kbd>H</kbd><span>Este manual</span></div>' +
       '<div><kbd>F</kbd><span>Montar y desmontar tu bestia</span></div><div><kbd>N</kbd><span>Apagar o encender el sonido</span></div>') +
@@ -1113,8 +1149,8 @@
     h += '</table><p class="dim">Te acompaña uno a la vez, además de tu bestia. Suben hasta nivel ' + G.allyMax() + ' (la taberna mejorada sube ese tope hasta 8) pagando 250 × nivel² de oro; cada nivel da 25% más. Su daño se multiplica por el nivel de la zona más lejana a la que hayas llegado.</p>';
     h += '<h3>Recursos</h3><p>' + K('Apunta con el mouse a lo que tienes enfrente y presiona E (se puede dejar presionada).', 'Acércate a un árbol, roca o arbusto y deja presionado el botón dorado.') + ' No ocupan mochila. Lo recolectado vuelve a crecer en ' + Math.round(G.REGROW / 60) + ' minutos, cuando estás lejos.</p><table class="mt"><tr><th></th><th>Recurso</th><th>De dónde sale</th></tr>';
     for (const k of G.MATL_KEYS) h += '<tr><td>' + img(G.ui_icons.mat[k]) + '</td><td><b>' + G.MATL[k].name + '</b></td><td>' + G.MATL[k].from + '</td></tr>';
-    h += '</table><h3>Recetas (en tu casa)</h3><table class="mt"><tr><th>Receta</th><th>Cuesta</th><th>Qué hace</th></tr>';
-    for (const r of G.RECIPES) { let c = ''; for (const k in r.cost) c += img(G.ui_icons.mat[k]) + r.cost[k] + ' '; h += '<tr><td><b>' + r.name + '</b></td><td>' + c + '</td><td>' + r.desc + '</td></tr>'; }
+    h += '</table><h3>Recetas (en tu casa)</h3><p>Los tónicos, la comida y lo que se lanza <b>se guardan</b> al hacerlos y no ocupan mochila. Hasta ' + G.BAR_N + ' van en la <b>barra de abajo</b>, junto a la poción, y se usan ' + K('con las teclas 1 a 4', 'tocando su casilla') + '. Lo nuevo entra solo a la primera casilla libre; en tu casa o en la mochila eliges cuáles van en la barra.</p><table class="mt"><tr><th></th><th>Receta</th><th>Cuesta</th><th>Qué hace</th></tr>';
+    for (const r of G.RECIPES) { let c = ''; for (const k in r.cost) c += img(G.ui_icons.mat[k]) + r.cost[k] + ' '; h += '<tr><td>' + (r.give.cons ? img(G.ui_icons.cons[r.give.cons]) : '') + '</td><td><b>' + r.name + '</b></td><td>' + c + '</td><td>' + r.desc + '</td></tr>'; }
     h += '</table><h3>Tu casa y tu granja</h3><table class="mt"><tr><th>Mejora</th><th>Cuesta</th><th>Qué da</th></tr>';
     for (const kind of ['casa', 'huerto', 'corral']) G.HOME[kind].forEach(function (L) { if (!L.perks.length) return; let c = ''; for (const k in L.cost) c += img(G.ui_icons.mat[k]) + L.cost[k] + ' '; h += '<tr><td><b>' + L.name + '</b></td><td>' + (c || '—') + '</td><td>' + L.perks.join('. ') + '.</td></tr>'; });
     h += '</table><table class="mt"><tr><th></th><th>Se siembra</th><th>Tarda</th><th>Da</th><th>Pide</th></tr>';
@@ -1193,7 +1229,7 @@
 
   ui.renderHelp = function () {
     const first = !G.started;
-    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.10 · manual</div><div class="mtabs">';
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.11 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
     h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'jefes' ? tabJefes() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
       '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') +
