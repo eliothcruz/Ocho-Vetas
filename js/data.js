@@ -1015,6 +1015,57 @@ G.SETS.reverso = { name: 'Armadura del Reverso', boss: 'reinaf', pieces: ['r_pie
   tiers: [[2, { dmg: 22 }], [4, { hpPct: 30, armPct: 25 }], [6, { spd: 25, crit: 20, leech: 5, power: 30 }]] };
 G.UNIQ_KEYS = Object.keys(G.UNIQUES).filter(function (k) { return !G.UNIQUES[k].set; });
 
+// ---------- Zonas rojas: más peligro y mejor botín; si caes dentro, lo que llevas se queda en una tumba ----------
+// sites = [ángulo en cuartos de vuelta, distancia al centro en casillas]; rad = radio en casillas.
+// Dentro: los enemigos son mult veces más fuertes; dan gold veces el oro, +luck de suerte, +star estrellas,
+// uniq veces la probabilidad de un único y troph veces la de un trofeo. elites = cuántos élites guardan el centro.
+G.RED = { rad: 16, mult: 1.5, gold: 2, luck: 1, star: 1, uniq: 5, troph: 2, elites: 4, sites: [[0.0, 95], [1.0, 150], [2.5, 185], [3.7, 150]] };
+G.grave = null; // tu tumba: { wi, x, y, equip, bag }. Solo hay una; cualquier muerte antes de recogerla la borra.
+
+// ---------- Clima: solo se ve, no cambia la pelea. Qué puede caer en cada zona de cada mundo (0 = la zona segura) ----------
+G.CLIMA = { lluvia: 'Lluvia', tormenta: 'Tormenta', niebla: 'Niebla', nieve: 'Nevada', ceniza: 'Lluvia de ceniza' };
+G.CLIMA_ZONAS = [['lluvia', 'lluvia', 'tormenta', 'niebla', 'ceniza'], ['niebla', 'lluvia', 'niebla', 'tormenta', 'nieve']];
+
+// ---------- La armadura de cada jefe: cae pieza por pieza al vencerlo, en orden (pecho, pies, guantes, cabeza) ----------
+// Con G.SET_DROP.extra de probabilidad cae una pieza más, y con .all caen todas de golpe. En plata y oro salen con más estrellas.
+G.SET_DROP = { extra: 0.05, all: 0.01 };
+Object.assign(G.UNIQUES, {
+  m_pecho:   { name: 'Peto de Corteza', set: 'madre', base: 'peto', mat: 3, mat2: 1, bonus: { maxHp: 80 }, desc: 'Madera viva: todavía le brotan hojas.' },
+  m_pies:    { name: 'Botas de Raíz', set: 'madre', base: 'botas', mat: 3, mat2: 1, bonus: { mov: 6 }, desc: 'Se agarran al suelo como si fuera suyo.' },
+  m_guantes: { name: 'Guantes de Espina', set: 'madre', base: 'guantes', mat: 3, mat2: 0, bonus: { dmg: 8 }, desc: 'Cada nudillo, una púa.' },
+  m_cabeza:  { name: 'Corona de Ramas', set: 'madre', base: 'corona', mat: 3, mat2: 4, bonus: { regen: 2 }, desc: 'El ojo de ámbar de la Madre, engarzado al frente.' },
+  h_pecho:   { name: 'Túnica de Tormenta', set: 'heraldo', base: 'tunica', mat: 5, mat2: 2, bonus: { maxHp: 80 }, desc: 'Cruje cuando te mueves.' },
+  h_pies:    { name: 'Sandalias del Rayo', set: 'heraldo', base: 'sandalias', mat: 5, mat2: 2, bonus: { mov: 7 }, desc: 'No tocan del todo el suelo.' },
+  h_guantes: { name: 'Mitones de Chispa', set: 'heraldo', base: 'mitones', mat: 5, mat2: 4, bonus: { power: 10 }, desc: 'Saltan chispas entre los dedos.' },
+  h_cabeza:  { name: 'Capucha del Heraldo', set: 'heraldo', base: 'capucha', mat: 5, mat2: 6, bonus: { crit: 6 }, desc: 'Debajo no se ve una cara, solo dos luces.' },
+  c_pecho:   { name: 'Placas del Caudillo', set: 'caudillo', base: 'placas', mat: 0, mat2: 1, bonus: { maxHp: 90 }, desc: 'Abolladas por cien batallas, y enteras.' },
+  c_pies:    { name: 'Espuelas de la Horda', set: 'caudillo', base: 'espuelas', mat: 0, mat2: 4, bonus: { mov: 6 }, desc: 'Marcan el paso de un ejército.' },
+  c_guantes: { name: 'Puños del Caudillo', set: 'caudillo', base: 'guanteletes', mat: 0, mat2: 7, bonus: { dmg: 9 }, desc: 'Hechos para sostener un estandarte, o romper uno.' },
+  c_cabeza:  { name: 'Yelmo del Caudillo', set: 'caudillo', base: 'yelmo', mat: 0, mat2: 4, bonus: { block: 5 }, desc: 'El penacho todavía huele a humo.' },
+  q_pecho:   { name: 'Cota de Quitina', set: 'colmena', base: 'cota', mat: 3, mat2: 7, bonus: { maxHp: 140 }, desc: 'Placas de la Colmena, cosidas con su propia seda.' },
+  q_pies:    { name: 'Zapatillas de Seda', set: 'colmena', base: 'zapatillas', mat: 3, mat2: 2, bonus: { mov: 9 }, desc: 'No hacen ruido ni sobre hojas secas.' },
+  q_guantes: { name: 'Garfios de la Colmena', set: 'colmena', base: 'garfios', mat: 3, mat2: 7, bonus: { dmg: 12 }, desc: 'Lo que agarran no lo sueltan.' },
+  q_cabeza:  { name: 'Tiara de la Larva', set: 'colmena', base: 'tiara', mat: 3, mat2: 4, bonus: { crit: 9 }, desc: 'Late despacio, como si siguiera viva.' },
+  b_pecho:   { name: 'Jubón del Ahogado', set: 'barquero', base: 'jubon', mat: 2, mat2: 6, bonus: { maxHp: 140 }, desc: 'Siempre está húmedo, y nunca pesa.' },
+  b_pies:    { name: 'Botas de la Marisma', set: 'barquero', base: 'botas', mat: 2, mat2: 3, bonus: { mov: 10 }, desc: 'Pisan el agua un instante antes de hundirse.' },
+  b_guantes: { name: 'Guantes del Remero', set: 'barquero', base: 'guantes', mat: 2, mat2: 6, bonus: { leech: 2 }, desc: 'Cobran su pasaje a cada golpe.' },
+  b_cabeza:  { name: 'Sombrero del Barquero', set: 'barquero', base: 'sombrero', mat: 2, mat2: 5, bonus: { luck: 15 }, desc: 'Con un farol pequeño colgado del ala.' },
+  s_pecho:   { name: 'Tabardo de Escarcha', set: 'sierpe', base: 'tabardo', mat: 6, mat2: 2, bonus: { maxHp: 160 }, desc: 'Escamas del lomo de la Sierpe.' },
+  s_pies:    { name: 'Escarpes del Glaciar', set: 'sierpe', base: 'escarpes', mat: 6, mat2: 0, bonus: { mov: 8 }, desc: 'Dejan huellas de hielo.' },
+  s_guantes: { name: 'Manoplas de Hielo', set: 'sierpe', base: 'manoplas', mat: 6, mat2: 5, bonus: { dmg: 11 }, desc: 'Queman de frías.' },
+  s_cabeza:  { name: 'Casco de Colmillo', set: 'sierpe', base: 'casco', mat: 6, mat2: 4, bonus: { block: 7 }, desc: 'Tallado en un solo colmillo.' }
+});
+Object.assign(G.SETS, {
+  madre:    { name: 'Corteza de la Madre', boss: 'madre', drop: true, pieces: ['m_pecho', 'm_pies', 'm_guantes', 'm_cabeza'], tiers: [[2, { regen: 3 }], [4, { hpPct: 15, dmg: 8 }]] },
+  heraldo:  { name: 'Vestiduras de la Tormenta', boss: 'heraldo', drop: true, pieces: ['h_pecho', 'h_pies', 'h_guantes', 'h_cabeza'], tiers: [[2, { power: 15 }], [4, { spd: 12, crit: 6 }]] },
+  caudillo: { name: 'Arreos del Caudillo', boss: 'caudillo', drop: true, pieces: ['c_pecho', 'c_pies', 'c_guantes', 'c_cabeza'], tiers: [[2, { armPct: 12 }], [4, { dmg: 12, hpPct: 10 }]] },
+  colmena:  { name: 'Quitina Carmesí', boss: 'colmena', drop: true, pieces: ['q_pecho', 'q_pies', 'q_guantes', 'q_cabeza'], tiers: [[2, { leech: 2 }], [4, { crit: 12, dmg: 12 }]] },
+  barquero: { name: 'Mortaja del Barquero', boss: 'barquero', drop: true, pieces: ['b_pecho', 'b_pies', 'b_guantes', 'b_cabeza'], tiers: [[2, { mov: 8 }], [4, { luck: 25, spd: 15 }]] },
+  sierpe:   { name: 'Muda de la Sierpe', boss: 'sierpe', drop: true, pieces: ['s_pecho', 's_pies', 's_guantes', 's_cabeza'], tiers: [[2, { block: 6 }], [4, { hpPct: 20, armPct: 20 }]] }
+});
+G.dropSetOf = function (boss) { for (const k in G.SETS) if (G.SETS[k].drop && G.SETS[k].boss === boss) return k; return null; };
+G.UNIQ_KEYS = Object.keys(G.UNIQUES).filter(function (k) { return !G.UNIQUES[k].set; });
+
 // ---------- La guía: pasos de uno en uno para quien empieza ----------
 // t = qué hacer; how = cómo (un texto, o [con teclado, con los dedos]); done() = ya se cumplió; prog() = [llevas, de cuántos];
 // to() = hacia dónde señalar (algo con x, y) o nada; rew = premio (gold, potions, mats, cons).

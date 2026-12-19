@@ -339,6 +339,7 @@ G.genWorld = function (Wd) {
   G.world.acts = props.filter(function (p) { return p.act; });
   G.world.dens = dens;
   G.placeChain();
+  G.placeRed();
 
   // 8) Gente del campamento.
   const at = function (ang, rad) { return [Math.floor(c + Math.cos(ang) * rad), Math.floor(c + Math.sin(ang) * rad)]; };

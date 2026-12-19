@@ -100,6 +100,10 @@ G.findNearExtra = function () {
     }
     if (d < bd) { bd = d; G.near = { type: 'prop', ref: p, x: p.x, y: p.y - (p.act === 'town' || p.act === 'home' || p.act === 'stable' || p.act === 'portal' || p.act === 'dungeon' || p.act === 'exit' || p.act === 'rift' || p.act === 'deeper' || p.act === 'cave' || p.act === 'invoc' ? 30 : 18), label: p.act === 'huerto' ? (G.plotsReady() ? 'Cosechar' : 'Huerto') : p.act === 'travel' ? 'Viajar' : p.act === 'deeper' ? 'Bajar a la profundidad ' + (G.riftDepth() + 1) : p.label }; }
   }
+  if (G.grave && G.grave.wi === G.wi) { // tu tumba
+    const d = Math.hypot(G.grave.x - P.x, G.grave.y - 4 - P.y);
+    if (d < bd) { bd = d; G.near = { type: 'prop', ref: { act: 'grave' }, x: G.grave.x, y: G.grave.y - 22, label: 'Recoger tus cosas' }; }
+  }
   if (G.near) return;
   // una bestia de guarida débil: se puede intentar domar
   bd = 30;
@@ -130,6 +134,7 @@ G.interactExtra = function (n) {
   else if (p.act === 'invoc') G.ui.showAltar(p);
   else if (p.act === 'exit') G.leaveDungeon();
   else if (p.act === 'huerto') G.useHuerto(p);
+  else if (p.act === 'grave') G.takeGrave();
   else if (p.act === 'deeper') G.enterRift(G.riftDepth() + 1);
   else if (p.act === 'altar') {
     p.ready = G.time + 300;
@@ -731,6 +736,12 @@ G.updateSystems = function (dt) {
   farmTick(dt);
   if (P.consCd > 0) P.consCd -= dt;
   guideTick(dt);
+  const inRed = !!G.inRed(P.x, P.y); // aviso al entrar y al salir de una zona roja
+  if (inRed !== !!G.redNow) {
+    G.redNow = inRed;
+    if (inRed) { G.banner('ZONA ROJA', 'Si caes aquí, lo que llevas se queda en una tumba', 'relic'); if (G.sfx) G.sfx('rare'); }
+    else if (!P.dead) G.toast('Saliste de la zona roja.', 2500);
+  }
   let sig = ''; // al empezar o acabarse un efecto que cambia estadísticas, se recalculan
   for (const k in G.BUFFS) if (G.BUFFS[k].st && G.hasBuff(k)) sig += k;
   if (sig !== G.buffSig) { G.buffSig = sig; G.calcStats(); }

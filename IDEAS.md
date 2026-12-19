@@ -208,6 +208,16 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.13 — Zonas rojas, armadura de cada jefe y clima (2026-12-19)
+
+Lo último que pidió el usuario antes de ponerse a jugar.
+
+- **Zonas rojas** (`G.RED`): cuatro círculos por mundo, marcados con estacas de calavera y en el minimapa. Dentro los enemigos son 50% más fuertes y unos élites guardan el centro; dan el doble de oro, más suerte, una estrella más, el doble de trofeos y cinco veces más probabilidad de único.
+- **Tumba** (decisión del usuario entre tres opciones): si caes en zona roja, lo puesto y la mochila quedan en una tumba ahí mismo y reapareces sin nada. Cualquier muerte antes de recogerla la borra para siempre. Sin arma se pelea a puños.
+- **Armadura de cada jefe** (su idea): los seis jefes que no son el final sueltan la suya, una pieza por victoria y en orden (pecho, pies, guantes, cabeza), con 5% de una pieza extra y 1% de las cuatro de golpe. En plata y oro salen con más estrellas. Las de los jefes finales siguen forjándose con la herrera.
+- **Clima:** lluvia, tormenta con relámpagos, niebla, nevada y lluvia de ceniza, según la zona. Solo se ve.
+- Ideas que quedaron fuera: un cofre especial al centro de cada zona roja, que el clima afecte la pelea, retratos.
+
 ## Qué cambió en la versión 1.12 — La guía de inicio (2026-12-19)
 
 El usuario se había perdido con las cuevas y los trofeos ("no entendí cuáles eran") y aprobó hacer la guía.
@@ -348,12 +358,12 @@ Materia prima para el plan de trabajo. Las marcadas con (2ª prueba) salieron de
 - Conjuntos de equipo con nombre propio. (hecho en la 1.6: la Armadura del Yermo; falta la del Reverso)
 - Campamento al estilo Clash of Clans: más niveles, murallas que cambian de material, torres y edificios que se mejoran por separado. (hecho en la 1.7)
 - La cadena de jefes en El Reverso: 9 cuevas, 3 jefes y su final con armadura propia. (hecho en la 1.8)
-- Más objetos únicos, y únicos que solo suelte un jefe en particular.
+- Más objetos únicos, y únicos que solo suelte un jefe en particular. (hecho en la 1.13: la armadura de cada jefe)
 - Recolección de recursos (minar, talar) y crafteo con recetas. (2ª prueba: recetas)
 - Habilidades activas ligadas al arma (una tecla extra por arma).
 - Más mundos o dimensiones, calabozos, más jefes. (2ª prueba: dimensiones)
 - Patrullas de enemigos que recorren los caminos.
-- Zonas donde al morir se pierde el equipo.
+- Zonas donde al morir se pierde el equipo. (hecho en la 1.13: zonas rojas con tumba)
 - Sonido y música.
 - Más arte: animaciones de ataque, retratos, clima (lluvia, niebla).
 - Desafíos o encargos en el campamento. (2ª prueba)

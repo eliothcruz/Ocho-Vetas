@@ -1790,6 +1790,21 @@
     S.prop.wayfireOff = bonfire(0, null);
     S.prop.altar = altar(true); S.prop.altarOff = altar(false);
     S.prop.huerto = [huertoBed(2, 1), huertoBed(2, 2), huertoBed(3, 2)];
+    S.prop.tumba = (function () { // tu tumba: una lápida con tu espada clavada delante
+      const c = mk(18, 20), x = c.getContext('2d');
+      px(x, '#6e6e7a', [[4, 4, 10, 14]]); px(x, '#6e6e7a', [[5, 2, 8, 2], [6, 1, 6, 1]]); px(x, '#9a9aa6', [[4, 4, 1, 13], [5, 2, 7, 1], [6, 1, 5, 1]]); px(x, '#4a4a56', [[13, 5, 1, 13], [4, 17, 10, 1]]);
+      px(x, '#c8b0ff', [[8, 5, 2, 7], [6, 7, 6, 2]]); px(x, '#e8dcff', [[8, 5, 1, 2]]);
+      px(x, '#5a3a20', [[1, 17, 16, 2]]); px(x, '#3a8040', [[2, 16, 2, 1], [14, 16, 2, 1]]);
+      px(x, '#c8c8d0', [[15, 8, 1, 9]]); px(x, '#f2c230', [[14, 10, 3, 1]]); px(x, '#8a5a34', [[15, 6, 1, 2]]);
+      return outline(c, OUT);
+    })();
+    S.prop.redpost = (function () { // estaca con calavera: el borde de una zona roja
+      const c = mk(10, 20), x = c.getContext('2d');
+      px(x, '#5a3a20', [[4, 8, 2, 12]]); px(x, '#7a5230', [[4, 8, 1, 12]]);
+      px(x, '#e8e0d0', [[2, 1, 6, 5], [3, 6, 4, 2]]); px(x, '#b8b0a0', [[7, 2, 1, 4], [3, 7, 4, 1]]); px(x, '#1a1420', [[3, 3, 1, 2], [6, 3, 1, 2], [4, 6, 1, 1], [6, 6, 1, 1]]);
+      px(x, '#c83a3a', [[3, 9, 4, 1], [6, 10, 2, 3], [7, 13, 1, 2]]);
+      return outline(c, OUT);
+    })();
     S.crop = {};
     for (const k in CROPCOL) S.crop[k] = [0, 1, 2].map(function (st) { return cropSprite(k, st); });
     S.prop.den = denSprite();

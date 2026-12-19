@@ -59,8 +59,9 @@ G.dropTrophies = function (e) {
   }
   if (G.dun && G.dun.arena) return;
   if (e.den) { if (G.TROPHIES['d_' + k]) G.gainTrophy('d_' + k, 1, x, y); return; }
-  if (G.TROPHIES[k] && Math.random() < G.TROPHY_P[0]) G.gainTrophy(k, 1, x, y);
-  if (e.elite && G.TROPHIES[k + '_e'] && Math.random() < G.TROPHY_P[1]) G.gainTrophy(k + '_e', 1, x, y - 8);
+  const rm = e.red ? G.RED.troph : 1; // en zona roja los trofeos caen más seguido
+  if (G.TROPHIES[k] && Math.random() < G.TROPHY_P[0] * rm) G.gainTrophy(k, 1, x, y);
+  if (e.elite && G.TROPHIES[k + '_e'] && Math.random() < G.TROPHY_P[1] * rm) G.gainTrophy(k + '_e', 1, x, y - 8);
   if (e.def.mini && !e.def.cust && G.dun && !G.dun.cave && G.dun.style !== undefined) G.gainTrophy((G.tier() ? 'v_g' : 'g_') + G.dun.style, 1, x, y);
 };
 
@@ -163,6 +164,71 @@ G.placeChain = function () {
     w.props.push(p); w.altars.push(p);
   }
   w.acts = w.props.filter(function (p) { return p.act; });
+};
+
+// ---------- zonas rojas ----------
+// Se marcan al final, sobre el mapa ya hecho y sin tocar el generador de azar: solo son un círculo.
+// Los enemigos que viven dentro quedan más fuertes y unos élites guardan el centro.
+G.placeRed = function () {
+  const w = G.world, D = G.RED, W = G.W, c = W / 2, g = w.g, o = w.o, lv = w.lv;
+  w.red = [];
+  if (w.wd.chain === undefined) return;
+  const A = w.a0 + Math.PI / 4, marks = (w.caves || []).concat(w.altars || []);
+  const free = function (tx, ty) { const i = ty * W + tx; return tx > 2 && ty > 2 && tx < W - 3 && ty < W - 3 && lv[i] > 0 && G.GSOLID[g[i]] !== 1 && o[i] === 0; };
+  for (const s of D.sites) {
+    let tx = 0, ty = 0, ok = false;
+    for (let k = 0; k < 8 && !ok; k++) { // que no pise una cueva, un altar ni el altar del jefe final
+      const a = A + (s[0] + k * 0.13) * Math.PI / 2;
+      tx = Math.round(c + Math.cos(a) * s[1]); ty = Math.round(c + Math.sin(a) * s[1]);
+      ok = !marks.some(function (p) { return Math.hypot(p.tx - tx, p.ty - ty) < D.rad + 10; }) && Math.hypot(w.boss.x / 16 - tx, w.boss.y / 16 - ty) > D.rad + 10 && lv[ty * W + tx] > 0;
+    }
+    if (!ok) continue;
+    const z = { x: tx * 16 + 8, y: ty * 16 + 8, r: D.rad * 16, tx: tx, ty: ty };
+    w.red.push(z);
+    const L = lv[ty * W + tx], Z = w.wd.zones[Math.ceil(L / 2)];
+    for (let k = 0; k < D.elites; k++) { // los que guardan el centro
+      const a = k / D.elites * 6.283 + 0.6, ex = tx + Math.round(Math.cos(a) * 3), ey = ty + Math.round(Math.sin(a) * 3);
+      if (free(ex, ey) && Z && Z.camp) G.enemies.push(G.mkEnemy(Z.camp[k % Z.camp.length], ex * 16 + 8, ey * 16 + 8, L, true));
+    }
+    for (const e of G.enemies) { // todo lo que vive dentro es más fuerte
+      if (e.red || Math.hypot(e.hx - z.x, e.hy - z.y) > z.r) continue;
+      e.red = true; e.mult *= D.mult; e.baseHp *= D.mult; e.dmg *= D.mult;
+      G.resetEnemy(e);
+    }
+    for (let k = 0; k < 16; k++) { // estacas con calavera alrededor
+      const a = k / 16 * 6.283, px = tx + Math.round(Math.cos(a) * D.rad), py = ty + Math.round(Math.sin(a) * D.rad);
+      if (free(px, py)) w.props.push({ k: 'redpost', x: px * 16 + 8, y: py * 16 + 15, tx: px, ty: py });
+    }
+  }
+};
+G.inRed = function (x, y) {
+  const R = G.world && G.world.red;
+  if (!R || G.wi === 2) return null;
+  for (const z of R) if (Math.hypot(x - z.x, y - z.y) < z.r) return z;
+  return null;
+};
+// Caer en zona roja: todo lo puesto y la mochila quedan en una tumba ahí mismo.
+G.makeGrave = function () {
+  const P = G.P;
+  let n = P.bag.length;
+  for (const k in P.equip) if (P.equip[k]) n++;
+  if (!n) return 0;
+  G.grave = { k: 'tumba', wi: G.wi, x: P.x, y: P.y, tx: Math.floor(P.x / 16), ty: Math.floor(P.y / 16), equip: P.equip, bag: P.bag };
+  P.equip = {}; P.bag = [];
+  G.calcStats();
+  return n;
+};
+G.takeGrave = function () {
+  const P = G.P, gr = G.grave;
+  if (!gr) return;
+  for (const k in gr.equip) { const it = gr.equip[k]; if (!it) continue; if (!P.equip[k]) P.equip[k] = it; else P.bag.push(it); }
+  for (const it of gr.bag) P.bag.push(it);
+  G.grave = null;
+  G.calcStats();
+  G.banner('RECUPERADO', 'Todo lo que dejaste en la tumba vuelve contigo', 'gold');
+  G.burst(gr.x, gr.y - 8, '#c8b0ff', 30, 90);
+  if (G.sfx) G.sfx('level');
+  G.save();
 };
 
 // ---------- la arena de un jefe ----------
@@ -278,6 +344,21 @@ G.bossWon = function (e) {
     G.burst(e.x, e.y, G.UCOL, 40, 120);
   }
   if (B.ess) G.gainTrophy(B.ess, R.ess, e.x, e.y - 36);
+  const sid = G.dropSetOf(id);
+  if (sid) { // su armadura: una pieza por victoria, en orden; a veces una más, y muy rara vez todas
+    const St = G.SETS[sid], r = Math.random(), n = r < G.SET_DROP.all ? St.pieces.length : r < G.SET_DROP.all + G.SET_DROP.extra ? 2 : 1, names = [];
+    C.setIdx = C.setIdx || {};
+    for (let j = 0; j < n; j++) {
+      const k = St.pieces[(C.setIdx[id] || 0) % St.pieces.length];
+      C.setIdx[id] = (C.setIdx[id] || 0) + 1;
+      const it = G.rollUnique(k);
+      it.q = Math.max(it.q || 0, R.q);
+      G.dropItem(e.x, e.y, it);
+      names.push(G.UNIQUES[k].name);
+    }
+    G.burst(e.x, e.y, G.UCOL, 40, 120);
+    G.toast(n === St.pieces.length ? '<b style="color:' + G.UCOL + '">¡' + St.name + ' completa!</b> Cayeron todas sus piezas de golpe.' : '<b style="color:' + G.UCOL + '">' + St.name + ':</b> ' + names.join(' y ') + (n > 1 ? ' · ¡cayó una pieza extra!' : ''), 9000);
+  }
   if (B.final) { // vencer al final abre el portal al otro mundo y, la primera vez en cada dificultad, dos piezas de su armadura
     const wb = G.WORLDS[G.dun.parent].boss;
     C.boss = C.boss || {};

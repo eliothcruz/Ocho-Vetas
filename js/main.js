@@ -69,7 +69,7 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, w: G.W, wi: inDun ? G.dun.parent : G.wi, started: G.started, day: G.dayT,
         p: { x: inDun ? G.dun.x : P.x, y: inDun ? G.dun.y + 6 : P.y, hp: P.hp, lvl: P.lvl, xp: P.xp, gold: P.gold, potions: P.potions, equip: P.equip, bag: P.bag, buffs: buffs },
         codex: G.codex, expAll: expAll, camp: G.camp, stash: G.stash, opts: G.opts,
-        mats: G.mats, beasts: G.beasts, beastUse: G.beastUse, home: G.home, allies: G.allies, troph: G.troph, build: G.build, cons: G.cons, bar: G.bar }));
+        mats: G.mats, beasts: G.beasts, beastUse: G.beastUse, home: G.home, allies: G.allies, troph: G.troph, build: G.build, cons: G.cons, bar: G.bar, grave: G.grave }));
     } catch (err) { /* sin espacio o sin permiso: se sigue jugando sin guardar */ }
   };
   // Respaldo de la partida en un archivo, y de vuelta.
@@ -102,6 +102,7 @@
     try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* nada */ }
     location.reload();
   };
+  function sameMapSize(d) { return d.w === G.W; }
   function validItem(it) {
     return it && G.BASES[it.base] && G.MATS[it.mat] && it.lvl >= 1 && it.lvl <= 8 && G.RARS[it.rar] && (!it.q || G.QM[it.q]) && (!it.u || G.UNIQUES[it.u]) && Array.isArray(it.aff) && it.aff.every(function (a) { return G.AFFIXES[a.k]; });
   }
@@ -124,6 +125,11 @@
       }
       if (Array.isArray(d.stash)) G.stash = d.stash.filter(validItem);
       if (d.opts && isFinite(d.opts.autoSell)) G.opts.autoSell = G.clamp(Math.floor(d.opts.autoSell), -1, 2);
+      if (d.grave && isFinite(d.grave.x) && isFinite(d.grave.y) && sameMapSize(d)) { // tu tumba, si quedó una pendiente
+        const eq = {};
+        for (const k of G.SLOTS) if (d.grave.equip && validItem(d.grave.equip[k]) && G.BASES[d.grave.equip[k].base].slot === k) eq[k] = d.grave.equip[k];
+        G.grave = { k: 'tumba', wi: d.grave.wi ? 1 : 0, x: d.grave.x, y: d.grave.y, tx: Math.floor(d.grave.x / 16), ty: Math.floor(d.grave.y / 16), equip: eq, bag: (d.grave.bag || []).filter(validItem) };
+      }
       if (d.opts && d.opts.mute) G.opts.mute = true;
       if (d.opts && d.opts.guide === false) G.opts.guide = false;
       if (d.mats) for (const k of G.MATL_KEYS) if (d.mats[k] > 0) G.mats[k] = Math.floor(d.mats[k]);
@@ -236,6 +242,64 @@
     }
   }
 
+  // ---------- clima ----------
+  // Solo se ve: no cambia la pelea. Cada zona tiene el suyo (G.CLIMA_ZONAS); va y viene solo.
+  const WX = { kind: null, k: 0, t: 25 + Math.random() * 50, on: false, flash: 0, nextFlash: 8 };
+  G.wx = WX;
+  function updateWeather(dt) {
+    const P = G.P;
+    let want = null;
+    if (G.wi !== 2) want = (G.CLIMA_ZONAS[G.wi] || [])[Math.ceil(G.levelAt(P.x, P.y) / 2)] || null;
+    WX.t -= dt;
+    if (WX.t <= 0) { WX.on = !WX.on && Math.random() < 0.65; WX.t = WX.on ? 50 + Math.random() * 70 : 45 + Math.random() * 90; }
+    if (WX.kind !== want) { WX.k -= dt / 2; if (WX.k <= 0) { WX.k = 0; WX.kind = want; } } // al cambiar de zona se apaga y entra el de la nueva
+    else WX.k = G.clamp(WX.k + (WX.on ? dt / 4 : -dt / 4), 0, 1);
+    if (WX.kind === 'tormenta' && WX.k > 0.6) { WX.nextFlash -= dt; if (WX.nextFlash <= 0) { WX.nextFlash = 7 + Math.random() * 14; WX.flash = 0.4; } }
+    if (WX.flash > 0) WX.flash -= dt;
+  }
+  function drawWeather() { // en pantalla, encima de la luz
+    const k = WX.k, kind = WX.kind;
+    if (k <= 0.01 || !kind) return;
+    const w = cv.width, h = cv.height, s = Math.max(1, h / 420), T = G.time, fr = function (v) { return v - Math.floor(v); };
+    ctx.globalCompositeOperation = 'source-over';
+    if (kind === 'lluvia' || kind === 'tormenta') {
+      const st = kind === 'tormenta', n = Math.round((st ? 230 : 140) * k), len = (st ? 18 : 13) * s, sp = (st ? 950 : 700) * s;
+      ctx.fillStyle = 'rgba(26,36,66,' + (st ? 0.3 : 0.19) * k + ')'; ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(190,215,255,' + (st ? 0.6 : 0.5) * k + ')'; ctx.lineWidth = Math.max(1, s * 0.9);
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const y = fr(i * 0.731 + T * sp / (h + 60) * (0.8 + fr(i * 0.37) * 0.4)) * (h + 60) - 30, x = fr(i * 0.618) * (w + h * 0.3) - y * 0.28;
+        ctx.moveTo(x, y); ctx.lineTo(x - len * 0.28, y + len);
+      }
+      ctx.stroke();
+      if (WX.flash > 0) { ctx.fillStyle = 'rgba(235,240,255,' + Math.min(0.55, WX.flash * 1.6) * k + ')'; ctx.fillRect(0, 0, w, h); }
+    } else if (kind === 'niebla') {
+      ctx.fillStyle = 'rgba(196,208,214,' + 0.22 * k + ')'; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9; i++) {
+        const x = (fr(i * 0.37 + T * 0.006 * (1 + (i % 3))) * 1.5 - 0.25) * w, y = (0.08 + fr(i * 0.23) * 0.86) * h, r = (0.24 + (i % 3) * 0.08) * w;
+        const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, 'rgba(222,230,234,' + 0.34 * k + ')'); gr.addColorStop(1, 'rgba(214,224,228,0)');
+        ctx.fillStyle = gr; ctx.fillRect(x - r, y - r, r * 2, r * 2);
+      }
+    } else if (kind === 'nieve') {
+      ctx.fillStyle = 'rgba(205,222,255,' + 0.13 * k + ')'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(255,255,255,' + 0.9 * k + ')';
+      const n = Math.round(170 * k);
+      for (let i = 0; i < n; i++) {
+        const y = fr(i * 0.731 + T * (0.035 + (i % 5) * 0.012)) * (h + 10) - 5, x = fr(i * 0.618 + T * 0.01) * w + Math.sin(T * 0.9 + i) * 10 * s, d = (1.6 + (i % 3) * 0.9) * s;
+        ctx.fillRect(x, y, d, d);
+      }
+    } else if (kind === 'ceniza') {
+      ctx.fillStyle = 'rgba(58,30,22,' + 0.2 * k + ')'; ctx.fillRect(0, 0, w, h);
+      const n = Math.round(130 * k);
+      for (let i = 0; i < n; i++) {
+        const ember = i % 6 === 0, y = fr(i * 0.381 + T * (ember ? -0.03 : 0.02 + (i % 4) * 0.006)) * h, x = fr(i * 0.618 + T * (0.012 + (i % 3) * 0.006)) * w, d = (1.6 + (i % 3) * 0.8) * s;
+        ctx.fillStyle = ember ? 'rgba(255,150,60,' + 0.9 * k + ')' : 'rgba(70,64,70,' + 0.8 * k + ')';
+        ctx.fillRect(x, y, d, d);
+      }
+    }
+  }
+
   // ---------- un paso del juego ----------
   let slowT = 0, saveT = 0, revealT = 0;
   G.step = function (dt) {
@@ -256,6 +320,7 @@
     G.updateSystems(dt);
     if (G.updateAudio) G.updateAudio(dt);
     updateAmbient(dt);
+    updateWeather(dt);
     for (let i = G.fx.length - 1; i >= 0; i--) { const f = G.fx[i]; f.t += dt; if (f.t >= f.dur) G.fx.splice(i, 1); }
     for (let i = G.texts.length - 1; i >= 0; i--) { const t = G.texts[i]; t.t += dt; t.y -= 22 * dt; if (t.t >= 0.9) G.texts.splice(i, 1); }
     for (let i = G.parts.length - 1; i >= 0; i--) { const p = G.parts[i]; p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; p.vy *= 0.92; if (p.t >= p.dur) G.parts.splice(i, 1); }
@@ -358,8 +423,8 @@
       ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, e.r + 5 + Math.sin(G.time * 6), (e.r + 5) * 0.45, 0, 0, 6.283); ctx.stroke();
       light(e.x, e.y - 6, 46, 6, 0.9, 0.7);
     }
-    if (e.elite || d.boss || d.decoy) { // aura
-      ctx.strokeStyle = d.boss || d.decoy ? 'rgba(255,106,42,0.8)' : 'rgba(255,216,74,0.8)'; ctx.lineWidth = 1;
+    if (e.elite || d.boss || d.decoy || e.red) { // aura
+      ctx.strokeStyle = d.boss || d.decoy ? 'rgba(255,106,42,0.8)' : e.red ? 'rgba(255,60,60,0.85)' : 'rgba(255,216,74,0.8)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.ellipse(e.x, e.y + 4, e.r + 4 + Math.sin(G.time * 5), (e.r + 4) * 0.45, 0, 0, 6.283); ctx.stroke();
     }
     const moving = e.aggro || e.returning || Math.hypot(e.tx - e.x, e.ty - e.y) > 3;
@@ -682,6 +747,12 @@
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(e.da) * 78, e.y + Math.sin(e.da) * 78); ctx.stroke();
     }
 
+    for (const rz of (w.red || [])) { // zonas rojas: un tinte en el suelo y su borde
+      if (Math.abs(rz.x - P.x) > rz.r + cv.width / z || Math.abs(rz.y - P.y) > rz.r + cv.height / z) continue;
+      ctx.fillStyle = 'rgba(200,30,40,0.19)'; ctx.beginPath(); ctx.arc(rz.x, rz.y, rz.r, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,70,70,' + (0.5 + 0.2 * Math.sin(G.time * 2)) + ')'; ctx.lineWidth = 1.5; ctx.setLineDash([7, 5]);
+      ctx.beginPath(); ctx.arc(rz.x, rz.y, rz.r, 0, 6.283); ctx.stroke(); ctx.setLineDash([]);
+    }
     // golpes en área de los jefes: el círculo se llena y entonces cae
     for (const zn of G.zones) {
       if (zn.wait > 0) continue;
@@ -734,6 +805,7 @@
     for (const c of G.chests) if (inView(c, 20)) drawList.push({ y: c.y + 4, k: 2, ref: c });
     for (const n of G.npcs) if (inView(n, 20)) drawList.push({ y: n.y + 5, k: 3, ref: n });
     for (const e of G.active) if (!e.dead && inView(e, 50)) drawList.push({ y: (e.att && e.owner ? e.owner.y + 1 : e.y) + 5, k: 4, ref: e }); else e.top = undefined;
+    if (G.grave && G.grave.wi === G.wi) { drawList.push({ y: G.grave.y, k: 1, ref: G.grave }); light(G.grave.x, G.grave.y - 8, 46, 3, 0.9, 0.5); }
     drawList.push({ y: P.y + 5, k: 5 });
     drawList.sort(function (a, b) { return a.y - b.y; });
     for (const d of drawList) {
@@ -870,8 +942,9 @@
       ctx.fillStyle = '#ffe9a8'; ctx.fillText(n.label, bx + 13, by + 8);
     }
 
-    // viñeta
+    // clima y viñeta
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    drawWeather();
     ctx.imageSmoothingEnabled = true; ctx.drawImage(VIG, 0, 0, cv.width, cv.height); ctx.imageSmoothingEnabled = false;
     G.ui.drawMini();
   };

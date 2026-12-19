@@ -222,7 +222,10 @@ G.playerDie = function () {
   const lost = Math.floor(P.gold * 0.1);
   P.gold -= lost; G.codex.deaths++;
   G.burst(P.x, P.y - 6, '#ff5a5a', 30, 80);
-  G.ui.showDeath(lost);
+  const lostGrave = !!G.grave;   // morir antes de recoger tu tumba: lo que guardaba se pierde para siempre
+  if (lostGrave) G.grave = null;
+  const left = G.wi !== 2 && G.inRed(P.x, P.y) ? G.makeGrave() : 0;
+  G.ui.showDeath(lost, left, lostGrave);
   G.save();
 };
 G.respawn = function () {
@@ -381,9 +384,10 @@ G.killEnemy = function (e) {
   G.burst(e.x, e.y - 4, e.def.pal.b || '#cccccc', 12, 60);
   G.burst(e.x, e.y - 4, '#ffffff', 5, 40);
   if (G.sfx) G.sfx('kill');
-  const gold = Math.round((1 + Math.random() * 2) * L * (e.elite ? 4 : 1) * (d.arena ? 0 : d.mini ? 12 : d.boss ? 30 : 1));
+  const gold = Math.round((1 + Math.random() * 2) * L * (e.elite ? 4 : 1) * (d.arena ? 0 : d.mini ? 12 : d.boss ? 30 : 1) * (e.red ? G.RED.gold : 1));
   P.gold += gold; if (gold) G.text(e.x, e.y - 2, '+' + gold + ' oro', '#ffd84a');
-  const luck = P.stats.luck / 100;
+  const luck = P.stats.luck / 100 + (e.red ? G.RED.luck : 0);
+  G.lootStar = e.red ? G.RED.star : 0; // en zona roja todo sale con una estrella más
   if (d.arena) G.bossWon(e); // jefe invocado: su premio depende de la dificultad
   else if (d.mini) { // guardián de calabozo
     for (let i = 0; i < 3; i++) G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 1.5, minRar: i === 0 ? 3 : 1 }));
@@ -400,6 +404,7 @@ G.killEnemy = function (e) {
   if (d.beast && d.beast !== 'arana' && Math.random() < 0.35) G.gainMat('carne', 1, e.x, e.y - 12);
   G.rollRelics(e);
   G.rollUniqueDrop(e);
+  G.lootStar = 0;
   G.gainXp(Math.round(d.xp * L * (e.elite ? 4 : 1)));
   G.onKill(e);
 };
@@ -413,7 +418,7 @@ G.uniqueChance = function (e) {
   return G.tier() > 0 ? (e.elite ? O.elite1 : O.mob1) : (e.elite ? O.elite0 : O.mob0);
 };
 G.rollUniqueDrop = function (e) {
-  if (Math.random() >= G.uniqueChance(e) * (1 + G.P.stats.luck / 100)) return;
+  if (Math.random() >= G.uniqueChance(e) * (1 + G.P.stats.luck / 100) * (e.red ? G.RED.uniq : 1)) return;
   G.dropItem(e.x, e.y, G.rollUnique());
   G.fx.push({ type: 'ring', x: e.x, y: e.y, r: 70, t: 0, dur: 0.8, c: G.UCOL });
   G.burst(e.x, e.y, G.UCOL, 40, 120);
@@ -845,6 +850,7 @@ G.updateProjs = function (dt) {
 
 // ---------- botín ----------
 G.dropItem = function (x, y, it) {
+  if (G.lootStar) it.q = Math.min(3, (it.q || 0) + G.lootStar);
   const a = Math.random() * 6.283, r = 6 + Math.random() * 10;
   let lx = x + Math.cos(a) * r, ly = y + Math.sin(a) * r;
   if (G.solidAt(lx, ly)) { lx = x; ly = y; }
