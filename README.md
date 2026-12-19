@@ -35,10 +35,15 @@ El manual completo está dentro del juego (tecla H) y se arma con los números r
 
 - 100 objetos base, cada uno en 8 materiales con poder propio, 8 niveles y 5 rarezas.
 - Dos mundos de 480 × 480 casillas, con 4 zonas cada uno, calabozos, ruinas, altares y guaridas.
-- 36 enemigos, con versiones élite, y tres jefes.
+- 36 enemigos, con versiones élite, 9 custodios de cueva y jefes de calabozo.
+- La cadena de jefes del primer mundo: 9 cuevas ocultas con artefactos, trofeos de caza, 3 jefes que se invocan en bronce, plata u oro, y un jefe final que desbloquea su armadura.
 - Bestias domables que sirven de montura o compañero, y compañeros que se contratan.
 - Campamento que sube de nivel, baúl, fusión de objetos, recetas, granja y desafíos.
 - Para el final: La Grieta (un calabozo sin fondo), 12 objetos únicos de doble material, objetos de hasta tres estrellas y bonos por juntar piezas del mismo material.
+
+## Modo de prueba
+
+Agregar `?prueba` al final de la dirección (o `?prueba=2`, `?prueba=3` para equipo más fuerte) abre una partida aparte que no se guarda y no toca la tuya: trae todos los artefactos, trofeos de sobra y viaje directo a cuevas y altares desde cualquier fogata.
 
 ## Para quien toque el código
 

@@ -90,7 +90,13 @@ G.findNearExtra = function () {
       if (G.sfx) G.sfx('level');
       G.save();
     }
-    if (d < bd) { bd = d; G.near = { type: 'prop', ref: p, x: p.x, y: p.y - (p.act === 'town' || p.act === 'home' || p.act === 'stable' || p.act === 'portal' || p.act === 'dungeon' || p.act === 'exit' || p.act === 'rift' || p.act === 'deeper' ? 30 : 18), label: p.act === 'travel' ? 'Viajar' : p.act === 'deeper' ? 'Bajar a la profundidad ' + (G.riftDepth() + 1) : p.label }; }
+    if (p.act === 'cave' && d < 80 && !(C.caves && C.caves[p.cave])) { // una cueva de artefacto queda marcada en el mapa al encontrarla
+      C.caves = C.caves || {}; C.caves[p.cave] = 1;
+      G.banner('CUEVA DESCUBIERTA', G.CAVES[p.cave].name + ' · quedó marcada en tu mapa', 'relic');
+      if (G.sfx) G.sfx('level');
+      G.save();
+    }
+    if (d < bd) { bd = d; G.near = { type: 'prop', ref: p, x: p.x, y: p.y - (p.act === 'town' || p.act === 'home' || p.act === 'stable' || p.act === 'portal' || p.act === 'dungeon' || p.act === 'exit' || p.act === 'rift' || p.act === 'deeper' || p.act === 'cave' || p.act === 'invoc' ? 30 : 18), label: p.act === 'travel' ? 'Viajar' : p.act === 'deeper' ? 'Bajar a la profundidad ' + (G.riftDepth() + 1) : p.label }; }
   }
   if (G.near) return;
   // una bestia de guarida débil: se puede intentar domar
@@ -118,6 +124,8 @@ G.interactExtra = function (n) {
   const p = n.ref;
   if (p.act === 'portal') G.goWorld(G.wi === 0 ? 1 : 0);
   else if (p.act === 'dungeon') G.enterDungeon(p);
+  else if (p.act === 'cave') G.enterCave(p);
+  else if (p.act === 'invoc') G.ui.showAltar(p);
   else if (p.act === 'exit') G.leaveDungeon();
   else if (p.act === 'deeper') G.enterRift(G.riftDepth() + 1);
   else if (p.act === 'altar') {
@@ -139,6 +147,8 @@ G.travelDests = function () {
     if (p.zone && !(C.ways && C.ways[p.id])) continue;
     out.push({ p: p, name: p.zone ? G.ZONES[p.zone].name : G.ZONES[0].name, home: !p.zone });
   }
+  // en el modo de prueba también se puede viajar directo a las cuevas y a los altares
+  if (C.test) for (const p of (G.world.caves || []).concat(G.world.altars || [])) out.push({ p: p, name: p.cave ? G.CAVES[p.cave].name : p.label, test: true });
   return out;
 };
 G.placePlayer = function (x, y) {
@@ -174,7 +184,8 @@ G.enterDungeon = function (p) {
   const parent = G.wi, L = Math.max(1, p.lvl);
   G.dun = { parent: parent, x: p.x, y: p.y, lvl: L, cleared: false };
   // el calabozo usa los enemigos y el botín de la zona de afuera
-  const th = G.DUN_PALS[(p.seed + (G.codex.dungeons || 0)) % G.DUN_PALS.length]; // cripta, mina o templo
+  const si = (p.seed + (G.codex.dungeons || 0)) % G.DUN_PALS.length, th = G.DUN_PALS[si]; // cripta, mina o templo
+  G.dun.style = si; // su guardián suelta el sello de ese estilo
   G.dunWd = { name: th.name, seed: p.seed + (G.codex.dungeons || 0) * 7919 + 1, lvl: L, dungeon: true, boss: 'guardian', pal: th,
     zones: G.WORLDS[parent].zones.map(function (Z, i) { return i === 0 ? { name: 'Entrada del calabozo', sub: 'Zona segura' } : Object.assign({}, Z, { name: th.name, sub: 'Peligro nivel ' + L }); }) };
   G.ui.close();
@@ -333,6 +344,7 @@ G.tame = function (e) {
     G.banner((b.mythic ? '✦ ' : '') + G.beastName(b).toUpperCase(), 'Ahora es tuyo. Elige en el establo si lo montas o te acompaña', b.mythic ? 'relic' : 'gold');
     if (G.sfx) G.sfx('level');
     G.codex.tamed = (G.codex.tamed || 0) + 1;
+    if (G.TROPHIES['d_' + sp]) G.gainTrophy('d_' + sp, 1, e.x, e.y - 26); // domarla también cuenta para su trofeo
     G.track('tame');
     G.save();
   } else {
@@ -376,7 +388,7 @@ function updateComp(dt) {
   const def = G.BEASTS[b.sp];
   c.cd -= dt; c.lunge -= dt;
   let t = null, bd = 120;
-  for (const e of G.active) { if (e.dead || !e.aggro) continue; const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < bd) { bd = d; t = e; } }
+  for (const e of G.active) { if (e.dead || !e.aggro || e.inv) continue; const d = Math.hypot(e.x - P.x, e.y - P.y); if (d < bd) { bd = d; t = e; } }
   const gx = t ? t.x : P.x - P.face * 14, gy = t ? t.y : P.y + 8, stop = t ? t.r + 8 : 10;
   const dx = gx - c.x, dy = gy - c.y, d = Math.hypot(dx, dy);
   c.moving = d > stop;
@@ -558,6 +570,7 @@ G.rerollChallenge = function (i) {
 G.onKill = function (e) {
   const C = G.codex, P = G.P, d = e.def;
   G.track('kill', e);
+  G.dropTrophies(e);
   C.firsts = C.firsts || {};
   const luck = P.stats.luck / 100;
   if (!C.firsts['k_' + e.key]) { // primer enemigo de este tipo: experiencia y oro extra
@@ -570,6 +583,8 @@ G.onKill = function (e) {
   if (d.boss && !G.riftDepth() && !C.firsts['b_' + e.key]) { C.firsts['b_' + e.key] = 1; G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 2, minRar: 4 })); G.toast('<b style="color:#ffa530">Primera victoria:</b> un objeto Legendario.', 5000); }
   if (d.boss && !d.mini && G.wi === 0) G.toast('Se abrió un <b style="color:#c070ff">portal</b> en la arena del jefe.', 6000);
   if (G.dun && G.dun.rift) { if (e.key === G.dunWd.boss && !G.dun.cleared) G.riftCleared(e); }
+  else if (d.cust && G.dun && G.dun.cave) { if (!G.dun.cleared) G.caveCleared(e); } // cayó el custodio de una cueva
+  else if (d.arena) { /* el premio de un jefe invocado lo da G.bossWon */ }
   else if (d.mini && G.dun) { // cayó el guardián: se abre la salida junto al tesoro
     G.dun.cleared = true;
     C.dungeons = (C.dungeons || 0) + 1;

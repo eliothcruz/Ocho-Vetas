@@ -940,8 +940,173 @@
     px(x, S2, [[13, 2, 8, 9]]); px(x, L, [[13, 2, 8, 1], [13, 2, 1, 8]]); px(x, '#0a0608', [[14, 6, 6, 2]]); px(x, p.e, [[15 + f, 6, 3, 2]]); px(x, Y, [[16, 0, 2, 2]]);
     return outline(c, OUT);
   }
+  // ---------- la cadena de jefes: jefes de arena, sus defensas y lo que hay en el mapa ----------
+  // Óvalo de pixeles enteros (sin bordes suaves).
+  function oval(x, cx, cy, rx, ry, col) {
+    x.fillStyle = col;
+    for (let j = Math.floor(cy - ry); j <= cy + ry; j++) {
+      const t = (j + 0.5 - cy) / ry; if (Math.abs(t) > 1) continue;
+      const half = Math.round(rx * Math.sqrt(1 - t * t));
+      x.fillRect(Math.round(cx - half), j, half * 2, 1);
+    }
+  }
+  function bossMadre(f, p) { // Madre de Raíces: un bulbo enorme con fauces y pétalos sobre un tronco de raíces
+    const c = mk(46, 46), x = c.getContext('2d'), r = G.rngFrom(31), A = p.b, D = tint(A, -0.4), L = tint(A, 0.3), BR = '#6a4a2a', cy = 14 - f;
+    blob(x, 23, 39, 11, tint(BR, -0.35), r, 6); blob(x, 22, 38, 9, BR, r, 5);
+    for (const q of [[5, 44, 14, 38], [41, 44, 31, 38], [1, 40, 12, 36], [45, 41, 33, 36], [18, 45, 20, 40], [28, 45, 26, 40]]) { line(x, q[0], q[1], q[2], q[3], BR); line(x, q[0], q[1] - 1, q[2], q[3] - 1, tint(BR, 0.25)); }
+    x.clearRect(0, 45, 46, 1);
+    px(x, D, [[16, 22, 14, 16]]); px(x, A, [[17, 22, 11, 15]]); px(x, L, [[17, 22, 2, 14]]);
+    px(x, p.h, [[21, 27, 2, 2], [25, 31, 2, 2], [20, 34, 2, 2]]);
+    for (let k = 0; k < 7; k++) { // pétalos
+      const a = Math.PI * (1 + k / 6), qx = 23 + Math.cos(a) * 13.5, qy = cy + 1 + Math.sin(a) * 12.5;
+      disc(x, qx, qy, 4.6, tint(p.d, -0.35)); disc(x, qx - 0.4, qy - 0.4, 3.5, p.d); px(x, p.y, [[Math.round(qx) - 1, Math.round(qy) - 2, 2, 1]]);
+    }
+    disc(x, 23.5, cy + 0.6, 12, D); disc(x, 23, cy, 11, A); disc(x, 19.5, cy - 3.5, 5, L);
+    px(x, '#1a0810', [[15, cy + 3, 16, 5], [16, cy + 2, 14, 1], [16, cy + 8, 14, 1]]);
+    px(x, '#fff6e0', [[16, cy + 3, 2, 2], [20, cy + 3, 2, 2], [24, cy + 3, 2, 2], [28, cy + 3, 2, 2], [18, cy + 6, 2, 2], [22, cy + 6, 2, 2], [26, cy + 6, 2, 2]]);
+    px(x, '#c83a6a', [[21, cy + 5, 4, 1]]);
+    px(x, '#1a0810', [[14, cy - 5, 6, 1], [26, cy - 5, 6, 1]]);
+    px(x, p.e, [[15, cy - 4, 4, 3], [27, cy - 4, 4, 3]]); px(x, '#ffffff', [[15, cy - 4, 1, 1], [27, cy - 4, 1, 1]]); px(x, '#1a0810', [[17, cy - 3, 1, 2], [29, cy - 3, 1, 2]]);
+    return outline(c, OUT);
+  }
+  function partRaiz(f, p) { // una raíz que sale del suelo y se mece
+    const c = mk(18, 30), x = c.getContext('2d');
+    disc(x, 9, 26, 5, '#4a3424'); disc(x, 8.5, 25.5, 3.6, '#6a4a34'); x.clearRect(0, 29, 18, 1);
+    let tx = 9;
+    for (let j = 0; j < 21; j++) {
+      const t = j / 20, cx = 9 + Math.round(Math.sin(t * 4 + f * 1.4) * 3.2 * t), w = t < 0.5 ? 4 : t < 0.8 ? 3 : 2, y = 25 - j;
+      px(x, tint(p.b, -0.35), [[cx - (w >> 1), y, w, 1]]); px(x, p.b, [[cx - (w >> 1), y, w - 1, 1]]); px(x, tint(p.b, 0.35), [[cx - (w >> 1), y, 1, 1]]);
+      if (j % 5 === 2) px(x, p.d, [[cx + (j % 10 === 2 ? w - 1 : -(w >> 1) - 2), y, 2, 1]]);
+      tx = cx;
+    }
+    disc(x, tx + 0.5, 3.5, 2.7, tint(p.e, -0.3)); disc(x, tx + 0.2, 3.2, 1.9, p.e); px(x, '#ffd0e0', [[tx - 1, 2]]);
+    return outline(c, OUT);
+  }
+  function bossHeraldo(f, p) { // Heraldo de la Tormenta: una figura encapuchada que flota, con un orbe de rayos en cada mano
+    const c = mk(36, 44), x = c.getContext('2d'), A = p.b, L = tint(A, 0.3), D = tint(A, -0.4);
+    for (let j = 0; j < 27; j++) { // túnica que se deshace hacia abajo
+      const half = j < 15 ? 6 + Math.round(j * 0.28) : Math.max(1, 10 - Math.round((j - 15) * 0.85)) + ((j > 20 && ((j + f) & 1)) ? 1 : 0), y = 15 + j;
+      px(x, A, [[18 - half, y, half * 2, 1]]); px(x, L, [[18 - half, y, 2, 1]]); px(x, D, [[18 + half - 2, y, 2, 1]]);
+    }
+    px(x, p.d, [[17, 19, 2, 14], [14, 23, 8, 1], [15, 28, 6, 1]]);                                 // estola con runas
+    px(x, A, [[5, 17, 9, 3], [22, 17, 9, 3]]); px(x, L, [[5, 17, 9, 1]]); px(x, D, [[22, 19, 9, 1]]); // brazos abiertos
+    px(x, p.s, [[3, 16, 3, 3], [30, 16, 3, 3]]);
+    disc(x, 4.5, 12 - f, 3.6, tint(p.d, -0.3)); disc(x, 4.5, 12 - f, 2.6, p.d); px(x, '#ffffff', [[4, 11 - f, 1, 2]]);
+    disc(x, 31.5, 12 + f, 3.6, tint(p.d, -0.3)); disc(x, 31.5, 12 + f, 2.6, p.d); px(x, '#ffffff', [[31, 11 + f, 1, 2]]);
+    disc(x, 18.5, 10.5, 7.2, tint(p.h, -0.2)); disc(x, 18, 10, 6.4, p.h); px(x, tint(p.h, 0.35), [[13, 6, 5, 1], [12, 7, 1, 4]]); // capucha
+    px(x, '#06060e', [[14, 8, 8, 6]]); px(x, p.e, [[15, 10, 2, 2], [19, 10, 2, 2]]); px(x, p.d, [[15, 12, 1, 1], [20, 12, 1, 1]]);
+    line(x, 12, 4, 14, 1, p.y); line(x, 14, 1, 16, 3, p.y); line(x, 16, 3, 18, 0, p.y); line(x, 18, 0, 20, 3, p.y); line(x, 20, 3, 22, 1, p.y); line(x, 22, 1, 24, 4, p.y); // corona de rayos
+    return outline(c, OUT);
+  }
+  function partTotem(f, p) { // tótem de piedra con ojos encendidos
+    const c = mk(18, 30), x = c.getContext('2d'), st = p.b, L = tint(st, 0.3), D = tint(st, -0.35);
+    px(x, D, [[3, 24, 12, 5]]); px(x, st, [[3, 24, 12, 2]]);
+    px(x, st, [[5, 9, 8, 16]]); px(x, L, [[5, 9, 1, 15]]); px(x, D, [[12, 10, 1, 15]]);
+    px(x, st, [[2, 3, 14, 7]]); px(x, L, [[2, 3, 14, 1], [2, 3, 1, 6]]); px(x, D, [[15, 4, 1, 6], [2, 9, 14, 1]]);
+    px(x, '#0a0a14', [[4, 5, 3, 3], [11, 5, 3, 3], [7, 8, 4, 1]]); px(x, f ? p.e : p.d, [[5, 6, 1, 1], [12, 6, 1, 1]]); px(x, p.d, [[4, 5, 3, 1], [11, 5, 3, 1]]);
+    px(x, p.d, [[8, 12, 2, 8], [6, 14, 6, 1], [7, 18, 4, 1]]);
+    px(x, f ? p.e : p.d, [[8, 1, 2, 2], [f ? 6 : 11, 0, 1, 1]]);
+    return outline(c, OUT);
+  }
+  function bossCaudillo(f, p) { // Caudillo de la Horda: un guerrero enorme con yelmo de cráneo, astas, pieles y un estandarte a la espalda
+    const c = mk(40, 42), x = c.getContext('2d'), A = p.b, L = tint(A, 0.3), D = tint(A, -0.4), FUR = '#8a7a68';
+    px(x, '#3a2a20', [[33, 0, 1, 26]]); px(x, '#c83a2a', [[34, 1, 6, 8]]); px(x, '#8a2a20', [[34, 8, 2, 2], [38, 8, 2, 3], [34, 1, 6, 1]]); px(x, p.d, [[36, 3, 2, 3]]);
+    px(x, p.l, [[12, 30, 6, 9], [21, 30, 6, 9]]); px(x, '#1a1018', [[11, 37, 8, 4], [20, 37, 8, 4]]);
+    px(x, A, [[9, 15, 22, 15 + f]]); px(x, L, [[9, 15, 22, 1], [9, 15, 1, 14]]); px(x, D, [[30, 16, 1, 14], [9, 28, 22, 2]]);
+    px(x, p.d, [[9, 26, 22, 2], [18, 25, 4, 4]]); px(x, '#e8e0c8', [[17, 18, 6, 5]]); px(x, '#1a1018', [[18, 19, 1, 2], [21, 19, 1, 2], [19, 22, 2, 1]]);
+    px(x, p.s, [[3, 17, 6, 12], [31, 17, 6, 12]]); px(x, tint(p.s, -0.3), [[3, 27, 6, 2], [31, 27, 6, 2]]); px(x, p.d, [[3, 23, 6, 2], [31, 23, 6, 2]]);
+    disc(x, 6.5, 14.5, 5, tint(FUR, -0.3)); disc(x, 33.5, 14.5, 5, tint(FUR, -0.3)); disc(x, 6, 14, 4, FUR); disc(x, 33, 14, 4, FUR); px(x, tint(FUR, 0.3), [[4, 11, 3, 1], [31, 11, 3, 1]]);
+    px(x, p.h, [[14, 4, 12, 10]]); px(x, tint(p.h, 0.3), [[14, 4, 12, 1], [14, 4, 1, 9]]); px(x, tint(p.h, -0.3), [[25, 5, 1, 9]]);
+    px(x, '#0a0608', [[16, 7, 3, 3], [21, 7, 3, 3], [19, 11, 2, 2]]); px(x, p.e, [[17, 8, 1, 1], [22, 8, 1, 1]]);
+    px(x, tint(p.h, -0.3), [[16, 13, 1, 2], [18, 13, 1, 2], [21, 13, 1, 2], [23, 13, 1, 2]]);
+    line(x, 14, 6, 10, 3, p.y); line(x, 10, 3, 9, 0, p.y); line(x, 11, 4, 7, 4, p.y); line(x, 25, 6, 29, 3, p.y); line(x, 29, 3, 30, 0, p.y); line(x, 28, 4, 32, 5, p.y);
+    return outline(c, OUT);
+  }
+  function partObelisco(f, p) { // obelisco de obsidiana con grietas de brasa
+    const c = mk(16, 32), x = c.getContext('2d'), st = p.b, L = tint(st, 0.35), D = tint(st, -0.4);
+    for (let j = 0; j < 26; j++) { const half = j < 5 ? 1 + (j >> 1) : Math.min(5, 3 + Math.floor(j / 9)), y = 2 + j; px(x, st, [[8 - half, y, half * 2, 1]]); px(x, L, [[8 - half, y, 1, 1]]); px(x, D, [[8 + half - 1, y, 1, 1]]); }
+    px(x, D, [[1, 27, 14, 4]]); px(x, st, [[1, 27, 14, 1]]); px(x, '#2a2034', [[0, 30, 4, 1], [11, 29, 5, 2]]);
+    px(x, p.d, [[7, 8, 1, 4], [8, 11, 1, 4], [7, 14, 1, 3], [8, 17, 1, 5], [9, 21, 1, 3], [6, 19, 2, 1]]);
+    px(x, f ? p.e : p.d, [[7, 1, 2, 2], [8, 12, 1, 2]]);
+    return outline(c, OUT);
+  }
+  function cuevaSprite(col) { // entrada de una cueva de artefacto: más grande, con musgo, colmillos de piedra y dos piedras con runa
+    const c = mk(44, 34), x = c.getContext('2d'), r = G.rngFrom(91);
+    blob(x, 22, 20, 16, '#3a3440', r, 8); blob(x, 21, 18, 14, '#5a5262', r, 7); blob(x, 16, 12, 7, '#766c80', r, 4);
+    x.clearRect(0, 32, 44, 2);
+    px(x, '#0a0810', [[14, 16, 16, 16], [15, 14, 14, 2], [17, 13, 10, 1]]);
+    px(x, '#5a5262', [[16, 14, 2, 3], [21, 14, 2, 4], [26, 14, 2, 3]]); px(x, '#766c80', [[16, 14, 1, 2], [21, 14, 1, 3], [26, 14, 1, 2]]);
+    px(x, '#2e6a34', [[11, 8, 1, 6], [13, 7, 1, 4], [31, 9, 1, 7], [29, 7, 1, 3], [23, 5, 1, 4], [34, 12, 1, 5]]); px(x, '#4a9a4a', [[11, 8], [31, 9], [23, 5], [13, 7]]);
+    px(x, '#44404e', [[5, 21, 6, 11], [33, 21, 6, 11]]); px(x, '#5e586a', [[5, 21, 6, 1], [5, 21, 1, 10], [33, 21, 6, 1], [33, 21, 1, 10]]);
+    px(x, col, [[7, 24, 2, 5], [6, 26, 4, 1], [35, 24, 2, 5], [34, 26, 4, 1]]); px(x, '#ffffff', [[7, 26, 1, 1], [35, 26, 1, 1]]);
+    px(x, col, [[20, 28, 4, 1], [21, 24, 2, 1]]);
+    return outline(c, OUT);
+  }
+  function invocSprite(col, fin, f) { // altar de invocación: una losa redonda, tres piedras con runa y un pebetero encendido
+    const c = mk(40, 40), x = c.getContext('2d'), st = fin ? '#4a3e58' : '#7a7a88', L = tint(st, 0.3), D = tint(st, -0.35);
+    oval(x, 20, 32, 19, 7, D); oval(x, 20, 30.5, 18, 6, st); oval(x, 20, 30, 13, 4, tint(st, 0.12));
+    px(x, col, [[7, 30, 3, 1], [30, 30, 3, 1], [18, 34, 4, 1]]);
+    for (const q of [[5, 11, 16], [30, 11, 16], [17, 2, 14]]) {
+      px(x, st, [[q[0], q[1], 5, q[2]]]); px(x, L, [[q[0], q[1], 1, q[2] - 1], [q[0], q[1], 5, 1]]); px(x, D, [[q[0] + 4, q[1] + 1, 1, q[2] - 1]]);
+      px(x, col, [[q[0] + 2, q[1] + 3, 1, 6], [q[0] + 1, q[1] + 5, 3, 1]]);
+      if (fin) px(x, '#e8e0c8', [[q[0] + 1, q[1] - 2, 3, 2]]);
+    }
+    px(x, D, [[16, 23, 8, 6]]); px(x, st, [[14, 21, 12, 3]]); px(x, L, [[14, 21, 12, 1]]);
+    px(x, tint(col, -0.25), [[15, 17 - f, 10, 4 + f]]); px(x, col, [[16, 16 - f, 8, 5 + f], [18, 13 - f * 2, 4, 3 + f]]); px(x, '#ffffff', [[19, 17, 2, 3]]);
+    return outline(c, OUT);
+  }
+  function tronoSprite() { // el trono del Caudillo: piedra, tela roja y cráneos
+    const c = mk(30, 38), x = c.getContext('2d'), st = '#5a4a44', L = tint(st, 0.3), D = tint(st, -0.35);
+    px(x, st, [[6, 2, 18, 26]]); px(x, L, [[6, 2, 18, 1], [6, 2, 1, 25]]); px(x, D, [[23, 3, 1, 25]]);
+    px(x, st, [[3, 0, 4, 8], [23, 0, 4, 8]]); px(x, L, [[3, 0, 1, 8], [23, 0, 1, 8]]);
+    px(x, '#a82a22', [[9, 5, 12, 18]]); px(x, '#c83a2a', [[9, 5, 12, 1], [9, 5, 2, 17]]); px(x, '#f2c230', [[13, 9, 4, 4]]);
+    px(x, st, [[2, 22, 26, 10]]); px(x, L, [[2, 22, 26, 1], [2, 22, 1, 9]]); px(x, D, [[27, 23, 1, 9], [2, 31, 26, 1]]);
+    px(x, '#7a2a22', [[8, 22, 14, 4]]);
+    px(x, D, [[0, 32, 30, 5]]); px(x, st, [[0, 32, 30, 1]]);
+    for (const q of [[3, 16], [23, 16]]) { px(x, '#e8e0c8', [[q[0], q[1], 4, 4], [q[0] + 1, q[1] + 4, 2, 1]]); px(x, '#1a1018', [[q[0], q[1] + 1, 1, 1], [q[0] + 2, q[1] + 1, 1, 1]]); }
+    return outline(c, OUT);
+  }
+  function rackSprite() { // percha del campamento donde se cuelgan las cabezas de los jefes
+    const c = mk(58, 30), x = c.getContext('2d'), W1 = '#6a4426', L = '#8a5a34', D = '#4a3018';
+    px(x, W1, [[3, 4, 3, 25], [52, 4, 3, 25]]); px(x, L, [[3, 4, 1, 24], [52, 4, 1, 24]]); px(x, D, [[5, 5, 1, 24], [54, 5, 1, 24]]);
+    px(x, W1, [[1, 6, 56, 3]]); px(x, L, [[1, 6, 56, 1]]); px(x, D, [[1, 8, 56, 1]]);
+    px(x, D, [[1, 27, 7, 2], [50, 27, 7, 2]]);
+    for (let k = 0; k < 4; k++) px(x, '#3a3440', [[11 + k * 12, 9, 1, 3]]);
+    return outline(c, OUT);
+  }
+  // Dibujos de los trofeos (c = su color) y de los artefactos.
+  const TROPHICON = {
+    gota: function (x, c) { disc(x, 8, 10, 4.3, tint(c, -0.35)); disc(x, 7.6, 9.6, 3.3, c); px(x, c, [[7, 4, 2, 3], [8, 3, 1, 1]]); px(x, tint(c, 0.55), [[6, 8, 1, 2]]); },
+    colmillo: function (x, c) { px(x, c, [[5, 2, 5, 4], [6, 6, 4, 3], [7, 9, 3, 2], [8, 11, 2, 2], [9, 13, 1, 1]]); px(x, tint(c, 0.4), [[5, 2, 1, 4], [6, 6, 1, 3]]); px(x, tint(c, -0.4), [[9, 3, 1, 6], [9, 9, 1, 3]]); px(x, '#c85a5a', [[5, 2, 5, 1]]); },
+    mascara: function (x, c) { px(x, c, [[4, 3, 8, 8], [5, 11, 6, 2], [6, 13, 4, 1]]); px(x, tint(c, 0.4), [[4, 3, 8, 1], [4, 3, 1, 7]]); px(x, tint(c, -0.35), [[11, 4, 1, 7]]); px(x, '#1a1018', [[5, 6, 2, 2], [9, 6, 2, 2], [7, 10, 2, 1]]); },
+    arma: function (x, c) { line(x, 3, 13, 11, 5, tint(c, -0.3)); line(x, 4, 13, 12, 5, c); line(x, 4, 12, 12, 4, tint(c, 0.4)); px(x, tint(c, 0.5), [[12, 2, 2, 2]]); px(x, '#6a4426', [[2, 12, 3, 3]]); px(x, '#f2c230', [[4, 10, 3, 1], [5, 9, 1, 3]]); },
+    hueso: function (x, c) { px(x, c, [[4, 9, 2, 3], [6, 7, 2, 3], [8, 5, 2, 3], [10, 3, 2, 3], [2, 11, 3, 3], [11, 1, 3, 3]]); px(x, tint(c, 0.4), [[2, 11, 1, 2], [11, 1, 2, 1]]); px(x, tint(c, -0.35), [[5, 11, 1, 1], [7, 9, 1, 1], [9, 7, 1, 1], [11, 5, 1, 1]]); },
+    tela: function (x, c) { px(x, c, [[4, 2, 8, 10], [4, 12, 2, 2], [7, 12, 2, 1], [10, 12, 2, 2]]); px(x, tint(c, 0.35), [[4, 2, 8, 1], [4, 2, 1, 10]]); px(x, tint(c, -0.35), [[7, 4, 1, 7], [10, 5, 1, 6], [11, 3, 1, 9]]); },
+    garra: function (x, c) { px(x, '#4a3424', [[3, 2, 11, 3]]); for (let i = 0; i < 3; i++) { px(x, c, [[3 + i * 4, 5, 3, 4], [4 + i * 4, 9, 2, 3], [5 + i * 4, 12, 1, 2]]); px(x, tint(c, 0.4), [[3 + i * 4, 5, 1, 4]]); } },
+    cuerno: function (x, c) { line(x, 6, 14, 8, 3, c); line(x, 7, 14, 9, 3, tint(c, -0.3)); line(x, 8, 9, 12, 5, c); line(x, 12, 5, 12, 2, c); line(x, 7, 7, 4, 4, c); line(x, 4, 4, 4, 1, c); px(x, tint(c, 0.4), [[8, 2, 1, 2]]); },
+    nucleo: function (x, c) { disc(x, 8.4, 8.4, 5.4, tint(c, -0.4)); disc(x, 8, 8, 4.4, c); disc(x, 6.6, 6.6, 1.7, tint(c, 0.6)); px(x, tint(c, -0.3), [[9, 10, 2, 1], [10, 9, 1, 1]]); },
+    frasco: function (x, c) { px(x, '#8a5a2c', [[6, 1, 4, 2]]); px(x, '#c8e8f0', [[6, 3, 4, 3]]); disc(x, 8, 10, 4.6, '#c8e8f0'); disc(x, 8, 10.6, 3.5, c); px(x, tint(c, 0.5), [[6, 9, 1, 2]]); px(x, '#ffffff', [[5, 7, 1, 2]]); },
+    brasa: function (x, c) { disc(x, 8, 10.5, 4.2, tint(c, -0.3)); px(x, c, [[6, 5, 4, 5], [7, 3, 2, 2], [8, 1, 1, 2], [5, 8, 6, 4]]); px(x, '#fff0a0', [[7, 9, 2, 3], [7, 7, 1, 2]]); },
+    pata: function (x, c) { disc(x, 8, 10.5, 3.7, c); disc(x, 4.3, 6, 1.7, c); disc(x, 8, 4, 1.8, c); disc(x, 11.7, 6, 1.7, c); px(x, tint(c, -0.4), [[6, 10, 4, 2]]); px(x, tint(c, 0.4), [[6, 8, 2, 1]]); },
+    sello: function (x, c) { px(x, '#a82a22', [[5, 11, 2, 4], [9, 11, 2, 4]]); disc(x, 8.3, 7.3, 5.6, tint(c, -0.4)); disc(x, 8, 7, 4.6, c); px(x, tint(c, -0.5), [[7, 4, 2, 6], [5, 6, 6, 2]]); px(x, tint(c, 0.5), [[5, 4, 2, 1]]); },
+    piel: function (x, c) { px(x, c, [[4, 3, 8, 10], [2, 3, 2, 3], [12, 3, 2, 3], [3, 11, 2, 3], [11, 11, 2, 3], [7, 1, 2, 2]]); px(x, tint(c, 0.35), [[4, 3, 8, 1], [4, 3, 1, 9]]); px(x, tint(c, -0.35), [[6, 6, 1, 3], [9, 5, 1, 4], [7, 10, 2, 1]]); },
+    esencia: function (x, c) { px(x, c, [[7, 1, 2, 3]]); disc(x, 8, 9, 5.2, tint(c, -0.35)); disc(x, 8, 9, 4.2, c); disc(x, 8, 9, 2, tint(c, 0.55)); px(x, '#ffffff', [[7, 7, 1, 3], [6, 8, 3, 1]]); },
+    marca: function (x, c) { px(x, '#6a6a78', [[3, 2, 10, 12]]); px(x, '#8a8a98', [[3, 2, 10, 1], [3, 2, 1, 11]]); px(x, '#4a4a56', [[12, 3, 1, 11], [3, 13, 10, 1]]); px(x, c, [[7, 4, 2, 8], [5, 6, 6, 1], [5, 10, 6, 1]]); px(x, '#ffffff', [[7, 6, 1, 1]]); }
+  };
+  const ARTICON = {
+    semilla: function (x, c) { disc(x, 8.3, 10.3, 4.4, '#4a3018'); disc(x, 8, 10, 3.5, '#8a6a3a'); px(x, '#b89058', [[6, 8, 2, 1]]); px(x, c, [[8, 2, 1, 6], [9, 2, 3, 2], [5, 4, 3, 2]]); px(x, tint(c, 0.5), [[10, 2, 1, 1], [5, 4, 1, 1]]); },
+    colmillo: function (x, c) { TROPHICON.colmillo(x, c); px(x, '#9ad0ff', [[12, 1, 2, 2], [2, 9, 1, 1], [13, 11, 1, 1]]); },
+    seda: function (x, c) { px(x, '#8a5a2c', [[4, 2, 8, 2], [4, 12, 8, 2]]); px(x, c, [[5, 4, 6, 8]]); px(x, tint(c, -0.25), [[5, 5, 6, 1], [5, 7, 6, 1], [5, 9, 6, 1], [10, 4, 1, 8]]); px(x, c, [[11, 6, 3, 1], [13, 7, 1, 4]]); },
+    campana: function (x, c) { px(x, tint(c, -0.3), [[7, 1, 2, 2]]); px(x, c, [[6, 3, 4, 2], [5, 5, 6, 5], [4, 10, 8, 2]]); px(x, tint(c, 0.5), [[5, 5, 1, 5], [6, 3, 1, 2]]); px(x, tint(c, -0.4), [[10, 5, 1, 5], [4, 11, 8, 1]]); px(x, '#4a3018', [[7, 12, 2, 2]]); },
+    lagrima: function (x, c) { TROPHICON.gota(x, c); px(x, '#ffffff', [[6, 8, 1, 2], [12, 3, 1, 1], [3, 5, 1, 1]]); },
+    vela: function (x, c) { px(x, '#6a6a78', [[4, 13, 8, 2]]); px(x, '#e8e0d0', [[6, 7, 4, 6]]); px(x, '#b8b0a0', [[9, 7, 1, 6]]); px(x, '#ffffff', [[6, 7, 1, 5]]); px(x, c, [[7, 2, 2, 5], [6, 4, 4, 2]]); px(x, '#ffffff', [[7, 4, 2, 2]]); },
+    mascara: function (x, c) { px(x, c, [[4, 2, 8, 9], [5, 11, 6, 2], [6, 13, 4, 1]]); px(x, '#ffffff', [[4, 2, 8, 1], [4, 2, 1, 8]]); px(x, tint(c, -0.35), [[11, 3, 1, 8], [6, 12, 4, 1]]); px(x, '#1a1018', [[5, 6, 2, 1], [9, 6, 2, 1]]); },
+    corazon: function (x, c) { px(x, '#3a2a34', [[3, 4, 4, 4], [9, 4, 4, 4], [3, 6, 10, 4], [4, 10, 8, 1], [5, 11, 6, 1], [6, 12, 4, 1], [7, 13, 2, 1]]); px(x, '#5a4654', [[3, 4, 4, 1], [9, 4, 4, 1]]); px(x, c, [[6, 5, 1, 3], [7, 7, 2, 1], [9, 8, 1, 3], [5, 9, 2, 1], [8, 11, 1, 2]]); px(x, '#fff0a0', [[7, 7, 1, 1]]); },
+    brasa: function (x, c) { TROPHICON.brasa(x, c); px(x, '#ffffff', [[7, 10, 1, 1], [12, 3, 1, 1]]); }
+  };
+  const BOSS_FN = { lord: bossLord, queen: bossQueen, warden: bossWarden, madre: bossMadre, raiz: partRaiz, heraldo: bossHeraldo, totem: partTotem, caudillo: bossCaudillo, obelisco: partObelisco };
   function bossSet(kind, pal) {
-    const fn = kind === 'lord' ? bossLord : kind === 'queen' ? bossQueen : bossWarden, A = fn(0, pal), B = fn(1, pal), set = spriteSet([A, B, A, B]);
+    const fn = BOSS_FN[kind] || bossWarden, A = fn(0, pal), B = fn(1, pal), set = spriteSet([A, B, A, B]);
     set.skin = pal.s;
     return set;
   }
@@ -1158,6 +1323,14 @@
     S.prop.den = denSprite();
     S.prop.cave = caveSprite(false);
     S.prop.stairs = caveSprite(true);
+    // la cadena de jefes: una entrada de cueva y un altar por jefe (con su color), el trono y la percha de cabezas
+    for (const k in G.BOSSES) {
+      const col = G.CHAIN_PALS[k].ground[8];
+      S.prop['cueva_' + k] = cuevaSprite(col);
+      S.prop['invoc_' + k] = frames(2, function (i) { return invocSprite(col, !!G.BOSSES[k].final, i); });
+    }
+    S.prop.trono = tronoSprite();
+    S.prop.trofeos = rackSprite();
     S.trap = [trapSprite(false), trapSprite(true)];
     S.prop.planter = planter();
     S.prop.barrel = tpl(BARREL, WOODP);
@@ -1186,7 +1359,7 @@
     // cada enemigo y su versión élite; cada bestia domable tiene además su forma de guarida y su forma mítica
     for (const k in G.ENEMIES) {
       const d = G.ENEMIES[k];
-      S.en[k] = d.big ? bossSet(d.big, d.pal) : charSet(d.tpl, d.pal, d.head);
+      S.en[k] = d.big ? bossSet(d.big, d.pal) : charSet(d.tpl, d.pal, d.head, !!d.cust);
       if (d.en) S.en[k + '_e'] = charSet(d.tpl, d.pal, d.head, true);
     }
     for (const k in G.BEASTS) {
@@ -1218,6 +1391,35 @@
     G.ui_icons.rift = S.prop.rift[0].toDataURL();
     G.ui_icons.den = S.prop.den.toDataURL();
     G.ui_icons.cave = S.prop.cave.toDataURL();
+    // iconos de la cadena de jefes: artefactos, trofeos, cabezas (una por jefe y dificultad) y retratos
+    const ic16 = function (fn, col, fine) {
+      const c = mk(16, 16), cx = c.getContext('2d');
+      fn(cx, col);
+      outline(c, OUT);
+      if (fine) px(cx, fine >= 3 ? '#ffffff' : '#ffd84a', fine >= 2 ? [[13, 1, 1, 3], [12, 2, 3, 1], [2, 12, 1, 1]] : [[13, 1, 1, 3], [12, 2, 3, 1]]);
+      return c;
+    };
+    G.ui_icons.art = {}; G.ui_icons.troph = {}; G.ui_icons.head = {}; G.ui_icons.boss = {}; G.ui_icons.cueva = {}; G.ui_icons.invoc = {};
+    S.head = {};
+    for (const k in G.CAVES) { const a = G.CAVES[k].art; G.ui_icons.art[k] = ic16(ARTICON[a[1]], a[2]).toDataURL(); }
+    for (const k in G.TROPHIES) { const t = G.TROPHIES[k]; G.ui_icons.troph[k] = ic16(TROPHICON[t.ic[0]], t.ic[1], t.fine || 0).toDataURL(); }
+    const HEAD_BOX = { madre: [9, 0, 28, 26], heraldo: [9, 0, 18, 18], caudillo: [6, 0, 28, 16], yermo: [5, 0, 24, 15] };
+    for (const k in G.BOSSES) {
+      const src = S.en[k].f[0], b = HEAD_BOX[k], sc = Math.min(16 / b[2], 14 / b[3]), w = Math.round(b[2] * sc), h = Math.round(b[3] * sc);
+      S.head[k] = []; G.ui_icons.head[k] = [];
+      for (let t = 0; t < 4; t++) { // 0 bronce, 1 plata, 2 oro, 3 = todavía no la tienes
+        const c = mk(20, 20), cx = c.getContext('2d'), col = t < 3 ? G.TIERS[t].c : '#3a3444';
+        px(cx, tint(col, -0.45), [[1, 2, 18, 17], [2, 1, 16, 19]]); px(cx, col, [[2, 2, 16, 16]]); px(cx, tint(col, -0.3), [[3, 3, 14, 14]]); px(cx, tint(col, 0.4), [[2, 2, 16, 1], [2, 2, 1, 15]]);
+        cx.imageSmoothingEnabled = false;
+        if (t === 3) cx.globalAlpha = 0.25;
+        cx.drawImage(src, b[0], b[1], b[2], b[3], 10 - (w >> 1), 10 - (h >> 1), w, h);
+        cx.globalAlpha = 1;
+        S.head[k].push(c); G.ui_icons.head[k].push(c.toDataURL());
+      }
+      G.ui_icons.boss[k] = src.toDataURL();
+      G.ui_icons.cueva[k] = S.prop['cueva_' + k].toDataURL();
+      G.ui_icons.invoc[k] = S.prop['invoc_' + k][0].toDataURL();
+    }
     G.ui_icons.hall = S.prop.hall.map(function (c) { return c.toDataURL(); });
   };
 })();

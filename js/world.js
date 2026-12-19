@@ -200,6 +200,7 @@ G.genWorld = function (Wd) {
       break;
     }
   }
+  place('trofeos', SN + 0.42, 5.6, { half: true }); // la percha donde se cuelgan las cabezas de los jefes
   } else { // el otro mundo: un claro con el portal de regreso y una fogata de viajero ya encendida
     o[(ct - 2) * W + ct] = 0;
     props.push({ k: 'portal', x: ct * 16 + 8, y: (ct - 2) * 16 + 16, tx: ct, ty: ct - 2, act: 'portal', label: 'Volver por el portal', light: { r: 70, c: 3, a: 1, dy: -12 } });
@@ -317,9 +318,11 @@ G.genWorld = function (Wd) {
       G.chests.push({ x: p.x, y: p.y, lv: p.lv, open: false, respawn: 0 });
     }
   }
-  G.enemies.push(G.mkEnemy(Wd.boss, G.world.boss.x, G.world.boss.y, 8, false));
+  // Donde hay cadena de jefes, el del mundo ya no espera en el mapa: se invoca en su altar (G.placeChain pone cuevas y altares).
+  if (Wd.chain === undefined) G.enemies.push(G.mkEnemy(Wd.boss, G.world.boss.x, G.world.boss.y, 8, false));
   G.world.acts = props.filter(function (p) { return p.act; });
   G.world.dens = dens;
+  G.placeChain();
 
   // 8) Gente del campamento.
   const at = function (ang, rad) { return [Math.floor(c + Math.cos(ang) * rad), Math.floor(c + Math.sin(ang) * rad)]; };
@@ -349,7 +352,9 @@ G.setWorld = function (wi) {
   const Wd = wi === 2 ? G.dunWd : G.WORLDS[wi];
   G.ZONES = Wd.zones;
   G.GCOL = Wd.pal ? Wd.pal.ground : G.GCOL0;
-  if (wi === 2) G.genDungeon(Wd); else G.genWorld(Wd);
+  G.bossRef = null;
+  if (G.zones) G.zones.length = 0;
+  if (wi !== 2) G.genWorld(Wd); else if (Wd.arena) G.genArena(Wd); else G.genDungeon(Wd);
   if (wi !== 2 && G.exploredAll[wi]) G.unpackExplored(G.exploredAll[wi]);
   G.loot = []; G.projs = []; G.fx = []; G.texts = []; G.parts = []; G.active = []; G.hazards = [];
   G.regrow = []; G.harv = {};
@@ -362,7 +367,8 @@ G.setWorld = function (wi) {
 G.genDungeon = function (Wd) {
   const W = G.W, N = W * W, T = G.GT, c = (W / 2) | 0, L = Wd.lvl, rnd = G.rngFrom(Wd.seed);
   const g = new Uint8Array(N).fill(T.MOUNT), o = new Uint8Array(N), lv = new Uint8Array(N).fill(L), v = new Uint8Array(N), dc = new Uint8Array(N), reach = new Uint8Array(N);
-  const props = [], zone = Wd.zones[Math.ceil(L / 2)], RD = Wd.rift || 0, more = Math.min(3, Math.floor(RD / 8)); // RD = profundidad en La Grieta
+  const props = [], zone = Wd.zones[Math.ceil(L / 2)], RD = Wd.rift || 0, more = Wd.cave ? 1 : Math.min(3, Math.floor(RD / 8)); // RD = profundidad en La Grieta
+  const RM = Wd.rooms || G.DUNGEON.rooms, OUTL = RD ? 'Salir de La Grieta' : Wd.cave ? 'Salir de la cueva' : 'Salir del calabozo'; // las cuevas de artefacto son más largas
   G.enemies = []; G.chests = []; G.npcs = [];
   const floor = function (x, y, gt) { const i = y * W + x; g[i] = gt; o[i] = 0; reach[i] = 1; v[i] = (rnd() * 12) | 0; };
   const CW = 24, CH = 20, GXN = 5, GYN = 5, ox = c - ((GXN * CW) >> 1), oy = c - ((GYN * CH) >> 1), used = {}, chain = [], DIRS = [[1, 0], [-1, 0], [0, -1], [0, 1]];
@@ -384,7 +390,7 @@ G.genDungeon = function (Wd) {
     }
   };
   let gx = 2, gy = 4;
-  const nRooms = G.DUNGEON.rooms[0] + ((rnd() * (G.DUNGEON.rooms[1] - G.DUNGEON.rooms[0] + 1)) | 0);
+  const nRooms = RM[0] + ((rnd() * (RM[1] - RM[0] + 1)) | 0);
   chain.push(mkRoom(gx, gy));
   while (chain.length < nRooms) {
     const opts = DIRS.filter(function (d) { const nx = gx + d[0], ny = gy + d[1]; return nx >= 0 && ny >= 0 && nx < GXN && ny < GYN && !used[nx + ',' + ny]; });
@@ -434,14 +440,17 @@ G.genDungeon = function (Wd) {
       torch(r.x0 + 1, r.y0 + 1); torch(r.x0 + r.w - 2, r.y0 + 1);
       for (let y = r.y0; y < r.y0 + r.h; y++) for (let x = r.x0; x < r.x0 + r.w; x++) lv[y * W + x] = 0;
       o[(r.y0 + 1) * W + r.cx] = 6;
-      props.push({ k: 'stairs', x: r.cx * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx, ty: r.y0 + 1, act: 'exit', label: RD ? 'Salir de La Grieta' : 'Salir del calabozo', light: { r: 70, c: 1, a: 1, dy: -10 } });
+      props.push({ k: 'stairs', x: r.cx * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx, ty: r.y0 + 1, act: 'exit', label: OUTL, light: { r: 70, c: 1, a: 1, dy: -10 } });
     } else if (r === last) { // el guardián, su tesoro y una salida que se abre al vencerlo
       torch(r.x0 + 1, r.y0 + 1); torch(r.x0 + r.w - 2, r.y0 + 1); torch(r.x0 + 1, r.y0 + r.h - 2); torch(r.x0 + r.w - 2, r.y0 + r.h - 2);
-      G.enemies.push(G.mkEnemy(Wd.boss || 'guardian', r.cx * 16 + 8, r.cy * 16 + 8, L, false));
-      for (const dx2 of [-3, 3]) G.enemies.push(G.mkEnemy('escudero', (r.cx + dx2) * 16 + 8, (r.cy + 1) * 16 + 8, L, false)); // dos escuderos lo acompañan
+      const gb = G.mkEnemy(Wd.boss || 'guardian', r.cx * 16 + 8, r.cy * 16 + 8, L, false);
+      if (gb.def.cust) gb.elite = true; // el custodio de una cueva pelea como élite de su especie
+      G.enemies.push(gb);
+      if (Wd.esc) Wd.esc.forEach(function (k, n) { const a = n * 2.1 + 0.6; G.enemies.push(G.mkEnemy(k, (r.cx + Math.round(Math.cos(a) * 3)) * 16 + 8, (r.cy + Math.round(Math.sin(a) * 2)) * 16 + 8, L, n === 0)); }); // su escolta, con un élite
+      else for (const dx2 of [-3, 3]) G.enemies.push(G.mkEnemy('escudero', (r.cx + dx2) * 16 + 8, (r.cy + 1) * 16 + 8, L, false)); // dos escuderos lo acompañan
       G.chests.push({ x: (r.cx - 2) * 16 + 8, y: (r.y0 + 2) * 16 + 8, lv: L, open: false, respawn: 0, rich: true, ruin: true });
       o[(r.y0 + 1) * W + r.cx + 2] = 6;
-      props.push({ k: 'stairs', x: (r.cx + 2) * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx + 2, ty: r.y0 + 1, act: 'exit', label: RD ? 'Salir de La Grieta' : 'Salir del calabozo', req: 'boss', light: { r: 70, c: 1, a: 1, dy: -10 } });
+      props.push({ k: 'stairs', x: (r.cx + 2) * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx + 2, ty: r.y0 + 1, act: 'exit', label: OUTL, req: 'boss', light: { r: 70, c: 1, a: 1, dy: -10 } });
       if (RD) { // en La Grieta, al caer el guardián también se abre la bajada
         o[(r.y0 + 1) * W + r.cx] = 6;
         props.push({ k: 'rift', x: r.cx * 16 + 8, y: (r.y0 + 1) * 16 + 16, tx: r.cx, ty: r.y0 + 1, act: 'deeper', label: 'Bajar', req: 'boss', light: { r: 80, c: 3, a: 1, dy: -12 } });

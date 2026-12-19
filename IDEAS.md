@@ -208,6 +208,22 @@ El usuario pidió llegar a los 100 objetos base y más enemigos, más complicado
   - Limo madre: al morir se divide en dos.
 - **Dónde se concentran:** cada sala de calabozo trae uno o dos de estos (más al fondo) y al guardián lo acompañan dos escuderos. Las guaridas tienen manada, un alfa élite y, desde la segunda zona, un chamán que cura también a la bestia. Las ruinas suman uno. En las zonas abiertas hay pocos.
 
+## Qué cambió en la versión 1.6 — La cadena de jefes, primera entrega (2026-12-19)
+
+El usuario venció a los dos jefes "rapidísimo, nada más esquivándolos" y pidió algo como los jefes de Ark: reunir artefactos y trofeos para invocarlos. Esta entrega cubre el primer mundo completo.
+
+- **9 cuevas ocultas** en Las Ocho Vetas. No salen en el minimapa hasta pasar cerca. Son más largas que un calabozo y al fondo hay un custodio (uno distinto por cueva) que da un artefacto la primera vez y su marca cada vez.
+- **Trofeos de caza:** cada enemigo suelta el suyo (30%), su élite otro mejor (60%), y hay trofeos de oro de bestias de guarida, custodios y guardianes de calabozo. Van en una bolsa aparte, junto con artefactos y cabezas.
+- **3 jefes de invocación**, cada uno con su altar: Madre de Raíces (romper 8 raíces para exponerla), Heraldo de la Tormenta (tótems y rayos que te persiguen) y Caudillo de la Horda (oleadas desde su trono). Piden 3 artefactos (se quedan) y 6 trofeos (se gastan).
+- **Bronce, plata y oro** desde el principio, decisión del usuario: cada dificultad pide 6 trofeos distintos (enemigos normales, élites, y lo más difícil) y da mejor premio y la cabeza de ese color.
+- **Jefe final:** el Señor del Yermo ya no espera en el mapa. Se invoca con las tres cabezas en esa dificultad y mezcla a los tres. También en bronce, plata y oro.
+- **Armadura del Yermo:** cada victoria contra el jefe final desbloquea dos piezas que forja la herrera con esencias de los tres jefes. Bono por llevar 2, 4 y 6.
+- **Arena cerrada y rondas:** el jefe alterna entre inmune y expuesto, y su vida no baja de ciertos cortes hasta la siguiente ronda, así que el equipo fuerte no se salta la pelea.
+- **Mochila:** crece en cada nivel del campamento (40, 46, 52, 58, 64).
+- **Modo de prueba:** abrir con `?prueba` (o `?prueba=2`, `?prueba=3`) da una partida aparte que no se guarda, con todo lo necesario para probar cuevas y jefes sin tocar la partida real. Lo pidió el usuario porque jugarlo de verdad le llevaría mucho tiempo.
+
+**Pendiente de esta idea:** la entrega 2 (campamento: 8 niveles, murallas de palos a obsidiana, torres, edificios que se mejoran por separado) y la entrega 3 (la misma cadena en El Reverso, con cuevas y jefes propios). Nada está balanceado a mano.
+
 ## Qué cambió en la versión 1.5 — La meta del final (2026-12-19)
 
 Lo que queda por perseguir después de vencer a los dos jefes.
@@ -246,7 +262,9 @@ Materia prima para el plan de trabajo. Las marcadas con (2ª prueba) salieron de
 
 - Llegar a ~100 objetos base (más armas, escudos, capas, guantes, herramientas).
 - Calidades tipo "maestro artesano" además de la rareza. (hecho en la 1.5: estrellas)
-- Conjuntos de equipo con nombre propio (hoy la resonancia va por material, no por conjunto).
+- Conjuntos de equipo con nombre propio. (hecho en la 1.6: la Armadura del Yermo; falta la del Reverso)
+- Campamento al estilo Clash of Clans: más niveles, murallas que cambian de material, torres y edificios que se mejoran por separado. (pedido el 2026-12-19; entrega 2 de la cadena de jefes)
+- La cadena de jefes en El Reverso: 9 cuevas, 3 jefes y su final con armadura propia. (entrega 3)
 - Más objetos únicos, y únicos que solo suelte un jefe en particular.
 - Recolección de recursos (minar, talar) y crafteo con recetas. (2ª prueba: recetas)
 - Habilidades activas ligadas al arma (una tecla extra por arma).

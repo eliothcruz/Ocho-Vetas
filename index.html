@@ -196,6 +196,45 @@
   .rchip { display: flex; align-items: center; gap: 4px; padding: 2px 7px 2px 5px; border-radius: 10px; background: #1b1724; border: 1px solid #2e2840; color: #8f88a3; }
   .rchip i { width: 8px; height: 8px; transform: rotate(45deg); background: var(--c); border: 1px solid #1a1420; flex: none; }
   .rchip b { color: #c9c2dc; } .rchip.on { border-color: var(--c); color: #e8e4f0; box-shadow: 0 0 6px -1px var(--c); } .rchip.on b { color: var(--c); }
+  /* la cadena de jefes: barra del jefe, altar, bolsa de trofeos y armadura */
+  #bossbar { position: fixed; left: 50%; top: calc(10px * var(--us, 1)); transform: translateX(-50%) scale(var(--us, 1)); transform-origin: top center; width: 420px; max-width: 46vw; z-index: 4; pointer-events: none; text-align: center; text-shadow: 0 1px 3px #000; }
+  #bossbar .bbn { display: flex; justify-content: center; gap: 8px; align-items: baseline; font-size: 15px; } #bossbar .bbn b { color: #ff8a3a; letter-spacing: 1px; } #bossbar .bbn i { font-style: normal; font-weight: 700; font-size: 12px; }
+  .bbar { position: relative; height: 12px; margin: 3px 0; background: #2a1420; border: 2px solid #0d0b12; border-radius: 4px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }
+  .bbar .bfill { height: 100%; background: linear-gradient(#ff8a4a, #d0401a); transition: width 0.15s; } .bbar u { position: absolute; top: 0; bottom: 0; width: 2px; background: #0d0b12; }
+  #bossbar .bbs { font-size: 12px; font-weight: 700; color: #a8d8ff; } #bossbar.open .bbs { color: #ffd84a; } #bossbar.open .bfill { background: linear-gradient(#ffe27a, #e8a020); }
+  #altar { width: 640px; max-width: 96vw; } #altar h3, #troph h3 { font-size: 14px; margin: 12px 0 6px; color: #ffe27a; } #altar h3 small, #troph h3 small { font-weight: 400; color: #8f88a3; font-size: 11.5px; margin-left: 6px; }
+  .ahead { display: flex; gap: 12px; align-items: center; background: #211c2c; border-radius: 6px; padding: 8px 12px; } .ahead p { margin: 0; font-size: 12.5px; line-height: 1.45; }
+  .aboss { flex: none; width: 76px; height: 76px; background: no-repeat center; background-size: contain; image-rendering: pixelated; }
+  .atiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+  .atiers button { display: grid; grid-template-columns: 36px 1fr; grid-template-rows: auto auto; column-gap: 8px; align-items: center; text-align: left; padding: 6px 8px; border-color: #3a3250; }
+  .atiers button i { grid-row: 1 / 3; width: 36px; height: 36px; background: no-repeat center; background-size: contain; image-rendering: pixelated; }
+  .atiers button b { color: var(--c); font-size: 14px; } .atiers button span { font-size: 11px; font-weight: 400; color: #a9a2bd; } .atiers button.on { border-color: var(--c); background: #2a2436; box-shadow: 0 0 10px -2px var(--c); }
+  .areq { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .areq.two { grid-template-columns: repeat(2, 1fr); }
+  .acell { position: relative; background: #1b1724; border: 1px solid #2e2840; border-radius: 5px; padding: 6px 8px 6px 44px; min-height: 40px; font-size: 12px; line-height: 1.3; }
+  .acell i { position: absolute; left: 6px; top: 6px; width: 32px; height: 32px; background: no-repeat center; background-size: contain; image-rendering: pixelated; opacity: 0.55; }
+  .acell b, .acell span, .acell small { display: block; } .acell b { color: #c9c2dc; } .acell span { color: #ff8a8a; font-weight: 700; } .acell small { color: #8f88a3; font-size: 10.5px; }
+  .acell.info i { opacity: 1; } .acell.info span { color: #a9a2bd; font-weight: 400; }
+  .acell.ok { border-color: #5aa85a; } .acell.ok i { opacity: 1; } .acell.ok span { color: #7be07b; }
+  .arew { display: flex; flex-wrap: wrap; gap: 6px 16px; background: #211c2c; border-radius: 6px; padding: 8px 12px; font-size: 12.5px; align-items: center; } .arew span { display: inline-flex; align-items: center; gap: 4px; }
+  .mi16 { display: inline-block; width: 16px; height: 16px; background: no-repeat center; background-size: contain; image-rendering: pixelated; vertical-align: middle; }
+  .abtn { display: flex; gap: 8px; margin-top: 12px; align-items: center; } .abtn .primary { flex: 1; }
+  #troph { width: 660px; max-width: 96vw; } #trophbtn { margin-left: 12px; vertical-align: middle; } .invt { display: flex; align-items: center; } #trophbtn button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; font-size: 12px; } #trophbtn b { color: #ffd84a; }
+  .heads, .arts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .arts { grid-template-columns: repeat(3, 1fr); }
+  .heads > div, .arts > div, .trophs > div { position: relative; background: #1b1724; border: 1px solid #2e2840; border-radius: 5px; padding: 6px 8px 6px 46px; min-height: 40px; font-size: 12px; line-height: 1.3; }
+  .heads i, .arts i, .trophs i { position: absolute; left: 6px; top: 5px; width: 34px; height: 34px; background: no-repeat center; background-size: contain; image-rendering: pixelated; }
+  .heads b, .heads span, .arts b, .arts span, .trophs b, .trophs span { display: block; } .heads b, .arts b { color: #6b6480; } .heads span, .arts span, .trophs span { color: #8f88a3; font-size: 10.5px; }
+  .heads .has b, .trophs b { color: #e8e4f0; } .arts i { opacity: 0.3; } .arts .has i { opacity: 1; } .arts .has { border-color: #ff5ad0; } .arts .has b { color: #ff7ae0; }
+  .trophs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .trophs em { position: absolute; right: 8px; top: 6px; font-style: normal; font-weight: 700; color: #ffd84a; font-size: 14px; } .trophs b { padding-right: 26px; }
+  .setlist { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .setp { position: relative; background: #1b1724; border: 1px solid #ff4d6d; border-radius: 5px; padding: 6px 8px 6px 44px; min-height: 58px; font-size: 12px; line-height: 1.35; }
+  .setp .mi { position: absolute; left: 6px; top: 8px; width: 32px; height: 32px; } .setp > b { display: block; color: #ff4d6d; } .setp.lock { border-color: #2e2840; } .setp.lock > b { color: #6b6480; } .setp > span { display: block; font-size: 11px; }
+  .scost { display: flex !important; flex-wrap: wrap; gap: 2px 7px; align-items: center; margin: 2px 0 4px; } .scost .ic { width: 12px; height: 12px; } .scost em { font-style: normal; display: inline-flex; align-items: center; gap: 2px; color: #7be07b; } .scost em.no { color: #ff8a8a; }
+  .scost em i { width: 14px; height: 14px; background: no-repeat center; background-size: contain; image-rendering: pixelated; } .setp button { padding: 3px 12px; font-size: 12px; }
+  .tset { font-size: 11.5px; color: #8f88a3; } .tset b { color: #ff4d6d; } .tset.on { color: #ff9ab0; }
+  body.movil #bossbar { max-width: 44vw; top: 32px; } body.movil.boss #cards { top: 78px; } body.movil #bossbar .bbn { font-size: 13px; } body.movil .bbar { height: 9px; }
+  body.movil .areq.six, body.movil .trophs, body.movil .setlist { grid-template-columns: repeat(2, 1fr); } body.movil .heads { grid-template-columns: repeat(2, 1fr); }
+  body.movil .abtn { position: sticky; bottom: 0; background: #17131f; padding: 8px 0 2px; } body.movil .abtn button { padding: 11px 10px; font-size: 14px; } body.movil #trophbtn button { padding: 9px 12px; font-size: 13px; }
+  body.movil .aboss { width: 56px; height: 56px; } body.movil .setp button { padding: 8px 14px; }
   #rift { width: 560px; max-width: 96vw; } #rift p { font-size: 12.5px; line-height: 1.45; margin: 8px 0; }
   .rhead { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .rhead > div { background: #211c2c; border-radius: 5px; padding: 6px 4px; text-align: center; }
   .rhead b { display: block; font-size: 18px; color: #ff8aa0; } .rhead span { font-size: 10.5px; color: #a9a2bd; }
@@ -419,11 +458,12 @@
 <div id="track"></div>
 <div id="zone"></div>
 <div id="banner"></div>
+<div id="bossbar" class="hidden"></div>
 <div id="cards"></div>
 <div id="toasts"></div>
 
 <div id="inv" class="panel hidden">
-  <div class="ptitle">Inventario <span class="keys">Tab para cerrar</span></div>
+  <div class="ptitle"><span class="invt">Inventario <span id="trophbtn"></span></span><span class="keys">Tab para cerrar</span></div>
   <div class="invwrap">
     <div class="left">
       <div id="equip"></div>
@@ -453,6 +493,8 @@
 <div id="travel" class="panel hidden"></div>
 <div id="tavern" class="panel hidden"></div>
 <div id="rift" class="panel hidden"></div>
+<div id="altar" class="panel hidden"></div>
+<div id="troph" class="panel hidden"></div>
 <div id="town" class="panel hidden"></div>
 <div id="codex" class="panel hidden"></div>
 <div id="help" class="panel hidden"></div>
@@ -466,6 +508,7 @@
 <script src="js/world.js"></script>
 <script src="js/entities.js"></script>
 <script src="js/systems.js"></script>
+<script src="js/jefes.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/touch.js"></script>
 <script src="js/ui.js"></script>

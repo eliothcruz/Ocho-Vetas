@@ -38,6 +38,7 @@ function matPassive(s, mat, L) {
 G.calcStats = function () {
   const P = G.P;
   const cnt = [0, 0, 0, 0, 0, 0, 0, 0]; // piezas puestas de cada material, para la resonancia
+  const sets = {};                      // piezas puestas de cada armadura de jefe
   const s = { maxHp: 100 + 12 * (P.lvl - 1), arm: 0, mov: 0, dmg: 3 * (P.lvl - 1), spd: 0, crit: 5, luck: 0, leech: 0, regen: 0.5, power: 0, block: 0, thPoison: 0, thBurn: 0, thSlow: 0 };
   for (const slot of G.SLOTS) {
     const it = P.equip[slot];
@@ -47,6 +48,7 @@ G.calcStats = function () {
     if (m2 >= 0) cnt[m2]++;
     if (U && U.wild) for (let m = 0; m < 8; m++) if (m !== it.mat && m !== m2) cnt[m]++;
     if (U && U.bonus) for (const k in U.bonus) s[k] += U.bonus[k];
+    if (U && U.set) sets[U.set] = (sets[U.set] || 0) + 1;
     if (b.slot !== 'arma') {
       matPassive(s, it.mat, L);
       if (m2 >= 0) matPassive(s, m2, L);
@@ -74,6 +76,13 @@ G.calcStats = function () {
     if (!tier) continue;
     const bn = G.RESON.mats[m][tier - 1];
     for (const k in bn) { if (k === 'armPct') armPct += bn[k]; else if (k === 'hpPct') hpPct += bn[k]; else s[k] += bn[k]; }
+  }
+  // armadura de jefe: cada escalón que alcanzas se suma a los anteriores
+  s.sets = [];
+  for (const sid in sets) {
+    const n = sets[sid];
+    s.sets.push({ id: sid, n: n });
+    for (const t of G.SETS[sid].tiers) if (n >= t[0]) for (const k in t[1]) { if (k === 'armPct') armPct += t[1][k]; else if (k === 'hpPct') hpPct += t[1][k]; else s[k] += t[1][k]; }
   }
   s.arm *= 1 + armPct / 100; s.maxHp *= 1 + hpPct / 100;
   s.maxHp = Math.round(s.maxHp);
@@ -207,6 +216,13 @@ G.playerDie = function () {
 };
 G.respawn = function () {
   const P = G.P;
+  if (G.dun && G.dun.arena) { // caer en la arena de un jefe te regresa a su altar; los trofeos de la invocación ya se gastaron
+    P.dead = false; P.hp = P.stats.maxHp; P.inv = 2;
+    G.ui.hideDeath();
+    G.leaveDungeon();
+    G.toast('El jefe sigue ahí. Para volver a intentarlo hay que invocarlo otra vez.', 6000);
+    return;
+  }
   P.x = G.world.spawn.x; P.y = G.world.spawn.y; P.dead = false; P.hp = P.stats.maxHp; P.inv = 2;
   G.projs.length = 0;
   if (G.comp) { G.comp.x = P.x + 10; G.comp.y = P.y + 6; }
@@ -253,6 +269,10 @@ G.alertPack = function (e) {
 // Golpear a un enemigo. o = { ang, kb, stun, mat, power, proc, canCrit, base }
 G.hitEnemy = function (e, dmg, o) {
   if (e.dead) return;
+  if (e.inv) { // un jefe protegido: nada le hace daño hasta que caigan sus defensas o su horda
+    if (G.time - (e.blkT || 0) > 0.6) { e.blkT = G.time; G.text(e.x, e.y - 30 - (e.def.scale || 1) * 6, 'Inmune', '#cfd8e8'); if (G.sfx) G.sfx('block'); }
+    return;
+  }
   const S = G.P.stats;
   let crit = false;
   if (o.base) { // armas de remate (más daño al que está por caer) y de emboscada (más daño al que está entero)
@@ -265,6 +285,7 @@ G.hitEnemy = function (e, dmg, o) {
     if (G.time - (e.blkT || 0) > 0.5) { e.blkT = G.time; G.text(e.x, e.y - 24, 'Escudo', '#cfd8e8'); if (G.sfx) G.sfx('block'); }
   }
   if (o.canCrit && Math.random() * 100 < S.crit + (o.base.crit || 0)) { crit = true; dmg *= o.base.critMul || 2; }
+  if (e.floor > 0 && e.hp - dmg < e.floor) dmg = Math.max(0, e.hp - e.floor); // un jefe de arena no baja de su corte hasta la siguiente ronda
   e.hp -= dmg; e.flash = 0.1;
   if (G.sfx) G.sfx(crit ? 'crit' : 'hit');
   if (!e.aggro) { e.aggro = true; e.returning = false; G.alertPack(e); }
@@ -275,7 +296,7 @@ G.hitEnemy = function (e, dmg, o) {
     G.burst(e.x, e.y - 5, '#ffe14a', 6, 70);
     G.shake = Math.max(G.shake, 0.09);
   } else G.text(e.x, ty, Math.round(dmg), o.c || '#ffffff');
-  const res = e.def.boss ? 0 : (e.elite ? 0.5 : 1);
+  const res = e.def.boss || e.def.fixed ? 0 : (e.elite ? 0.5 : 1);
   if (o.kb && res) {
     const k = o.kb * res * (o.proc && (o.mat === 1 || o.mat2 === 1) ? 2.2 : 1);
     e.kx += Math.cos(o.ang) * k; e.ky += Math.sin(o.ang) * k;
@@ -348,10 +369,11 @@ G.killEnemy = function (e) {
   G.burst(e.x, e.y - 4, e.def.pal.b || '#cccccc', 12, 60);
   G.burst(e.x, e.y - 4, '#ffffff', 5, 40);
   if (G.sfx) G.sfx('kill');
-  const gold = Math.round((1 + Math.random() * 2) * L * (e.elite ? 4 : 1) * (d.mini ? 12 : d.boss ? 30 : 1));
-  P.gold += gold; G.text(e.x, e.y - 2, '+' + gold + ' oro', '#ffd84a');
+  const gold = Math.round((1 + Math.random() * 2) * L * (e.elite ? 4 : 1) * (d.arena ? 0 : d.mini ? 12 : d.boss ? 30 : 1));
+  P.gold += gold; if (gold) G.text(e.x, e.y - 2, '+' + gold + ' oro', '#ffd84a');
   const luck = P.stats.luck / 100;
-  if (d.mini) { // guardián de calabozo
+  if (d.arena) G.bossWon(e); // jefe invocado: su premio depende de la dificultad
+  else if (d.mini) { // guardián de calabozo
     for (let i = 0; i < 3; i++) G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 1.5, minRar: i === 0 ? 3 : 1 }));
   } else if (d.boss) {
     for (let i = 0; i < 4; i++) G.dropItem(e.x, e.y, G.rollItem({ lvl: e.lvl, luck: luck + 2, minRar: i === 0 ? 3 : 1 }));
@@ -392,7 +414,8 @@ G.rollRelics = function (e) {
     if (C.relics.indexOf(k) >= 0) continue;
     const r = G.RELICS[k];
     if ((r.w || 0) !== G.tier()) continue;
-    if (r.boss ? e.key !== G.WORLDS[G.tier()].boss : (e.def.boss || r.zone !== zone)) continue;
+    const worldBoss = e.key === G.WORLDS[G.tier()].boss || (!!e.def.arena && !!G.dun && !!G.dun.arena && !!G.BOSSES[G.dun.arena].final);
+    if (r.boss ? !worldBoss : (e.def.boss || r.zone !== zone)) continue;
     const chance = (1 / r.odds) * (e.elite ? 15 : 1) * (1 + luck);
     if (Math.random() < chance) {
       C.relics.push(k);
@@ -491,7 +514,7 @@ const AI = {
     if (e.cd <= 0) {
       let best = null, need = 0.03;
       for (const o of G.active) {
-        if (o.dead || o === e || Math.hypot(o.x - e.x, o.y - e.y) > 120) continue;
+        if (o.dead || o === e || o.def.arena || Math.hypot(o.x - e.x, o.y - e.y) > 120) continue; // a un jefe de arena no lo cura nadie
         const miss = 1 - o.hp / o.maxHp;
         if (miss > need) { need = miss; best = o; }
       }
@@ -630,8 +653,10 @@ G.updateEnemy = function (e, dt) {
   for (const k of ['poison', 'burn']) {
     const c = e[k];
     if (!c) continue;
+    if (e.inv) { e[k] = null; continue; }
     const dm = c.dps * dt;
     e.hp -= dm; c.t -= dt; c.acc += dm; c.tick += dt;
+    if (e.floor > 0 && e.hp < e.floor) e.hp = e.floor;
     if (c.tick >= 0.5) { G.text(e.x + (k === 'burn' ? 5 : -5), e.y - 10, Math.round(c.acc), k === 'burn' ? '#ff8a3a' : '#7be07b'); c.acc = 0; c.tick = 0; }
     if (c.t <= 0) e[k] = null;
     if (e.hp <= 0) { G.killEnemy(e); return; }
@@ -695,9 +720,11 @@ G.updateEnemy = function (e, dt) {
       for (const o of G.active) if (!o.dead && Math.hypot(o.x - e.x, o.y - e.y) < 100) o.haste = 4;
     }
   }
+  if (d.cust) G.custExtra(e, dt, dist); // el custodio de una cueva además llama refuerzos
   AI[e.den && d.ai === 'skittish' ? 'charger' : d.ai](e, dt, dist, dx, dy, sp); // el ciervo de guarida no huye: embiste
 };
 
+G.AI = AI; G.steer = steer; // js/jefes.js agrega las formas de pelear de los jefes de arena
 G.updateEnemies = function (dt) {
   const A = G.active;
   for (const e of A) if (!e.dead) G.updateEnemy(e, dt);
@@ -711,8 +738,8 @@ G.updateEnemies = function (dt) {
       const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.r + b.r) * 0.8;
       if (d < min && d > 0.01) {
         const push = (min - d) / 2, nx = dx / d, ny = dy / d;
-        G.moveEnt(a, -nx * push, -ny * push, 4, a.def.ghost);
-        G.moveEnt(b, nx * push, ny * push, 4, b.def.ghost);
+        if (!a.def.fixed) G.moveEnt(a, -nx * push, -ny * push, 4, a.def.ghost); // lo que está clavado al suelo no se empuja
+        if (!b.def.fixed) G.moveEnt(b, nx * push, ny * push, 4, b.def.ghost);
       }
     }
   }

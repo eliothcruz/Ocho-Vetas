@@ -69,7 +69,7 @@
       localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, w: G.W, wi: inDun ? G.dun.parent : G.wi, started: G.started, day: G.dayT,
         p: { x: inDun ? G.dun.x : P.x, y: inDun ? G.dun.y + 6 : P.y, hp: P.hp, lvl: P.lvl, xp: P.xp, gold: P.gold, potions: P.potions, equip: P.equip, bag: P.bag, buffs: buffs },
         codex: G.codex, expAll: expAll, camp: G.camp, stash: G.stash, opts: G.opts,
-        mats: G.mats, beasts: G.beasts, beastUse: G.beastUse, home: G.home, allies: G.allies }));
+        mats: G.mats, beasts: G.beasts, beastUse: G.beastUse, home: G.home, allies: G.allies, troph: G.troph }));
     } catch (err) { /* sin espacio o sin permiso: se sigue jugando sin guardar */ }
   };
   // Respaldo de la partida en un archivo, y de vuelta.
@@ -84,6 +84,7 @@
     G.toast('Partida exportada. Guarda ese archivo en un lugar seguro.', 4500);
   };
   G.importSave = function (file) {
+    if (G.codex.test) return; // el modo de prueba nunca toca la partida guardada
     const r = new FileReader();
     r.onload = function () {
       let d = null;
@@ -96,6 +97,7 @@
     r.readAsText(file);
   };
   G.resetSave = function () {
+    if (G.codex.test) return;
     G.noSave = true;
     try { localStorage.removeItem(SAVE_KEY); } catch (err) { /* nada */ }
     location.reload();
@@ -106,7 +108,9 @@
   // Todo lo que no venga en la partida guardada (por ser de una versión anterior) arranca en su valor inicial.
   function load() {
     let d = null;
-    try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (err) { d = null; }
+    const test = G.testLevel(); // modo de prueba: partida aparte que no se guarda ni toca la tuya
+    if (test) G.noSave = true;
+    else try { d = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (err) { d = null; }
     G.codex = { found: {}, relics: [], kills: 0, items: 0, rar: [0, 0, 0, 0, 0], deaths: 0, chests: 0 };
     const sameMap = !!d && d.w === G.W; // si el mapa cambió de tamaño, la posición y lo descubierto ya no sirven
     if (d && d.p) {
@@ -117,6 +121,7 @@
       if (d.opts && isFinite(d.opts.autoSell)) G.opts.autoSell = G.clamp(Math.floor(d.opts.autoSell), -1, 2);
       if (d.opts && d.opts.mute) G.opts.mute = true;
       if (d.mats) for (const k of G.MATL_KEYS) if (d.mats[k] > 0) G.mats[k] = Math.floor(d.mats[k]);
+      if (d.troph) for (const k in d.troph) if (G.TROPHIES[k] && d.troph[k] > 0) G.troph[k] = Math.floor(d.troph[k]);
       if (Array.isArray(d.beasts)) G.beasts = d.beasts.filter(function (b) { return b && G.BEASTS[b.sp]; });
       if (d.beastUse) { G.beastUse.mount = G.beasts[d.beastUse.mount] ? d.beastUse.mount : -1; G.beastUse.comp = G.beasts[d.beastUse.comp] ? d.beastUse.comp : -1; }
       if (d.home) { G.home.casa = G.clamp(d.home.casa | 0, 1, G.HOME.casa.length); G.home.huerto = G.clamp(d.home.huerto | 0, 0, G.HOME.huerto.length - 1); if (d.home.stock) G.home.stock = d.home.stock; }
@@ -152,6 +157,7 @@
       G.calcStats();
       P.hp = P.stats.maxHp;
     }
+    if (test) G.setupTest(test);
     G.inCamp = G.levelAt(P.x, P.y) === 0; G.atHome = G.inCamp && G.wi === 0;
     G.ensureChallenges();
   }
@@ -235,6 +241,7 @@
     G.updateNpcs(dt);
     G.updateProjs(dt);
     G.updateHazards(dt);
+    G.updateZones(dt);
     G.updateLoot(dt);
     G.findNear();
     G.updateSystems(dt);
@@ -350,7 +357,7 @@
     if (e.aggro) dir = dirOf(G.P.x - e.x, G.P.y - e.y); else if (moving) dir = dirOf(e.tx - e.x, e.ty - e.y);
     if (held && !(e.frozen && e.stun > 0)) pose = enemyPose(e, sc);
     if (pose && pose.behind) drawPose(pose, held[0], held[1], sc, d.pal.s);
-    const h = drawChar(set, e.x + ox, e.y + (d.ghost ? -3 + Math.sin(G.time * 4 + e.hx) * 1.5 : 0), e.face, d.big ? 1 : sc, e.walkT, moving, e.flash > 0, squash, dir);
+    const h = drawChar(set, e.x + ox, e.y + (d.ghost || d.float ? -3 + Math.sin(G.time * 4 + e.hx) * 1.5 : 0), e.face, d.big ? 1 : sc, e.walkT, moving, e.flash > 0, squash, dir);
     if (pose && !pose.behind) drawPose(pose, held[0], held[1], sc, d.pal.s);
     if (d.guard) { // el escudo: al frente mientras se cubre, a un lado cuando ataca
       const sh = G.shieldSprite('paves', e.elite ? 4 : 0), open = e.wind > 0 || e.stun > 0;
@@ -364,6 +371,11 @@
     if (e.burn) { ctx.fillStyle = (G.time * 12 | 0) & 1 ? '#ff7a1a' : '#ffd84a'; ctx.fillRect(Math.round(e.x - 3 + Math.sin(G.time * 20) * 2), Math.round(top + 1), 2, 3); ctx.fillRect(Math.round(e.x + 2), Math.round(top + 4 + Math.cos(G.time * 17) * 2), 2, 2); light(e.x, e.y - 6, 22, 0, 0.5); }
     if (e.poison) { ctx.fillStyle = '#7be07b'; ctx.fillRect(Math.round(e.x + 3), Math.round(top + 2 + ((G.time * 14) % 6)), 2, 2); ctx.fillRect(Math.round(e.x - 5), Math.round(top + 5 + ((G.time * 11) % 5)), 1, 2); }
     if (e.slow > 0 && !e.frozen) { ctx.fillStyle = '#9fe0ff'; ctx.fillRect(Math.round(e.x - 2), Math.round(e.y + 5), 4, 1); }
+    if (e.inv) { // protegido: una burbuja alrededor
+      ctx.strokeStyle = 'rgba(170,225,255,' + (0.55 + 0.25 * Math.sin(G.time * 6)) + ')'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(e.x, e.y + 6 - h / 2, e.r + 10, h / 2 + 4, 0, 0, 6.283); ctx.stroke();
+    }
+    if (d.part) light(e.x, e.y - 8, 30, 3, 0.5);
     if (d.boss) light(e.x, e.y - 10, 90, 2, 0.8, 0.5);
     else if (d.ghost) light(e.x, e.y - 8, 26, 4, 0.5);
   }
@@ -371,7 +383,7 @@
   function drawEnemyInfo(e) {
     const d = e.def, top = e.top;
     if (top === undefined) return;
-    const show = e.aggro || e.hp < e.maxHp, by = Math.round(top - 5);
+    const show = (e.aggro || e.hp < e.maxHp) && !d.arena, by = Math.round(top - 5); // el jefe de una arena lleva su barra grande arriba
     if (show) {
       const bw = Math.round(14 * e.sc), bx = Math.round(e.x - bw / 2);
       ctx.fillStyle = '#1a1420'; ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
@@ -632,8 +644,8 @@
     const inView = function (e, m) { return e.x > cx - m && e.x < cx + vw + m && e.y > cy - m && e.y < cy + vh + m; };
 
     // avisos de golpe en área (bajo los personajes)
-    for (const e of G.active) if (!e.dead && e.wind > 0 && (e.def.ai === 'brute' || e.def.ai === 'boss' || e.def.ai === 'bomber' || e.def.ai === 'blink')) {
-      const k = 1 - e.wind / e.def.wind;
+    for (const e of G.active) if (!e.dead && e.wind > 0 && (e.def.ai === 'brute' || e.def.ai === 'boss' || e.def.ai === 'bomber' || e.def.ai === 'blink' || e.def.tele)) {
+      const k = 1 - e.wind / (e.def.wind || 0.8);
       if (!(e.sr > 0)) continue;
       ctx.fillStyle = 'rgba(255,70,40,0.22)'; ctx.beginPath(); ctx.arc(e.sx, e.sy, e.sr, 0, 6.283); ctx.fill();
       ctx.fillStyle = 'rgba(255,70,40,0.4)'; ctx.beginPath(); ctx.arc(e.sx, e.sy, e.sr * k, 0, 6.283); ctx.fill();
@@ -643,6 +655,16 @@
       ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(e.da) * 78, e.y + Math.sin(e.da) * 78); ctx.stroke();
     }
 
+    // golpes en área de los jefes: el círculo se llena y entonces cae
+    for (const zn of G.zones) {
+      if (zn.wait > 0) continue;
+      const k = Math.min(1, zn.t / zn.delay);
+      ctx.fillStyle = zn.c; ctx.globalAlpha = 0.2; ctx.beginPath(); ctx.arc(zn.x, zn.y, zn.r, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 0.42; ctx.beginPath(); ctx.arc(zn.x, zn.y, zn.r * k, 0, 6.283); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = zn.c; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(zn.x, zn.y, zn.r, 0, 6.283); ctx.stroke();
+      ctx.globalAlpha = 1;
+      light(zn.x, zn.y, zn.r * 1.5, 2, 0.35);
+    }
     // charcos de veneno
     for (const h of G.hazards) {
       const a = Math.min(1, h.t / 0.6) * (0.3 + 0.08 * Math.sin(G.time * 6 + h.x));
@@ -692,6 +714,10 @@
           const p = d.ref, s = S.prop[p.k];
           const img = p.k === 'hall' ? s[G.hallTier()] : p.k === 'wayfire' && p.zone && !(G.codex.ways || {})[p.id] ? S.prop.wayfireOff : p.k === 'altar' && G.time < p.ready ? S.prop.altarOff : Array.isArray(s) ? s[((G.time * 7 + p.x) | 0) % s.length] : s;
           if (p.k !== 'bench' && p.k !== 'banner' && p.k !== 'bannerB' && p.k !== 'torch' && p.k !== 'huerto') ctx.drawImage(S.shadow, Math.round(p.x - img.width * 0.55), Math.round(p.y - 5), Math.round(img.width * 1.1), 8); ctx.drawImage(img, Math.round(p.x - img.width / 2), Math.round(p.y - img.height));
+          if (p.k === 'trofeos') { // las cabezas de los jefes que has vencido, con el color de la mejor dificultad
+            const ch = G.chainOf(G.wi === 2 ? undefined : G.wi), ids = ch ? ch.bosses.concat([ch.final]) : [];
+            ids.forEach(function (id, n) { const t = G.headTier(id); if (t >= 0) ctx.drawImage(S.head[id][t], Math.round(p.x - 29 + 4 + n * 12), Math.round(p.y - 19), 14, 14); });
+          }
           break;
         }
         case 2: { const c = d.ref, img = c.open ? S.chestOpen : S.chest; ctx.drawImage(S.shadow, Math.round(c.x) - 9, Math.round(c.y) + 1, 18, 6); ctx.drawImage(img, Math.round(c.x - 7), Math.round(c.y - 5)); if (!c.open) light(c.x, c.y, 20, 6, 0.35); break; }
@@ -806,5 +832,6 @@
   if (G.mapGrew) G.toast('El mapa ahora es mucho más grande: vuelves al campamento y hay que descubrirlo de nuevo. Conservas todo lo demás.', 9000);
   G.step(0);
   if (!G.started) G.ui.show('help');
+  if (G.codex.test) G.toast('<b style="color:#ffd84a">Modo de prueba.</b> Nada de esto se guarda y tu partida no se toca. Desde cualquier fogata puedes viajar a las cuevas y a los altares.', 12000);
   requestAnimationFrame(function (ts) { last = ts; requestAnimationFrame(frame); });
 })();

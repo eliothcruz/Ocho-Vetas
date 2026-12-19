@@ -6,7 +6,7 @@
   const $ = function (id) { return document.getElementById(id); };
   G.$ = $;
   const ui = G.ui = { open: null, lastZone: -1, bigMap: false, zoneT: 0 };
-  const PANELS = ['inv', 'codex', 'help', 'stash', 'forge', 'town', 'board', 'stable', 'home', 'travel', 'tavern', 'rift'];
+  const PANELS = ['inv', 'codex', 'help', 'stash', 'forge', 'town', 'board', 'stable', 'home', 'travel', 'tavern', 'rift', 'altar', 'troph'];
 
   function setTxt(el, v) { if (el._v !== v) { el._v = v; el.textContent = v; } }
 
@@ -69,6 +69,8 @@
     if (name === 'travel') ui.renderTravel();
     if (name === 'tavern') ui.renderTavern();
     if (name === 'rift') ui.renderRift();
+    if (name === 'altar') ui.renderAltar();
+    if (name === 'troph') ui.renderTroph();
     if (G.sfx) G.sfx('ui');
   };
   ui.close = function () {
@@ -151,8 +153,27 @@
         return '<div class="trow' + (done ? ' done' : '') + '" title="' + G.chText(c) + '"><i style="background-image:url(' + chIcon(c) + ')"></i><div class="tbar"><div style="width:' + Math.round(100 * c.prog / c.n) + '%"></div></div><b>' + (done ? '✔' : c.prog + '/' + c.n) + '</b></div>';
       }).join('');
     }
+    // barra del jefe de la arena: vida, cortes de cada ronda y qué hay que hacer ahora
+    const bs = G.bossRef, bb = $('bossbar'), bon = !!bs && !bs.dead && G.wi === 2;
+    if (bb._on !== bon) { bb._on = bon; bb.classList.toggle('hidden', !bon); document.body.classList.toggle('boss', bon); }
+    if (bon) {
+      const A = bs.ar || {}, T = G.dun.tier || 0, gates = G.BOSS_GATES[T], part = bs.def.mech.parts ? G.ENEMIES[bs.def.mech.parts.key].name.toLowerCase() : '';
+      const state = A.mode === 'open' ? '¡Expuesto! Pégale · ' + Math.max(0, Math.ceil(A.t)) + ' s' : A.kind === 'wave' ? 'Inmune · vence a su horda: quedan ' + (A.left || 0) : A.kind === 'both' ? 'Inmune · quedan ' + (A.left || 0) + ' entre obeliscos y horda' : 'Inmune · rompe: ' + (A.left || 0) + ' × ' + part;
+      const key = bs.key + T + state + Math.round(200 * bs.hp / bs.maxHp);
+      if (bb._k !== key) {
+        bb._k = key;
+        if (bb._id !== bs.key + T) {
+          bb._id = bs.key + T;
+          bb.innerHTML = '<div class="bbn"><b></b><i style="color:' + G.TIERS[T].c + '">' + G.TIERS[T].name + '</i></div><div class="bbar"><div class="bfill"></div>' + gates.map(function (g) { return '<u style="left:' + (g * 100) + '%"></u>'; }).join('') + '</div><div class="bbs"></div>';
+          bb.querySelector('b').textContent = bs.def.name;
+        }
+        bb.querySelector('.bfill').style.width = G.clamp(100 * bs.hp / bs.maxHp, 0, 100) + '%';
+        bb.querySelector('.bbs').textContent = state;
+        bb.classList.toggle('open', A.mode === 'open');
+      }
+    }
     // zona y peligro: el nombre y un rombo por cada nivel de peligro
-    const lv = G.levelAt(P.x, P.y), z = Math.ceil(lv / 2), zone = G.ZONES[z], dk = lv + '|' + G.camp.lvl + '|' + G.wi;
+    const lv = G.levelAt(P.x, P.y), z = Math.ceil(lv / 2), zone = G.ZONES[z], dk = lv + '|' + G.camp.lvl + '|' + G.wi + '|' + zone.name;
     const zname = z === 0 && G.wi === 0 ? G.CAMP[G.camp.lvl - 1].name : zone.name;
     if (dk !== lastDanger) {
       lastDanger = dk;
@@ -200,7 +221,9 @@
       if (q.act === 'dungeon') { if (seen(q)) dot(q.x, q.y, '#b0b0c8', R - 1); }
       else if (q.act === 'exit' && (!q.req || G.bossDown())) dot(q.x, q.y, '#fff0c0', R, true);
     }
-    dot(w.boss.x, w.boss.y, '#ff5a3a', R, true); // el jefe siempre se señala, para saber hacia dónde ir
+    for (const q of (w.caves || [])) if ((C.caves || {})[q.cave]) dot(q.x, q.y, G.hasArt(q.cave) ? '#8a7a5a' : '#ffb04a', R - 1, big); // cuevas de artefacto que ya encontraste
+    for (const q of (w.altars || [])) if (seen(q) || C.test) dot(q.x, q.y, '#ff5a3a', R - 1);                                   // altares de los jefes
+    dot(w.boss.x, w.boss.y, '#ff5a3a', R, true); // el jefe (o el altar del jefe final) siempre se señala, para saber hacia dónde ir
     dot(w.spawn.x, w.spawn.y, '#ffd84a', R, true);
     dot(P.x, P.y, '#ffffff', R - 1);
     // sol o luna, segun la hora
@@ -265,7 +288,14 @@
       const m = G.MATS[r.mat], next = r.tier < 2 ? N[r.tier] : N[1], bn = r.tier ? G.RESON.mats[r.mat][r.tier - 1] : null;
       rh += '<div class="rchip' + (r.tier ? ' on' : '') + '" style="--c:' + m.c[1] + '" title="' + m.name + ': ' + N[0] + ' piezas dan ' + G.bonusTxt(G.RESON.mats[r.mat][0]) + '; ' + N[1] + ' piezas dan ' + G.bonusTxt(G.RESON.mats[r.mat][1]) + '"><i></i><b>' + r.n + '/' + next + '</b>' + (bn ? '<span>' + G.bonusTxt(bn) + '</span>' : '<span>' + m.name + '</span>') + '</div>';
     }
+    for (const st of (S.sets || [])) {
+      const St = G.SETS[st.id], got = St.tiers.filter(function (t) { return st.n >= t[0]; });
+      rh += '<div class="rchip on" style="--c:' + G.UCOL + '" title="' + St.name + ': ' + St.tiers.map(function (t) { return t[0] + ' piezas dan ' + G.bonusTxt(t[1]); }).join('; ') + '"><i></i><b>' + st.n + '/' + St.pieces.length + '</b><span>' + St.name + (got.length ? ' · ' + got.map(function (t) { return G.bonusTxt(t[1]); }).join(' · ') : '') + '</span></div>';
+    }
     $('reson').innerHTML = rh || '<span class="dim">Resonancia: ' + N[0] + ' o ' + N[1] + ' piezas del mismo material dan un bono.</span>';
+    let tn = 0;
+    for (const k in G.troph) tn += G.troph[k];
+    $('trophbtn').innerHTML = '<button data-act="troph"><i class="mi16" style="background-image:url(' + G.ui_icons.troph.lobo + ')"></i>Trofeos y artefactos <b>' + tn + '</b></button>';
     h = '';
     for (let i = 0; i < G.bagMax(); i++) {
       const it = P.bag[i];
@@ -339,6 +369,7 @@
     tip.className = 'sheet';
   }
   function onInvClick(ev) {
+    if (ev.target.closest('#trophbtn button')) { ui.show('troph'); return; }
     const P = G.P, btn = ev.target.closest('button');
     if (btn) {
       const act = btn.dataset.act;
@@ -474,6 +505,7 @@
       });
       h += '</div>';
     }
+    for (const sid in G.SETS) h += setHTML(sid);
     h += '<h3>Subir de nivel con oro</h3><div class="uplist">';
     for (const s of G.SLOTS) {
       const it = P.equip[s];
@@ -485,6 +517,24 @@
     h += '</div><p class="dim">Aquí salen los objetos que traes puestos. Los de la mochila se suben ' + K('con Shift + clic en el inventario', 'tocándolos en la mochila, con el botón Subir nivel') + '.</p>';
     $('forge').innerHTML = h;
   };
+  // Las seis piezas de la armadura de un jefe final: cuáles ya se pueden forjar y cuánto cuestan.
+  function setHTML(sid) {
+    const St = G.SETS[sid], top = G.setTier(sid), B = G.BOSSES[St.boss], have = ((G.P.stats.sets || []).filter(function (q) { return q.id === sid; })[0] || { n: 0 }).n;
+    let h = '<h3 style="color:' + G.UCOL + '">' + St.name + ' <small class="dim">la desbloquea vencer a ' + B.name + '</small></h3><div class="setlist">';
+    for (const k of St.pieces) {
+      const U = G.UNIQUES[k], t = G.pieceTier(sid, k), open = top >= t, c = G.pieceCost(sid, k), can = G.canForgePiece(sid, k);
+      h += '<div class="setp' + (open ? '' : ' lock') + '"><i class="mi" style="background-image:url(' + (open ? G.iconURL(U.base, U.mat) : G.silURL(U.base)) + ')"></i><b>' + U.name + '</b>';
+      if (!open) h += '<span class="dim">Vence a ' + B.name + ' en <b style="color:' + G.TIERS[t].c + '">' + G.TIERS[t].name.toLowerCase() + '</b></span>';
+      else {
+        h += '<span class="scost"><i class="ic coin"></i>' + G.fmt(c.gold);
+        for (const e in c.ess) h += '<em class="' + (G.trophN(e) >= c.ess[e] ? '' : 'no') + '" title="' + G.TROPHIES[e].name + '"><i style="background-image:url(' + G.ui_icons.troph[e] + ')"></i>' + G.trophN(e) + '/' + c.ess[e] + '</em>';
+        h += '</span><button data-act="piece" data-set="' + sid + '" data-k="' + k + '"' + (can ? '' : ' class="off"') + '>Forjar</button>';
+      }
+      h += '</div>';
+    }
+    h += '</div><p class="dim">' + St.tiers.map(function (t) { return '<b' + (have >= t[0] ? ' style="color:' + G.UCOL + '"' : '') + '>' + t[0] + ' piezas:</b> ' + G.bonusTxt(t[1]); }).join(' · ') + '. Cada pieza sale con atributos distintos: puedes forjarla varias veces. Las esencias las sueltan los tres jefes.</p>';
+    return h;
+  }
   function doFuse(g) {
     const r = G.fuse(g);
     G.lootCard(r.it, false, false, false, r.up ? 'FUSIÓN · SUBIÓ DE RAREZA' : 'FUSIÓN');
@@ -496,6 +546,7 @@
     if (act === 'fuse') doFuse(ui.fgroups[+btn.dataset.i]);
     else if (act === 'fuseall') { for (let n = 0; n < 300; n++) { const g = G.fuseGroups(); if (!g.length) break; doFuse(g[0]); } }
     else if (act === 'up') { G.upgradeItem(P.equip[btn.dataset.k]); G.calcStats(); }
+    else if (act === 'piece') { const it = G.forgePiece(btn.dataset.set, btn.dataset.k); if (it) G.lootCard(it, true, false, false, 'FORJADA'); else if (P.bag.length >= G.bagMax()) G.toast('Tu mochila está llena.', 2500); }
     ui.renderForge(); $('tip').classList.add('hidden'); G.save();
   }
 
@@ -652,7 +703,7 @@
     let h = '<div class="ptitle"><span>Viajar <small class="dim">' + G.WORLDS[G.wi].name + '</small></span><span class="keys">Esc para cerrar</span></div><div class="twrap"><div class="tmap"><canvas id="tmapc" width="' + W + '" height="' + W + '"></canvas>';
     dests.forEach(function (d, i) { h += '<button class="tdot' + (d.home ? ' home' : '') + '" data-i="' + i + '" style="left:' + (d.p.x / (W * 16) * 100) + '%;top:' + (d.p.y / (W * 16) * 100) + '%" title="' + d.name + '"></button>'; });
     h += '</div><div class="tlist"><p class="dim">Las fogatas de viajero (llama azul) están junto a los caminos, al entrar a cada zona. Se encienden al pasar junto a ellas.</p>';
-    dests.forEach(function (d, i) { h += '<button data-i="' + i + '"><i class="tdoti' + (d.home ? ' home' : '') + '"></i>' + d.name + '</button>'; });
+    dests.forEach(function (d, i) { h += '<button data-i="' + i + '"><i class="tdoti' + (d.home ? ' home' : '') + '"' + (d.test ? ' style="background:#ff5a3a"' : '') + '></i>' + d.name + '</button>'; });
     if (dests.length < 2) h += '<p class="fnone">Aún no has encendido ninguna fogata de viajero.</p>';
     if (canCross) h += '<button data-world="' + other + '" class="wbtn"><i class="mi16" style="background-image:url(' + G.ui_icons.portal + ')"></i>' + (other ? 'Cruzar a ' : 'Volver a ') + G.WORLDS[other].name + '</button>';
     $('travel').innerHTML = h + '</div></div>';
@@ -674,7 +725,7 @@
     for (let d = 1; d <= max; d += R.bossEvery) opts.push(d); // 1, 6, 11...: justo después de cada jefe
     if (opts[opts.length - 1] !== max) opts.push(max);
     let h = '<div class="ptitle"><span>' + img(G.ui_icons.rift, 'big') + ' La Grieta</span><span class="keys">Esc para cerrar</span></div>' +
-      '<div class="rhead"><div><b>' + rec + '</b><span>tu récord</span></div><div><b>× ' + num(G.riftMult(max)) + '</b><span>fuerza en la ' + max + '</span></div><div><b>' + Object.keys(C.uniq || {}).length + ' / ' + G.UNIQ_KEYS.length + '</b><span>únicos</span></div></div>' +
+      '<div class="rhead"><div><b>' + rec + '</b><span>tu récord</span></div><div><b>× ' + num(G.riftMult(max)) + '</b><span>fuerza en la ' + max + '</span></div><div><b>' + G.UNIQ_KEYS.filter(function (k) { return (C.uniq || {})[k]; }).length + ' / ' + G.UNIQ_KEYS.length + '</b><span>únicos</span></div></div>' +
       '<p class="dim">Un calabozo sin fondo. Cada profundidad es más fuerte que la anterior y al vencer a su guardián puedes bajar a la siguiente sin salir. Cada ' + R.bossEvery + ' te espera un jefe. Entre más hondo, mejor botín y más probable un objeto único.</p><div class="rlist">';
     for (const d of opts.slice(-8).reverse()) {
       const q = G.riftQ(d), boss = d % R.bossEvery === 0;
@@ -689,6 +740,81 @@
     const p = G.world.acts.find(function (q) { return q.act === 'rift'; });
     if (p) G.enterRift(+btn.dataset.d, p);
   }
+
+  // --- altar de invocación: qué pide el jefe en cada dificultad y qué da ---
+  ui.showAltar = function (p) {
+    ui.altarP = p;
+    ui.altarTier = G.clamp(G.headTier(p.boss) + 1, 0, 2); // la primera dificultad que todavía no vences
+    ui.show('altar');
+  };
+  function rewardTxt(id, T) {
+    const B = G.BOSSES[id], R = G.BOSS_REW, by = {}, parts = [];
+    for (const r of R.items[T].concat(B.final ? [4] : [])) by[r] = (by[r] || 0) + 1;
+    for (const r of [4, 3, 2]) if (by[r]) parts.push('<b style="color:' + G.RARS[r].c + '">' + by[r] + ' ' + G.RARS[r].name + (by[r] > 1 ? 's' : '') + '</b>');
+    let h = '<span><i class="ic coin"></i><b>' + G.fmt(R.gold[T] * (B.final ? 2 : 1)) + '</b></span><span>' + parts.join(' + ') + (R.q[T] ? ' <b style="color:' + G.QC[R.q[T]] + '">' + '★'.repeat(R.q[T]) + '</b>' : '') + '</span>';
+    if (B.ess) h += '<span><i class="mi16" style="background-image:url(' + G.ui_icons.troph[B.ess] + ')"></i><b>' + R.ess[T] + '</b> ' + G.TROPHIES[B.ess].name + '</span>';
+    h += '<span><b style="color:' + G.UCOL + '">' + Math.round(Math.min(0.9, R.uniq[T] * (B.final ? 2 : 1)) * 100) + '%</b> de un único</span>';
+    return h;
+  }
+  ui.renderAltar = function () {
+    const p = ui.altarP, id = p.boss, B = G.BOSSES[id], T = ui.altarTier, rq = G.bossReq(id, T), ht = G.headTier(id), C = G.codex;
+    let h = '<div class="ptitle"><span>' + img(G.ui_icons.invoc[id], 'big') + ' ' + B.name + '</span><span class="keys">Esc para cerrar</span></div>';
+    h += '<div class="ahead"><i class="aboss" style="background-image:url(' + G.ui_icons.boss[id] + ')"></i><p>' + B.how + '</p></div><div class="atiers">';
+    G.TIERS.forEach(function (t, i) {
+      h += '<button data-tier="' + i + '" class="' + (i === T ? 'on' : '') + '" style="--c:' + t.c + '"><i style="background-image:url(' + G.ui_icons.head[id][ht >= i ? i : 3] + ')"></i><b>' + t.name + '</b><span>' + (ht >= i ? '✔ vencido' : 'fuerza × ' + num(B.mult[i])) + '</span></button>';
+    });
+    h += '</div>';
+    if (B.final) {
+      h += '<h3>Pide las tres cabezas en ' + G.TIERS[T].name.toLowerCase() + ' o mejor <small>no se gastan</small></h3><div class="areq">';
+      for (const q of rq.heads) { const t = G.headTier(q.boss); h += '<div class="acell' + (q.ok ? ' ok' : '') + '"><i style="background-image:url(' + G.ui_icons.head[q.boss][q.ok ? t : 3] + ')"></i><b>' + G.BOSSES[q.boss].name + '</b><span>' + (q.ok ? '✔ cabeza de ' + G.TIERS[t].name.toLowerCase() : t >= 0 ? 'solo la tienes en ' + G.TIERS[t].name.toLowerCase() : 'véncelo en ' + G.TIERS[T].name.toLowerCase()) + '</span></div>'; }
+      h += '</div>';
+      const St = G.SETS[G.chainOf().set];
+      if (St) {
+        h += '<h3>Desbloquea en la herrera <small>' + St.name + '</small></h3><div class="areq two">';
+        for (const k of St.unlock[T]) { const U = G.UNIQUES[k]; h += '<div class="acell info' + (ht >= T ? ' ok' : '') + '"><i style="background-image:url(' + G.iconURL(U.base, U.mat) + ')"></i><b style="color:' + G.UCOL + '">' + U.name + '</b><span>' + G.BASES[U.base].name + ' · ' + G.bonusTxt(U.bonus) + '</span></div>'; }
+        h += '</div>';
+      }
+    } else {
+      h += '<h3>Tres artefactos <small>se quedan contigo para siempre</small></h3><div class="areq">';
+      for (const q of rq.arts) { const cv = G.CAVES[q.cave], found = (C.caves || {})[q.cave]; h += '<div class="acell' + (q.ok ? ' ok' : '') + '"><i style="background-image:url(' + G.ui_icons.art[q.cave] + ')"></i><b>' + cv.art[0] + '</b><span>' + (q.ok ? '✔ lo tienes' : found ? 'En ' + cv.name + ' (ya la encontraste)' : 'En una cueva oculta de ' + G.WORLDS[G.tier()].zones[cv.zone].name) + '</span></div>'; }
+      h += '</div><h3>Seis trofeos <small>' + G.BOSS_NEED[T] + ' de cada uno · se gastan al invocar</small></h3><div class="areq six">';
+      for (const q of rq.troph) h += '<div class="acell' + (q.have >= q.need ? ' ok' : '') + '" title="' + G.trophyFrom(q.k) + '"><i style="background-image:url(' + G.ui_icons.troph[q.k] + ')"></i><b>' + G.TROPHIES[q.k].name + '</b><span>' + q.have + ' / ' + q.need + '</span><small>' + G.trophyFrom(q.k, true) + '</small></div>';
+      h += '</div>';
+    }
+    h += '<h3>Premio en ' + G.TIERS[T].name.toLowerCase() + '</h3><div class="arew">' + rewardTxt(id, T) + '</div>';
+    h += '<div class="abtn"><button data-act="summon" class="primary' + (rq.ok ? '' : ' off') + '">' + (rq.ok ? 'Invocar en ' + G.TIERS[T].name.toLowerCase() : 'Todavía te falta algo') + '</button><button data-act="troph">Ver mis trofeos</button></div>';
+    $('altar').innerHTML = h;
+  };
+  function onAltarClick(ev) {
+    const btn = ev.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.tier !== undefined) { ui.altarTier = +btn.dataset.tier; ui.renderAltar(); }
+    else if (btn.dataset.act === 'troph') ui.show('troph');
+    else if (btn.dataset.act === 'summon') { if (!G.summonBoss(ui.altarP.boss, ui.altarTier, ui.altarP)) G.toast('Te falta algo de lo que pide el altar.', 2500); }
+  }
+
+  // --- bolsa de trofeos: artefactos, cabezas, trofeos de caza y esencias (no ocupan mochila) ---
+  ui.renderTroph = function () {
+    const C = G.codex, ch = G.chainOf(), wd = G.WORLDS[G.tier()];
+    let h = '<div class="ptitle"><span>' + img(G.ui_icons.troph.lobo) + ' Trofeos y artefactos</span><span class="keys">Esc para cerrar</span></div>';
+    if (!ch) h += '<p class="dim">En ' + wd.name + ' todavía no hay cuevas de artefacto ni altares. Lo que traes es de Las Ocho Vetas.</p>';
+    const CH = ch || G.CHAINS[0], ids = CH.bosses.concat([CH.final]);
+    h += '<h3>Cabezas <small>la mejor dificultad en que venciste a cada jefe</small></h3><div class="heads">';
+    for (const id of ids) { const t = G.headTier(id); h += '<div class="' + (t >= 0 ? 'has' : '') + '"><i style="background-image:url(' + G.ui_icons.head[id][t >= 0 ? t : 3] + ')"></i><b>' + G.BOSSES[id].name + '</b><span' + (t >= 0 ? ' style="color:' + G.TIERS[t].c + '"' : '') + '>' + (t >= 0 ? G.TIERS[t].name : 'sin vencer') + '</span></div>'; }
+    h += '</div><h3>Artefactos <small>' + G.CAVE_KEYS.filter(G.hasArt).length + ' de ' + G.CAVE_KEYS.length + ' · uno en cada cueva oculta</small></h3><div class="arts">';
+    for (const k of G.CAVE_KEYS) { const cv = G.CAVES[k], has = G.hasArt(k), found = (C.caves || {})[k]; h += '<div class="' + (has ? 'has' : '') + '"><i style="background-image:url(' + G.ui_icons.art[k] + ')"></i><b>' + (has ? cv.art[0] : '???') + '</b><span>' + (found ? cv.name : 'Cueva sin encontrar') + ' · ' + G.WORLDS[0].zones[cv.zone].name + '</span></div>'; }
+    h += '</div>';
+    const own = Object.keys(G.troph).filter(function (k) { return G.troph[k] > 0 && G.TROPHIES[k]; }).sort(function (a, b) { return (G.TROPHIES[b].fine || 0) - (G.TROPHIES[a].fine || 0) || G.TROPHIES[a].name.localeCompare(G.TROPHIES[b].name); });
+    h += '<h3>Trofeos de caza y esencias <small>los piden los altares; se gastan al invocar</small></h3>';
+    if (!own.length) h += '<p class="fnone">Todavía no tienes ninguno. Los sueltan los enemigos, sus élites, las bestias de guarida, los guardianes y los custodios.</p>';
+    else { h += '<div class="trophs">'; for (const k of own) h += '<div title="' + G.trophyFrom(k) + '"><i style="background-image:url(' + G.ui_icons.troph[k] + ')"></i><b>' + G.TROPHIES[k].name + '</b><em>' + G.troph[k] + '</em><span>' + G.trophyFrom(k, true) + '</span></div>'; h += '</div>'; }
+    $('troph').innerHTML = h;
+  };
+  // Aviso al ganar un trofeo de los que cuestan trabajo (los comunes solo salen como texto sobre el enemigo).
+  ui.trophCard = function (k, n) {
+    const t = G.TROPHIES[k];
+    if ((t.fine || 0) >= 2) G.toast('<i class="mi16" style="background-image:url(' + G.ui_icons.troph[k] + ')"></i> <b style="color:#ffd84a">+' + n + ' ' + t.name + '</b>', 3500);
+  };
 
   // --- taberna: compañeros humanos ---
   const allyURLs = {};
@@ -755,7 +881,7 @@
     h = h.replace('</div></div>', '</div><div><b>' + (C.rift || 0) + '</b><span>récord en La Grieta</span></div></div>');
     h += '<div class="crar">';
     G.RARS.forEach(function (r, i) { h += '<span style="color:' + r.c + '">' + r.name + ': <b>' + G.fmt(C.rar[i]) + '</b></span>'; });
-    h += '</div><div class="cscroll"><h3>Objetos únicos <small>' + Object.keys(C.uniq || {}).length + ' de ' + G.UNIQ_KEYS.length + ' · salen sobre todo en La Grieta</small></h3><div class="relics">';
+    h += '</div><div class="cscroll"><h3>Objetos únicos <small>' + G.UNIQ_KEYS.filter(function (k) { return (C.uniq || {})[k]; }).length + ' de ' + G.UNIQ_KEYS.length + ' · salen sobre todo en La Grieta</small></h3><div class="relics">';
     for (const k of G.UNIQ_KEYS) {
       const U = G.UNIQUES[k], best = (C.uniq || {})[k];
       h += '<div class="relic uq ' + (best ? 'has' : '') + '"><i class="mi" style="background-image:url(' + (best ? G.iconURL(U.base, U.mat) : G.silURL(U.base)) + ')"></i><b>' + (best ? U.name + (best > 1 ? ' <em style="color:' + G.QC[best - 1] + '">' + '★'.repeat(best - 1) + '</em>' : '') : '???') + '</b><span>' + (best ? U.desc : 'Sin descubrir') + '</span><small>' + G.BASES[U.base].name + ' · ' + G.MATS[U.mat].name + ' y ' + G.MATS[U.mat2].name + '</small></div>';
@@ -781,7 +907,7 @@
   };
 
   // --- manual (tecla H): se arma con los datos reales del juego, así nunca queda desactualizado ---
-  const TABS = [['jugar', 'Cómo jugar'], ['armas', 'Armas y equipo'], ['mats', 'Materiales y rarezas'], ['zonas', 'Zonas y enemigos'], ['mundo', 'Mundo, bestias y recursos'], ['camp', 'Campamento y personaje']];
+  const TABS = [['jugar', 'Cómo jugar'], ['armas', 'Armas y equipo'], ['mats', 'Materiales y rarezas'], ['zonas', 'Zonas y enemigos'], ['mundo', 'Mundo, bestias y recursos'], ['jefes', 'Cuevas y jefes'], ['camp', 'Campamento y personaje']];
   const AI_TXT = { bomber: 'Corre hacia ti y estalla: aléjate al ver el círculo', summoner: 'Invoca esbirros (hasta 4) y dispara de lejos; si cae, sus esbirros caen con él', healer: 'Cura a los suyos y se mantiene lejos: conviene matarlo primero', blink: 'Reaparece a tu espalda y apuñala: muévete al ver el círculo', skittish: 'Huye de ti; solo muerde si lo acorralas', melee: 'Se acerca y pega de cerca', charger: 'Embiste en línea recta', ranged: 'Dispara de lejos y guarda distancia', brute: 'Golpe lento en área', boss: 'Jefe: golpes en área y ráfagas' };
   const sprURL = {};
   function enemyURL(k) { if (!sprURL[k]) sprURL[k] = G.spr.en[k].f[0].toDataURL(); return sprURL[k]; }
@@ -812,7 +938,7 @@
       '<span><b style="color:#a8ffd0">9</b> golpe de tu compañero</span><span><b style="color:#cfd8e8">Bloqueo</b> tu escudo detuvo el golpe</span><span><b style="color:#ff5a5a">-9</b> daño que recibes</span><span><b style="color:#5aff8a">+40</b> curación</span><span><b style="color:#ffd84a">+5 oro</b></span></div>' +
       '<h3>Cosas que conviene saber</h3><ul>' +
       '<li>Los enemigos avisan con un <b style="color:#ff5a5a">!</b> rojo y levantan el arma antes de pegar: muévete o esquiva.</li>' +
-      '<li><b>Los enemigos reaparecen</b> entre 75 y 115 segundos después de caer, pero solo cuando estás lejos. El jefe tarda 5 minutos.</li>' +
+      '<li><b>Los enemigos reaparecen</b> entre 75 y 115 segundos después de caer, pero solo cuando estás lejos.</li>' +
       '<li><b>Los cofres se vuelven a llenar</b> a los 4 minutos, también cuando estás lejos.</li>' +
       '<li>Si caes, pierdes el 10% de tu oro y vuelves al campamento. Tu equipo no se pierde.</li>' +
       '<li>Dentro del campamento nadie te ataca y recuperas el 10% de tu vida cada segundo.</li>' +
@@ -877,7 +1003,7 @@
     let h = '<p class="dim">La vida y el daño de cada enemigo son a nivel 1; se multiplican según el nivel de la zona. Un <b style="color:#ffd84a">élite</b> tiene 4 veces la vida, 40% más daño, otro aspecto, mejor arma y habilidades propias (pestaña Mundo); suelta 2 objetos (uno al menos Raro) y da 15 veces más probabilidad de reliquia.</p>';
     G.WORLDS.forEach(function (Wd, wi) {
       const ZS = Wd.zones, mult = function (lv) { return wi === 0 ? G.LV[lv - 1] : 5 * Math.pow(1.17, lv - 1); };
-      h += '<h2>' + Wd.name + (wi ? ' <small>la segunda dimensión: se entra por el portal que deja el Señor del Yermo</small>' : '') + '</h2>';
+      h += '<h2>' + Wd.name + (wi ? ' <small>la segunda dimensión: se entra por el portal que se abre al vencer al Señor del Yermo</small>' : '') + '</h2>';
       h += '<p class="dim">Multiplicador de los enemigos por nivel: ';
       for (let lv = 1; lv <= 8; lv++) h += 'nv ' + lv + ' × ' + num(mult(lv)) + (lv < 8 ? ' · ' : '');
       h += '.' + (wi ? ' Aquí todo el botín es de nivel 6 a 8 y 3 de cada 10 objetos salen <b style="color:#7fd8f0">★ Ascendidos</b> (números 50% más altos).' : '') + '</p>';
@@ -887,7 +1013,7 @@
         const ws = Z.spawn.map(function (s) { return s[1]; });
         const row = function (k, freq) { const d = G.ENEMIES[k]; return '<tr><td>' + img(enemyURL(k), 'en') + '</td><td><b>' + d.name + '</b>' + (d.en ? '<br><small style="color:#ffd84a">élite: ' + d.en + '</small>' : '') + '</td><td>' + d.hp + '</td><td>' + d.dmg + '</td><td>' + d.xp + '</td><td>' + AI_TXT[d.ai] + (d.flee ? '. Huye si está por morir' : '') + (d.ghost ? '. Atraviesa obstáculos' : '') + (d.neutral ? '. No ataca si no lo molestas' : '') + (d.guard ? '. Su escudo detiene casi todo de frente: pégale mientras ataca o está aturdido' : '') + (d.pool ? '. Sus disparos dejan charcos de veneno' : '') + (d.split ? '. Al morir se divide en ' + d.split[1] + ' más chicos' : '') + '</td><td>' + freq + '</td></tr>'; };
         for (const s of Z.spawn) h += row(s[0], pct(s[1], ws));
-        if (z === ZS.length - 1) h += row(Wd.boss, 'Uno solo, en su arena');
+        if (z === ZS.length - 1) h += row(Wd.boss, Wd.chain !== undefined ? 'Jefe final: se invoca en su altar con las tres cabezas (pestaña Cuevas y jefes). También aparece cada 10 profundidades de La Grieta' : 'Uno solo, en su arena');
         h += '</table><div class="matrow"><span class="dim">Materiales del botín:</span>';
         Z.mats.forEach(function (w, i) { h += '<span><i class="chip" style="background:' + (i === 7 ? '#ff6a2a' : G.MATS[i].c[0]) + '"></i>' + G.MATS[i].name + ' ' + pct(w, Z.mats) + '</span>'; });
         h += '</div><div class="matrow"><span class="dim">Campamentos enemigos:</span><span>3 × ' + G.ENEMIES[Z.camp[0]].name + ', 1 × ' + G.ENEMIES[Z.camp[1]].name + ', un capitán élite y un cofre grande</span></div>';
@@ -911,11 +1037,11 @@
   function tabMundo() {
     const denURL = function (k) { return G.spr.en[k + '_d'].f[0].toDataURL(); };
     let h = '<h3>El mapa</h3><ul>' +
-      '<li>Cada mundo mide ' + G.W + ' × ' + G.W + ' casillas. El minimapa muestra tus alrededores; ' + K('con <b>M</b>', 'tocándolo') + ' ves el mundo entero. El punto dorado es el centro y el rojo es el jefe: aunque queden fuera de vista, se pegan al borde para indicar hacia dónde están.</li>' +
+      '<li>Cada mundo mide ' + G.W + ' × ' + G.W + ' casillas. El minimapa muestra tus alrededores; ' + K('con <b>M</b>', 'tocándolo') + ' ves el mundo entero. El punto dorado es el centro y el rojo es el jefe (en Las Ocho Vetas, el altar del jefe final): aunque queden fuera de vista, se pegan al borde para indicar hacia dónde están. Las cuevas de artefacto salen en ámbar cuando las encuentras.</li>' +
       '<li><b>Fogatas de viajero</b> (llama azul): hay una junto a cada camino al entrar a las zonas 2, 3 y 4, doce por mundo. Se encienden al pasar. Desde la fogata del campamento o desde cualquiera encendida puedes viajar a las demás con E.</li>' +
       '<li><b>Ruinas:</b> piso de piedra con pilares, un guardián élite con su grupo y un cofre mejor que los normales.</li>' +
       '<li><b>Altares:</b> al tocarlos te curan y dan Bendición (+15% de daño y 2% de vida por segundo) durante 2 minutos y medio. Se recargan en 5 minutos.</li>' +
-      '<li><b>Portal:</b> aparece en la arena del Señor del Yermo (el punto rojo) cuando lo vences. Lleva a El Reverso; después también se puede cruzar desde cualquier fogata.</li></ul>';
+      '<li><b>Portal:</b> aparece junto al altar del Señor del Yermo (el punto rojo) cuando lo vences en cualquier dificultad. Lleva a El Reverso; después también se puede cruzar desde cualquier fogata.</li></ul>';
     h += '<h3>Calabozos</h3><p>' + img(G.ui_icons.cave, 'big') + ' Las entradas de piedra con antorchas llevan a un calabozo del nivel de la zona donde están. Adentro hay entre ' + G.DUNGEON.rooms[0] + ' y ' + G.DUNGEON.rooms[1] + ' salas en cadena, unidas por pasillos con <b>pinchos</b> que suben y bajan (pasa cuando están abajo). La primera sala es segura y tiene la salida. En la última está el <b>Guardián del calabozo</b>: al vencerlo suelta 3 objetos (uno al menos Épico), deja un cofre de ruina y abre otra salida. Si caes, reapareces en la entrada del calabozo. Cada vez que superas uno, cambia por dentro y puede cambiar de estilo: ' + G.DUN_PALS.map(function (t) { return t.name.toLowerCase(); }).join(', ') + '.</p>';
     h += '<p>Además de los enemigos de la zona, cada sala trae <b>enemigos complicados</b> (dos en las salas del fondo), y al guardián lo acompañan dos escuderos:</p><table class="mt">';
     for (const x of G.DUNGEON.extra) { const d = G.ENEMIES[x[0]]; h += '<tr><td>' + img(enemyURL(x[0]), 'en') + '</td><td><b>' + d.name + '</b></td><td>' + AI_TXT[d.ai] + (d.guard ? '. Su escudo detiene casi todo de frente: pégale mientras ataca o está aturdido' : '') + (d.pool ? '. Sus disparos dejan charcos de veneno' : '') + '</td></tr>'; }
@@ -963,6 +1089,32 @@
     return h + '</ul>';
   }
 
+  function tabJefes() {
+    const R = G.BOSS_REW, w0 = G.WORLDS[0];
+    let h = '<h3>La cadena</h3><p>En Las Ocho Vetas el jefe ya no espera en el mapa: hay que <b>invocarlo</b>. El camino completo es:</p><ul>' +
+      '<li><b>9 cuevas ocultas</b>, cada una con un custodio que guarda un <b>artefacto</b>. No salen en el minimapa hasta que pasas cerca.</li>' +
+      '<li><b>3 jefes</b>, cada uno con su altar. Un altar pide sus <b>3 artefactos</b> (se quedan contigo) y <b>6 trofeos</b> de caza (se gastan en cada invocación).</li>' +
+      '<li>Cada jefe se invoca en <b style="color:' + G.TIERS[0].c + '">bronce</b>, <b style="color:' + G.TIERS[1].c + '">plata</b> u <b style="color:' + G.TIERS[2].c + '">oro</b>, desde el principio. Cada dificultad pide 6 trofeos distintos y da mejor premio. Al vencerlo ganas su <b>cabeza</b> de ese color, que se cuelga en la plaza.</li>' +
+      '<li>El <b>jefe final</b> pide las tres cabezas en esa dificultad o mejor (no se gastan). Vencerlo abre el portal a El Reverso y desbloquea piezas de su armadura.</li></ul>';
+    h += '<h3>Cuevas y artefactos</h3><p>' + img(G.ui_icons.cueva.madre, 'big') + ' Son más largas que un calabozo (' + G.CAVE_ROOMS[0] + ' a ' + G.CAVE_ROOMS[1] + ' salas), con más élites, y tres guardias en la boca. Al fondo está el custodio con su escolta: pelea como el élite de su especie y cada tanto llama refuerzos. La primera vez da el artefacto; cada vez que lo vences, su marca (un trofeo de oro).</p><table class="mt"><tr><th></th><th>Artefacto</th><th>Cueva</th><th>Zona</th><th>Custodio</th><th>Lo pide</th></tr>';
+    for (const k of G.CAVE_KEYS) { const cv = G.CAVES[k], d = G.ENEMIES[cv.cust]; h += '<tr><td>' + img(G.ui_icons.art[k]) + '</td><td><b' + (G.hasArt(k) ? ' style="color:#ff7ae0"' : '') + '>' + (G.hasArt(k) ? '✦ ' : '') + cv.art[0] + '</b></td><td>' + cv.name + '</td><td>' + w0.zones[cv.zone].name + ' · nivel ' + cv.zone * 2 + '</td><td>' + d.name + ' · ' + d.hp + ' de vida base · refuerzos cada ' + d.cust.every + ' s</td><td>' + G.BOSSES[cv.boss].name + '</td></tr>'; }
+    h += '</table><h3>Los jefes</h3><p>Se pelea en una <b>arena cerrada</b>: entras con tu bestia y tu compañero y no hay salida hasta que uno de los dos caiga. Si caes, vuelves al altar y hay que invocarlo otra vez (los trofeos ya se gastaron). Todos alternan entre <b>protegido</b> (inmune) y <b>expuesto</b>; además, su vida no baja de ciertos cortes hasta la siguiente ronda, así que siempre hay que repetir el ciclo: ' + G.BOSS_GATES.map(function (g, i) { return (g.length + 1) + ' rondas en ' + G.TIERS[i].name.toLowerCase(); }).join(', ') + '.</p><table class="mt"><tr><th></th><th>Jefe</th><th>Cómo se le gana</th><th>Vida base</th><th>Fuerza</th></tr>';
+    for (const id of G.BOSS_KEYS) { const B = G.BOSSES[id], d = G.ENEMIES[id]; h += '<tr><td>' + img(G.ui_icons.boss[id], 'big') + '</td><td><b>' + B.name + '</b>' + (B.final ? '<br><small>jefe final</small>' : '<br><small>altar en ' + w0.zones[B.zone].name + '</small>') + '</td><td>' + B.how + '</td><td>' + G.fmt(d.hp) + '</td><td>' + B.mult.map(function (m, i) { return '<span style="color:' + G.TIERS[i].c + '">× ' + num(m) + '</span>'; }).join(' ') + '</td></tr>'; }
+    h += '</table><p class="dim">La vida y el daño de todo lo que hay en la arena se multiplican por la fuerza de la dificultad. Como referencia: el nivel 8 de Las Ocho Vetas es × ' + num(G.LV[7]) + ', el de El Reverso × ' + num(5 * Math.pow(1.17, 7)) + ' y la profundidad 20 de La Grieta × ' + num(G.riftMult(20)) + '.</p>';
+    h += '<h3>Trofeos</h3><p>Van en una bolsa aparte, no ocupan mochila (botón Trofeos y artefactos en el inventario). Un enemigo suelta su trofeo normal ' + Math.round(G.TROPHY_P[0] * 100) + '% de las veces y su élite, además, el suyo ' + Math.round(G.TROPHY_P[1] * 100) + '%. Los de oro salen siempre: de una bestia de guarida (al vencerla o domarla), del custodio de una cueva y del guardián de un calabozo según su estilo. Hacen falta ' + G.BOSS_NEED.join(', ') + ' de cada uno en bronce, plata y oro.</p><table class="mt"><tr><th>Jefe</th><th style="color:' + G.TIERS[0].c + '">Bronce</th><th style="color:' + G.TIERS[1].c + '">Plata</th><th style="color:' + G.TIERS[2].c + '">Oro</th></tr>';
+    for (const id of G.BOSS_KEYS) { const B = G.BOSSES[id]; if (B.final) continue; h += '<tr><td><b>' + B.name + '</b></td>' + B.troph.map(function (l) { return '<td>' + l.map(function (k) { return '<span class="mat" title="' + G.trophyFrom(k) + '"><i style="background-image:url(' + G.ui_icons.troph[k] + ')"></i>' + G.TROPHIES[k].name + ' <small class="dim">' + G.trophyFrom(k, true) + '</small></span>'; }).join('<br>') + '</td>'; }).join('') + '</tr>'; }
+    h += '</table><h3>Premios</h3><table class="mt"><tr><th>Dificultad</th><th>Oro</th><th>Objetos</th><th>Esencias</th><th>Un único</th></tr>';
+    G.TIERS.forEach(function (t, i) { h += '<tr><td><b style="color:' + t.c + '">' + t.name + '</b></td><td>' + G.fmt(R.gold[i]) + '</td><td>' + R.items[i].map(function (r) { return '<span style="color:' + G.RARS[r].c + '">' + G.RARS[r].name + '</span>'; }).join(', ') + (R.q[i] ? ' con ' + '★'.repeat(R.q[i]) : '') + '</td><td>' + R.ess[i] + '</td><td>' + Math.round(R.uniq[i] * 100) + '%</td></tr>'; });
+    h += '</table><p class="dim">El jefe final da el doble de oro, un Legendario más y el doble de probabilidad de un único.</p>';
+    for (const sid in G.SETS) {
+      const St = G.SETS[sid];
+      h += '<h3 style="color:' + G.UCOL + '">' + St.name + '</h3><p>La forja la herrera. Cada victoria contra ' + G.BOSSES[St.boss].name + ' desbloquea dos piezas; cada pieza cuesta oro y esencias de los tres jefes, y sale con atributos distintos cada vez. ' + St.tiers.map(function (t) { return '<b>' + t[0] + ' piezas:</b> ' + G.bonusTxt(t[1]); }).join(' · ') + '.</p><table class="mt"><tr><th></th><th>Pieza</th><th>Se desbloquea en</th><th>Cuesta</th><th>Bono propio</th></tr>';
+      for (const k of St.pieces) { const U = G.UNIQUES[k], t = G.pieceTier(sid, k), c = St.cost[t]; h += '<tr><td>' + img(G.iconURL(U.base, U.mat)) + '</td><td><b style="color:' + G.UCOL + '">' + U.name + '</b><br><small>' + G.BASES[U.base].name + ' · ' + G.MATS[U.mat].name + ' + ' + G.MATS[U.mat2].name + '</small></td><td style="color:' + G.TIERS[t].c + '">' + G.TIERS[t].name + '</td><td>' + G.fmt(c.gold) + ' de oro y ' + c.ess + ' esencia' + (c.ess > 1 ? 's' : '') + ' de cada jefe</td><td>' + G.bonusTxt(U.bonus) + '</td></tr>'; }
+      h += '</table>';
+    }
+    h += '<h3>Modo de prueba</h3><p>Abrir el juego agregando <b>?prueba</b> al final de la dirección (o <b>?prueba=2</b>, <b>?prueba=3</b> para equipo más fuerte) arranca una partida aparte que no se guarda y no toca la tuya: trae todos los artefactos, trofeos de sobra y viaje directo a cuevas y altares desde cualquier fogata.</p>';
+    return h;
+  }
   function tabCamp() {
     const P = G.P;
     let h = '<h3>La gente y los lugares del campamento</h3><table class="mt">' +
@@ -991,15 +1143,18 @@
 
   ui.renderHelp = function () {
     const first = !G.started;
-    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.5 · manual</div><div class="mtabs">';
+    let h = '<div class="logo">OCHO VETAS</div><div class="sub">Versión 1.6 · manual</div><div class="mtabs">';
     for (const t of TABS) h += '<button data-tab="' + t[0] + '"' + (ui.helpTab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>';
-    h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
-      '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') + '<button id="btnexp">Exportar partida</button><button id="btnimp">Importar partida</button><button id="btnreset">Borrar partida</button><input type="file" id="impfile" accept=".json,application/json" class="hidden"></div>';
+    h += '</div><div class="mscroll">' + (ui.helpTab === 'armas' ? tabArmas() : ui.helpTab === 'mats' ? tabMats() : ui.helpTab === 'zonas' ? tabZonas() : ui.helpTab === 'mundo' ? tabMundo() : ui.helpTab === 'jefes' ? tabJefes() : ui.helpTab === 'camp' ? tabCamp() : tabJugar()) + '</div>' +
+      '<div class="hbtns"><button id="btnplay" class="primary">' + (first ? 'Jugar' : 'Seguir jugando') + '</button>' + (G.installPrompt ? '<button id="btninst">Instalar como app</button>' : '') +
+      // en el modo de prueba no se ofrece nada que toque la partida real
+      (G.codex.test ? '<button id="btnexit">Salir del modo de prueba</button>' : '<button id="btnexp">Exportar partida</button><button id="btnimp">Importar partida</button><button id="btnreset">Borrar partida</button><input type="file" id="impfile" accept=".json,application/json" class="hidden">') + '</div>';
     const el = $('help');
     el.innerHTML = h;
     el.querySelectorAll('.mtabs button').forEach(function (b) { b.onclick = function () { ui.helpTab = b.dataset.tab; ui.renderHelp(); }; });
     $('btnplay').onclick = function () { G.started = true; ui.close(); };
     if ($('btninst')) $('btninst').onclick = function () { const p = G.installPrompt; G.installPrompt = null; if (p) p.prompt(); ui.renderHelp(); };
+    if ($('btnexit')) { $('btnexit').onclick = function () { location.href = location.pathname; }; return; }
     $('btnexp').onclick = function () { G.exportSave(); };
     $('btnimp').onclick = function () { $('impfile').click(); };
     $('impfile').onchange = function () { if (this.files[0]) G.importSave(this.files[0]); };
@@ -1031,6 +1186,7 @@
     $('home').addEventListener('click', onHomeClick);
     $('travel').addEventListener('click', onTravelClick);
     $('rift').addEventListener('click', onRiftClick);
+    $('altar').addEventListener('click', onAltarClick);
     $('tavern').addEventListener('click', onTavernClick);
     // Los botones de la ficha responden al soltar el dedo: el iPhone a veces no manda el "clic" que sigue al toque.
     let tipT = null;

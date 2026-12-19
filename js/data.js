@@ -272,6 +272,7 @@ G.ZONES = G.WORLDS[0].zones;    // zonas del mundo actual
 G.enemyMult = function (lvl) {
   const d = G.riftDepth();
   if (d) return G.riftMult(d); // en La Grieta manda la profundidad, no la zona
+  if (G.wi === 2 && G.dun && G.dun.arena) return G.BOSSES[G.dun.arena].mult[G.dun.tier]; // en la arena de un jefe manda la dificultad
   return G.tier() === 0 ? G.LV[lvl - 1] : 5 * Math.pow(1.17, lvl - 1);
 };
 
@@ -389,7 +390,7 @@ G.DUN_PALS = [
   Object.assign({}, DUN_BASE, { name: 'Mina abandonada', pillar: '#7a5230', ground: ['#5a4a3a', '#5a4a3a', '#3a2a1a', '#6a5038', '#4a3a2a', '#4a3a2a', '#2a1c12', '#4a4450', '#c0401a', '#6a5038', '#1c120c', '#8a6a48'] }),
   Object.assign({}, DUN_BASE, { name: 'Templo hundido', pillar: '#9ad0c0', ground: ['#3a5a58', '#3a5a58', '#1a4a5a', '#3f6a68', '#2a4a48', '#2a4a48', '#12303a', '#4a4450', '#3ad0e0', '#3f6a68', '#0c1e22', '#5a8a84'] })
 ];
-G.dun = null;   // calabozo en curso: { parent, x, y, lvl, cleared, rift (profundidad, solo en La Grieta) }
+G.dun = null;   // calabozo en curso: { parent, x, y, lvl, cleared, rift (profundidad, solo en La Grieta), style (estilo del calabozo), cave (cueva de artefacto), arena y tier (jefe invocado y dificultad) }
 
 // ---------- La Grieta: calabozo sin fondo ----------
 // Está en el centro de El Reverso. Cada profundidad es un calabozo nuevo y más fuerte que el anterior; no tiene tope.
@@ -472,14 +473,14 @@ G.PITY_EPIC = 200;   // y si salen 200 sin un Épico, el siguiente es Épico
 G.CAMP = [
   { name: 'Campamento', cost: 0, stash: 60, bag: 40, potion: 30,
     perks: ['Baúl de 60 espacios junto a tu casa', 'La herrera fusiona 3 objetos iguales en 1 del siguiente nivel'] },
-  { name: 'Aldea', cost: 250, stash: 100, filter: true,
-    perks: ['Baúl de 100 espacios', 'Filtro de botín: lo que elijas se vende solo al recogerlo', 'El ayuntamiento pasa de carpa a casa de madera'] },
-  { name: 'Poblado', cost: 900, stash: 140, sell: 1.2, potion: 25,
-    perks: ['Baúl de 140 espacios', 'El mercader paga 20% más por tus objetos', 'Pociones a 25 de oro'] },
-  { name: 'Villa', cost: 3000, mats: { madera: 30, piedra: 30 }, stash: 180, bag: 48, forge: 0.8,
-    perks: ['Baúl de 180 espacios', 'Mochila de 48 espacios', 'La herrera cobra 20% menos', 'Ayuntamiento de piedra con torre'] },
-  { name: 'Ciudadela', cost: 9000, mats: { madera: 60, piedra: 60, cristal: 10 }, stash: 220, bag: 56, fuseUp: 0.2,
-    perks: ['Baúl de 220 espacios', 'Mochila de 56 espacios', 'Al fusionar, 20% de probabilidad de que el objeto suba de rareza'] }
+  { name: 'Aldea', cost: 250, stash: 100, bag: 46, filter: true,
+    perks: ['Baúl de 100 espacios', 'Mochila de 46 espacios', 'Filtro de botín: lo que elijas se vende solo al recogerlo', 'El ayuntamiento pasa de carpa a casa de madera'] },
+  { name: 'Poblado', cost: 900, stash: 140, bag: 52, sell: 1.2, potion: 25,
+    perks: ['Baúl de 140 espacios', 'Mochila de 52 espacios', 'El mercader paga 20% más por tus objetos', 'Pociones a 25 de oro'] },
+  { name: 'Villa', cost: 3000, mats: { madera: 30, piedra: 30 }, stash: 180, bag: 58, forge: 0.8,
+    perks: ['Baúl de 180 espacios', 'Mochila de 58 espacios', 'La herrera cobra 20% menos', 'Ayuntamiento de piedra con torre'] },
+  { name: 'Ciudadela', cost: 9000, mats: { madera: 60, piedra: 60, cristal: 10 }, stash: 220, bag: 64, fuseUp: 0.2,
+    perks: ['Baúl de 220 espacios', 'Mochila de 64 espacios', 'Al fusionar, 20% de probabilidad de que el objeto suba de rareza'] }
 ];
 // Estado del campamento, el baúl y las opciones del jugador (se guardan con la partida).
 G.camp = { lvl: 1 };
@@ -534,3 +535,182 @@ G.GUARD_TIPS = [
   'Sigue el camino y llegarás a la siguiente zona.',
   'Si te va mal, vuelve: aquí adentro nadie te toca.'
 ];
+
+// ============================================================
+// LA CADENA DE JEFES
+// En cada mundo: 9 cuevas ocultas, cada una con un custodio que guarda un artefacto.
+// Con 3 artefactos (se quedan para siempre) y 6 trofeos (se gastan) se invoca a un jefe en su altar.
+// Cada jefe se puede invocar en bronce, plata u oro: piden trofeos distintos y dan mejor premio.
+// Con las 3 cabezas de una dificultad se invoca al jefe final del mundo en esa dificultad.
+// ============================================================
+G.TIERS = [{ name: 'Bronce', c: '#d08a4a' }, { name: 'Plata', c: '#d0d8e8' }, { name: 'Oro', c: '#ffd84a' }];
+G.troph = {};   // trofeos y esencias que traes (no ocupan mochila): { clave: cuántos }
+
+// Colores de las cuevas y arenas de cada jefe.
+G.CHAIN_PALS = {
+  madre:    Object.assign({}, DUN_BASE, { name: 'Raíces', pillar: '#6a8a4a', ground: ['#3a5a34', '#3a5a34', '#1a4a4a', '#5a6a3a', '#2a4a2a', '#34482c', '#16302a', '#4a4450', '#7ac03a', '#5a6a3a', '#141c12', '#566a48'] }),
+  heraldo:  Object.assign({}, DUN_BASE, { name: 'Tormenta', pillar: '#8aa8d8', ground: ['#3a4a6a', '#3a4a6a', '#1a3a7a', '#48587a', '#2a3a5a', '#2e3c58', '#141e3a', '#4a4450', '#5ac8ff', '#48587a', '#10141e', '#56688c'] }),
+  caudillo: Object.assign({}, DUN_BASE, { name: 'Ceniza', pillar: '#a8583a', ground: ['#5a3a34', '#5a3a34', '#4a1a1a', '#6a4a3a', '#4a2a2a', '#4a302a', '#2a1412', '#4a4450', '#ff7a2a', '#6a4a3a', '#1a100e', '#7a544a'] }),
+  yermo:    Object.assign({}, DUN_BASE, { name: 'Obsidiana', pillar: '#3a2a4a', ground: ['#3a3444', '#3a3444', '#3a1a4a', '#4a3e58', '#2a2434', '#2e2838', '#1a1024', '#4a4450', '#ff6a2a', '#4a3e58', '#100c16', '#4e4460'] })
+};
+
+// Las 9 cuevas del primer mundo. zone = zona donde está (su nivel de peligro es zone x 2). ang y rad = dónde, medido desde el centro
+// (ang en cuartos de vuelta desde el sector del jefe final; rad en casillas). cust = su custodio. esc = quién lo acompaña.
+// art = el artefacto que guarda: [nombre, dibujo, color].
+G.CAVES = {
+  madriguera: { name: 'Madriguera Honda', boss: 'madre', zone: 1, ang: -0.32, rad: 42, cust: 'c_limo', esc: ['limogrande', 'limo', 'limo'], art: ['Semilla Primera', 'semilla', '#7ac03a'] },
+  colmillo:   { name: 'Cueva del Colmillo', boss: 'madre', zone: 1, ang: 1.32, rad: 52, cust: 'c_lobo', esc: ['lobo', 'lobo', 'lobo'], art: ['Colmillo de Luna', 'colmillo', '#d8e8ff'] },
+  tejedora:   { name: 'Gruta de la Tejedora', boss: 'madre', zone: 2, ang: 0.65, rad: 104, cust: 'c_arana', esc: ['arana', 'arana', 'arana', 'arana'], art: ['Seda Eterna', 'seda', '#e8e0f0'] },
+  eco:        { name: 'Mina del Eco', boss: 'heraldo', zone: 2, ang: 2.32, rad: 92, cust: 'c_escudero', esc: ['escudero', 'arquero', 'arquero'], art: ['Campana Muda', 'campana', '#f2c230'] },
+  pozo:       { name: 'Pozo de los Ahogados', boss: 'heraldo', zone: 3, ang: 1.68, rad: 162, cust: 'c_sapo', esc: ['escupidor', 'sapo', 'sapo'], art: ['Lágrima del Pozo', 'lagrima', '#5ac8ff'] },
+  cripta:     { name: 'Cripta del Susurro', boss: 'heraldo', zone: 3, ang: 0.29, rad: 150, cust: 'c_nigro', esc: ['osario', 'osario', 'brujo'], art: ['Vela Fría', 'vela', '#9ad0ff'] },
+  santuario:  { name: 'Santuario Hundido', boss: 'caudillo', zone: 3, ang: 2.71, rad: 140, cust: 'c_sombra', esc: ['sombra', 'chaman', 'bruto'], art: ['Máscara sin Rostro', 'mascara', '#e8e0d0'] },
+  fosa:       { name: 'Fosa de Ceniza', boss: 'caudillo', zone: 4, ang: 3.32, rad: 212, cust: 'c_golem', esc: ['golem', 'cenizo', 'cenizo'], art: ['Corazón de Ceniza', 'corazon', '#ff6a2a'] },
+  horno:      { name: 'Horno Viejo', boss: 'caudillo', zone: 4, ang: 1.22, rad: 208, cust: 'c_anima', esc: ['anima', 'anima', 'mecha'], art: ['Brasa Primera', 'brasa', '#ffb04a'] }
+};
+G.CAVE_KEYS = Object.keys(G.CAVES);
+G.CAVE_ROOMS = [10, 12];   // las cuevas son más largas que un calabozo
+
+// Trofeos de caza. Cada enemigo suelta uno normal (TROPHY_P[0] de probabilidad) y su versión élite, uno mejor (TROPHY_P[1]).
+// [trofeo normal, trofeo del élite, dibujo, dibujo del élite, color]
+G.TROPHY_P = [0.3, 0.6];
+const TROPHY_SRC = {
+  limo: ['Gota de limo', 'Núcleo de limo rey', 'gota', 'nucleo', '#58c06a'],
+  limot: ['Baba tóxica', 'Vesícula pestilente', 'gota', 'frasco', '#a8c83a'],
+  lobo: ['Colmillo de lobo', 'Colmillo de alfa', 'colmillo', 'colmillo', '#e8e0c8'],
+  bandido: ['Máscara de bandido', 'Sable del capitán', 'mascara', 'arma', '#c84a3a'],
+  arquero: ['Carcaj gastado', 'Arco del veterano', 'tela', 'arma', '#a87a4c'],
+  osario: ['Hueso tallado', 'Cráneo guardián', 'hueso', 'mascara', '#d8d0b8'],
+  brujo: ['Varita rota', 'Sombrero del archibrujo', 'arma', 'tela', '#b060e0'],
+  bruto: ['Eslabón de bruto', 'Delantal del carnicero', 'nucleo', 'tela', '#a84a4a'],
+  cenizo: ['Brasa apagada', 'Yelmo de ceniza', 'brasa', 'mascara', '#e0703a'],
+  espectro: ['Jirón espectral', 'Lamento embotellado', 'tela', 'frasco', '#9ad0e8'],
+  jabali: ['Colmillo de jabalí', 'Cuero de jabalí furioso', 'colmillo', 'piel', '#b08a60'],
+  ciervo: ['Asta de ciervo', null, 'cuerno', null, '#c8a070'],
+  arana: ['Pata de araña', 'Glándula de matriarca', 'pata', 'frasco', '#8a6ab0'],
+  cazador: ['Trampa de cazador', 'Ballesta del veterano', 'nucleo', 'arma', '#8a9a6a'],
+  oso: ['Garra de oso', 'Pata de oso feroz', 'garra', 'pata', '#8a6040'],
+  sapo: ['Anca de sapo', 'Lengua colosal', 'pata', 'gota', '#6aa84a'],
+  golem: ['Esquirla de gólem', 'Corazón de gólem antiguo', 'brasa', 'nucleo', '#8a5ac0'],
+  anima: ['Ceniza viva', 'Llama mayor', 'brasa', 'brasa', '#ff9a4a'],
+  escudero: ['Remache de escudo', 'Blasón real', 'nucleo', 'sello', '#8a94aa'],
+  nigromante: ['Página maldita', 'Cetro del gran nigromante', 'tela', 'arma', '#7be07b'],
+  sombra: ['Velo de sombra', 'Daga de la maestra', 'tela', 'arma', '#8a6ac0'],
+  limogrande: ['Gelatina madre', 'Núcleo ancestral', 'gota', 'nucleo', '#3f9a4f']
+};
+// Cada trofeo: { name, ic: [dibujo, color], y de dónde sale: mob / elite (clave del enemigo), den (bestia de guarida),
+// cave (custodio de esa cueva), guard (guardián de un calabozo de ese estilo) o boss (esencia de ese jefe) }
+G.TROPHIES = {};
+for (const k in TROPHY_SRC) {
+  const t = TROPHY_SRC[k];
+  G.TROPHIES[k] = { name: t[0], ic: [t[2], t[4]], mob: k };
+  if (t[1]) G.TROPHIES[k + '_e'] = { name: t[1], ic: [t[3], t[4]], elite: k, fine: 1 };
+}
+Object.assign(G.TROPHIES, {
+  d_lobo:   { name: 'Pelaje plateado', ic: ['piel', '#c8d0e0'], den: 'lobo', fine: 2 },
+  d_jabali: { name: 'Colmillo del gran jabalí', ic: ['colmillo', '#f0e0b0'], den: 'jabali', fine: 2 },
+  d_ciervo: { name: 'Asta blanca', ic: ['cuerno', '#f4f4ff'], den: 'ciervo', fine: 2 },
+  d_arana:  { name: 'Seda de guarida', ic: ['pata', '#e0c8ff'], den: 'arana', fine: 2 },
+  d_oso:    { name: 'Garra del oso viejo', ic: ['garra', '#c8c0b0'], den: 'oso', fine: 2 },
+  d_sapo:   { name: 'Piel dorada', ic: ['piel', '#f2c230'], den: 'sapo', fine: 2 },
+  g_0: { name: 'Sello de cripta', ic: ['sello', '#a8a8b4'], guard: 0, fine: 2 },
+  g_1: { name: 'Sello de mina', ic: ['sello', '#b07a40'], guard: 1, fine: 2 },
+  g_2: { name: 'Sello de templo', ic: ['sello', '#7ad0c0'], guard: 2, fine: 2 },
+  e_madre:    { name: 'Savia de la Madre', ic: ['esencia', '#7ac03a'], boss: 'madre', fine: 3 },
+  e_heraldo:  { name: 'Chispa del Heraldo', ic: ['esencia', '#5ac8ff'], boss: 'heraldo', fine: 3 },
+  e_caudillo: { name: 'Sangre del Caudillo', ic: ['esencia', '#e8503a'], boss: 'caudillo', fine: 3 }
+});
+for (const k of G.CAVE_KEYS) G.TROPHIES['c_' + k] = { name: 'Marca: ' + G.CAVES[k].name, ic: ['marca', G.CAVES[k].art[2]], cave: k, fine: 2 };
+
+// ---------- Los jefes ----------
+// arts = las cuevas cuyos artefactos pide. troph = los 6 trofeos de bronce, de plata y de oro. need = cuántos de cada uno.
+// mult = fuerza de todo lo que hay en su arena, por dificultad. ess = la esencia que suelta. zone, ang, rad = dónde está su altar.
+// El jefe final (final: true) pide las cabezas de los otros tres en esa dificultad o mejor; las cabezas no se gastan.
+G.BOSS_NEED = [3, 2, 1];
+G.BOSSES = {
+  madre: { name: 'Madre de Raíces', zone: 2, ang: 1, rad: 94, arts: ['madriguera', 'colmillo', 'tejedora'], mult: [7.2, 14, 28], ess: 'e_madre',
+    troph: [['limo', 'lobo', 'jabali', 'ciervo', 'arana', 'bandido'], ['lobo_e', 'jabali_e', 'arana_e', 'bandido_e', 'arquero_e', 'limogrande_e'], ['d_lobo', 'd_jabali', 'c_madriguera', 'c_colmillo', 'c_tejedora', 'g_0']],
+    how: 'Es inmune mientras tenga raíces. Rompe las 8, pégale mientras está expuesta, y cuando le vuelvan a crecer, otra vez. Las raíces azotan de cerca y lanzan espinas.' },
+  heraldo: { name: 'Heraldo de la Tormenta', zone: 3, ang: 2, rad: 150, arts: ['eco', 'pozo', 'cripta'], mult: [7.2, 14, 28], ess: 'e_heraldo',
+    troph: [['arquero', 'cazador', 'oso', 'sapo', 'limot', 'osario'], ['oso_e', 'sapo_e', 'osario_e', 'brujo_e', 'cazador_e', 'escudero_e'], ['d_ciervo', 'd_sapo', 'c_eco', 'c_pozo', 'c_cripta', 'g_1']],
+    how: 'Lo protegen sus tótems, repartidos por la arena. Mientras los rompes te persiguen los rayos: sal del círculo antes de que caigan. Sin tótems cae al suelo unos segundos.' },
+  caudillo: { name: 'Caudillo de la Horda', zone: 4, ang: 3, rad: 205, arts: ['santuario', 'fosa', 'horno'], mult: [7.2, 14, 28], ess: 'e_caudillo',
+    troph: [['brujo', 'bruto', 'cenizo', 'espectro', 'anima', 'golem'], ['bruto_e', 'cenizo_e', 'espectro_e', 'golem_e', 'nigromante_e', 'sombra_e'], ['d_oso', 'd_arana', 'c_santuario', 'c_fosa', 'c_horno', 'g_2']],
+    how: 'Manda a su horda desde el trono y te arroja lanzas. Solo baja a pelear cuando acabas con la oleada; si no le quitas suficiente vida, regresa al trono y llama a otra.' },
+  yermo: { name: 'Señor del Yermo', final: true, heads: ['madre', 'heraldo', 'caudillo'], mult: [9, 17, 34],
+    how: 'Mezcla a los tres: obeliscos que lo vuelven inmune mientras te persigue, hordas mientras llueve ceniza, y al final todo junto.' }
+};
+G.BOSS_KEYS = Object.keys(G.BOSSES);
+G.CHAINS = [{ bosses: ['madre', 'heraldo', 'caudillo'], final: 'yermo', set: 'yermo' }];
+G.WORLDS[0].chain = 0;
+// Cuánta vida debe perder para que vuelva a protegerse: una ronda por cada corte, más la última.
+G.BOSS_GATES = [[0.66, 0.33], [0.75, 0.5, 0.25], [0.8, 0.6, 0.4, 0.2]];
+// Premio por dificultad: oro, esencias, rareza mínima de cada objeto, estrellas y probabilidad de un único. El final da el doble de oro.
+G.BOSS_REW = { gold: [500, 1500, 4000], ess: [1, 2, 4], items: [[3, 2], [4, 3, 3], [4, 4, 3]], q: [0, 1, 2], uniq: [0.05, 0.15, 0.35] };
+
+// Enemigos de la cadena: custodios (cust), jefes de arena (ai: 'arena') y sus defensas (ai: 'part').
+// cust: cada cuántos segundos llama refuerzos y cuáles. mech: cómo pelea el jefe (ver js/jefes.js).
+const CUST = function (base, o) { return Object.assign({}, G.ENEMIES[base], { en: null, pl: null, pack: [1, 1], boss: true, mini: true, aggro: 190, leash: 900, r: 11, xp: 220 }, o); };
+Object.assign(G.ENEMIES, {
+  c_limo:     CUST('limogrande', { name: 'Limo Primigenio', scale: 2.6, hp: 600, dmg: 12, spd: 34, range: 17, split: ['limogrande', 3], cust: { every: 7, adds: ['limo', 3] } }),
+  c_lobo:     CUST('lobo', { name: 'Colmillo Viejo', scale: 2.2, hp: 560, dmg: 14, spd: 76, cust: { every: 10, adds: ['lobo', 2] }, pal: { b: '#5a5a70', e: '#ff3a3a', w: '#d8d8f0' } }),
+  c_arana:    CUST('arana', { name: 'La Tejedora', scale: 2.4, hp: 580, dmg: 13, spd: 62, range: 16, cust: { every: 8, adds: ['arana', 3], web: 1 }, pal: { b: '#4a2a6a', e: '#ff3a3a', w: '#c8a0f0' } }),
+  c_escudero: CUST('escudero', { name: 'Centinela del Eco', scale: 1.9, hp: 760, dmg: 16, spd: 44, range: 20, cust: { every: 11, adds: ['arquero', 2] }, pal: { h: '#c8b070', b: '#7a6a3a', d: '#f2c230', l: '#4a4030', s: '#e8c8a0', e: '#1a1018', a: '#c8b070' } }),
+  c_sapo:     CUST('escupidor', { name: 'Madre del Fango', scale: 2.4, hp: 720, dmg: 13, spd: 36, n: 3, spread: 0.6, cust: { every: 9, adds: ['sapo', 2] }, pal: { b: '#3a6a5a', w: '#b8f0d8', e: '#1a1018' } }),
+  c_nigro:    CUST('nigromante', { name: 'El Que Susurra', scale: 1.8, hp: 640, dmg: 14, spd: 44, n: 3, spread: 0.5, cust: { every: 12, adds: ['osario', 2] }, pal: { h: '#1a2a3a', b: '#22344a', d: '#9ad0ff', l: '#101a2a', s: '#c8e0f0' }, pc: '#9ad0ff' }),
+  c_sombra:   CUST('sombra', { name: 'La Sin Rostro', scale: 1.8, hp: 660, dmg: 18, spd: 66, cd: 1.8, cust: { every: 10, adds: ['sombra', 1] }, pal: { h: '#e8e0d0', b: '#2a2034', d: '#e8e0d0', l: '#1a1420', s: '#e8e0d0', e: '#1a1018' } }),
+  c_golem:    CUST('golem', { name: 'Titán de Ceniza', scale: 2.5, hp: 900, dmg: 22, spd: 34, slam: 30, range: 26, cust: { every: 12, adds: ['cenizo', 2], ring: 12 }, r: 13, pal: { h: '#7a5a6a', b: '#8a5a4a', d: '#ffb04a', l: '#4a3038', s: '#8a5a4a', e: '#ffd84a' } }),
+  c_anima:    CUST('anima', { name: 'Ánima del Horno', scale: 2.4, hp: 620, dmg: 12, spd: 54, n: 4, spread: 0.7, cust: { every: 9, adds: ['anima', 2], ring: 10 } })
+});
+const ARENA = function (o) { return Object.assign({ boss: true, arena: true, tele: true, aggro: 999, leash: 9999, pack: [1, 1], scale: 1 }, o); };
+Object.assign(G.ENEMIES, {
+  madre: ARENA({ name: 'Madre de Raíces', big: 'madre', fixed: true, scale: 2.4, pal: { b: '#4a7a34', d: '#c83a6a', h: '#7ac03a', s: '#7ac03a', e: '#ffd84a', y: '#e8a0c0' }, hp: 1500, dmg: 14, spd: 0, ai: 'arena', xp: 600, r: 16, pc: '#b8e060',
+    mech: { move: 'fixed', rounds: ['parts'], parts: { key: 'raiz', n: [8, 8, 8], rad: 78 }, open: [11, 9, 8], stagger: 2,
+      kit: [{ t: 'zones', on: 'shield', every: 5.5, n: [2, 3, 4], r: 18, delay: 0.85, gap: 0.45, c: '#7ac03a' },
+        { t: 'adds', on: 'shield', every: 13, first: 8, list: [['arana', 2]], list2: [['arana', 2], ['lobo', 2]], max: 6 },
+        { t: 'rain', on: 'shield', tier: 2, every: 7, n: 6, r: 16, delay: 1.1, c: '#7ac03a' },
+        { t: 'ring', on: 'open', every: 2.8, n: [10, 14, 18], spd: 80 }] } }),
+  raiz: { name: 'Raíz', big: 'raiz', part: true, fixed: true, tele: true, pal: { b: '#6a4a2a', d: '#7ac03a', e: '#c83a6a' }, hp: 55, dmg: 11, spd: 0, ai: 'part', range: 34, slam: 20, wind: 0.7, cd: 2.2, shot: [6, 120], aggro: 999, leash: 9999, xp: 0, r: 6, pack: [1, 1], pc: '#b8e060' },
+  heraldo: ARENA({ name: 'Heraldo de la Tormenta', big: 'heraldo', float: true, scale: 2, pal: { b: '#4a66c0', d: '#7ad8ff', h: '#2c3c80', s: '#c8d8f0', e: '#ffffff', y: '#ffd84a' }, hp: 1300, dmg: 15, spd: 46, ai: 'arena', xp: 600, r: 12, pc: '#8adcff',
+    mech: { move: 'float', rounds: ['parts'], parts: { key: 'totem', n: [4, 4, 5], rad: 128 }, open: [10, 8, 7], stagger: 2.5,
+      kit: [{ t: 'zones', on: 'shield', every: 4, n: [4, 6, 8], r: 16, delay: 0.75, gap: 0.3, c: '#5ac8ff' },
+        { t: 'blink', on: 'shield', every: 4.5 },
+        { t: 'ring', on: 'shield', every: 7, n: [10, 14, 18], spd: 90 },
+        { t: 'rain', on: 'any', tier: 2, every: 6, n: 6, r: 16, delay: 1, c: '#5ac8ff' },
+        { t: 'zones', on: 'open', every: 3.2, n: [2, 3, 3], r: 16, delay: 0.75, gap: 0.3, c: '#5ac8ff' }] } }),
+  totem: { name: 'Tótem de tormenta', big: 'totem', part: true, fixed: true, pal: { b: '#6a7a9a', d: '#5ac8ff', e: '#ffffff' }, hp: 110, dmg: 10, spd: 0, ai: 'part', shot: [3.2, 170], aggro: 999, leash: 9999, xp: 0, r: 7, pack: [1, 1], pc: '#8adcff' },
+  caudillo: ARENA({ name: 'Caudillo de la Horda', big: 'caudillo', held: ['verdugo', 0], scale: 2.2, pal: { b: '#6a2a22', d: '#f2c230', h: '#e8e0c8', s: '#c89070', e: '#ff3a3a', y: '#e8e0c8', l: '#3a2420' }, hp: 1700, dmg: 18, spd: 52, ai: 'arena', range: 26, slam: 26, cd: 1.3, wind: 0.7, xp: 600, r: 13, pc: '#ffb04a',
+    mech: { move: 'throne', rounds: ['wave'], open: [16, 14, 12], stagger: 0,
+      waves: [[['bandido', 4], ['arquero', 2]], [['cenizo', 3], ['escudero', 2], ['brujo', 1]], [['bruto', 2], ['mecha', 2], ['chaman', 1], ['cenizo', 2]], [['golem', 1], ['sombra', 2], ['nigromante', 1], ['escudero', 2]]],
+      kit: [{ t: 'zones', on: 'shield', every: 3.5, n: [1, 2, 3], r: 15, delay: 0.8, gap: 0.4, c: '#ffb04a' },
+        { t: 'rain', on: 'shield', tier: 1, every: 8, n: 5, r: 16, delay: 1.1, c: '#ffb04a' },
+        { t: 'leap', on: 'open', every: 5, first: 3, r: 32, delay: 0.9 },
+        { t: 'ring', on: 'open', tier: 1, every: 6, n: [0, 10, 14], spd: 85 }] } }),
+  yermo: ARENA({ name: 'Señor del Yermo', big: 'lord', held: ['mandoble', 7], scale: 2.3, pal: G.ENEMIES.jefe.pal, hp: 2600, dmg: 21, spd: 44, ai: 'arena', range: 26, slam: 26, cd: 1.3, wind: 0.75, xp: 1200, r: 14, pc: '#ff8a3a',
+    mech: { move: 'hunt', rounds: ['parts', 'wave', 'both'], parts: { key: 'obelisco', n: [4, 5, 6], rad: 104 }, open: [12, 10, 9], stagger: 1.5,
+      waves: [[['espectro', 4], ['anima', 2]], [['golem', 2], ['cenizo', 3], ['mecha', 2]], [['sombra', 2], ['nigromante', 1], ['bruto', 2], ['escudero', 2]]],
+      kit: [{ t: 'ring', on: 'any', every: 4.5, n: [10, 14, 18], spd: 80 },
+        { t: 'leap', on: 'hunt', every: 6.5, first: 4, r: 34, delay: 0.9 },
+        { t: 'rain', on: 'wave', every: 4.5, n: [4, 6, 8], r: 17, delay: 1.1, c: '#ff8a3a', pool: 1 },
+        { t: 'zones', on: 'any', tier: 2, every: 5, n: [0, 0, 3], r: 16, delay: 0.8, gap: 0.35, c: '#ff8a3a' }] } }),
+  obelisco: { name: 'Obelisco de obsidiana', big: 'obelisco', part: true, fixed: true, pal: { b: '#3a2a4a', d: '#ff6a2a', e: '#fff0a0' }, hp: 140, dmg: 10, spd: 0, ai: 'part', shot: [4, 120], aggro: 999, leash: 9999, xp: 0, r: 7, pack: [1, 1], pc: '#ff8a3a' }
+});
+
+// ---------- La armadura del jefe final ----------
+// Seis piezas únicas que no caen: las forja la herrera con esencias de los tres jefes, y cada victoria contra el jefe final
+// desbloquea dos (bronce, plata y oro). unlock = qué piezas abre cada dificultad. cost = oro y esencias de cada jefe por pieza.
+// tiers = bono por llevar puestas 2, 4 o las 6.
+Object.assign(G.UNIQUES, {
+  y_pies:    { name: 'Grebas del Yermo', set: 'yermo', base: 'grebas', mat: 7, mat2: 5, bonus: { mov: 8 }, desc: 'Pisan la ceniza sin hundirse.' },
+  y_guantes: { name: 'Puños del Yermo', set: 'yermo', base: 'guanteletes', mat: 7, mat2: 4, bonus: { dmg: 10 }, desc: 'Todavía guardan el calor de la forja.' },
+  y_cabeza:  { name: 'Yelmo del Yermo', set: 'yermo', base: 'cuernos', mat: 7, mat2: 0, bonus: { crit: 8 }, desc: 'Los cuernos de quien mandaba aquí.' },
+  y_capa:    { name: 'Manto del Yermo', set: 'yermo', base: 'pieles', mat: 7, mat2: 6, bonus: { regen: 2 }, desc: 'Humea, pero no quema a quien lo lleva.' },
+  y_pecho:   { name: 'Coraza del Yermo', set: 'yermo', base: 'coraza', mat: 7, mat2: 1, bonus: { maxHp: 120 }, desc: 'Con una brasa viva donde va el corazón.' },
+  y_mano:    { name: 'Baluarte del Yermo', set: 'yermo', base: 'paves', mat: 7, mat2: 2, bonus: { block: 8 }, desc: 'Obsidiana que no se astilla.' }
+});
+G.SETS = {
+  yermo: { name: 'Armadura del Yermo', boss: 'yermo', pieces: ['y_pies', 'y_guantes', 'y_cabeza', 'y_capa', 'y_pecho', 'y_mano'],
+    unlock: [['y_pies', 'y_guantes'], ['y_cabeza', 'y_capa'], ['y_pecho', 'y_mano']], cost: [{ gold: 1500, ess: 1 }, { gold: 4000, ess: 2 }, { gold: 10000, ess: 4 }],
+    tiers: [[2, { dmg: 15 }], [4, { hpPct: 20, armPct: 20 }], [6, { spd: 20, crit: 15, leech: 3 }]] }
+};
+G.UNIQ_KEYS = Object.keys(G.UNIQUES).filter(function (k) { return !G.UNIQUES[k].set; }); // las piezas de armadura de jefe no caen al azar

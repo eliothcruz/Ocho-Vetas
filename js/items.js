@@ -190,7 +190,7 @@ G.tipHTML = function (it, src) {
   const b = G.baseOf(it), m = G.MATS[it.mat], r = G.RARS[it.rar], L = G.LV[it.lvl - 1], p = G.itemPower(it);
   const P = G.P, U = it.u ? G.UNIQUES[it.u] : null, m2 = U ? G.MATS[U.mat2] : null;
   let h = '<div class="tn" style="color:' + G.itemColor(it) + '">' + G.itemName(it) + '</div>';
-  h += '<div class="ts">' + (U ? '<b style="color:' + G.UCOL + '">Único</b> · ' + G.BASES[it.base].name : r.name) + ' · Nivel ' + it.lvl + ' · ' + G.SLOT_NAMES[b.slot] +
+  h += '<div class="ts">' + (U ? '<b style="color:' + G.UCOL + '">' + (U.set ? 'Armadura de jefe' : 'Único') + '</b> · ' + G.BASES[it.base].name : r.name) + ' · Nivel ' + it.lvl + ' · ' + G.SLOT_NAMES[b.slot] +
     (it.q ? ' · <b style="color:' + G.QC[it.q] + '">' + G.stars(it) + ' ' + G.QN[it.q] + ' (+' + Math.round((G.QM[it.q] - 1) * 100) + '%)</b>' : '') + '</div>';
   if (b.slot === 'arma') {
     const dmg = G.weaponDmg(it), n = b.n || b.hits || 1, aps = 1 / b.cd * (G.hasMat(it, 7) ? 1.25 : 1);
@@ -205,6 +205,11 @@ G.tipHTML = function (it, src) {
     if (m2) h += '<div class="tp" style="color:' + m2.c[1] + '">◆ ' + m2.name + ' — ' + m2.a(L) + '</div>';
   }
   if (U && U.bonus) h += '<div class="tu">✦ ' + G.bonusTxt(U.bonus) + '</div>';
+  if (U && U.set) { // pieza de la armadura de un jefe: qué da juntar varias
+    const St = G.SETS[U.set], have = ((P.stats.sets || []).filter(function (q) { return q.id === U.set; })[0] || { n: 0 }).n;
+    h += '<div class="tset"><b>' + St.name + '</b> · llevas ' + have + ' de ' + St.pieces.length + '</div>';
+    for (const t of St.tiers) h += '<div class="tset' + (have >= t[0] ? ' on' : '') + '">' + t[0] + ' piezas: ' + G.bonusTxt(t[1]) + '</div>';
+  }
   for (const a of it.aff) h += '<div class="ta">' + G.AFFIXES[a.k].fmt(G.affixVal(a, it)) + '</div>';
   if (src === 'bag' || src === 'st' || src === 'bagst') {
     const cur = P.equip[b.slot];
